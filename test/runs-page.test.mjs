@@ -258,6 +258,15 @@ test('the runs page exposes a row summary and a structured error panel, without 
   }
 })
 
+test('the error row expands from its first line, with no side button', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
+  assert.equal(client.includes('dti-run-errormore'), false, 'the side expand button must stay gone')
+  const row = client.slice(client.indexOf('function ErrorRow('), client.indexOf('function RunRow('))
+  assert.ok(row.includes("className: 'dti-run-errormessage'"), 'the message is the click target')
+  assert.ok(row.includes('onClick: long ? () => setOpen(value => !value) : undefined'), 'clicking the message still toggles')
+})
+
 test('/runs preserves runner execution fields for the expanded view', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-runs-rich-'))
   try {

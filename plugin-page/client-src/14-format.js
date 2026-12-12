@@ -9,6 +9,16 @@
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  /** A notice's exact moment, down to the second: 2026-12-12 17:33:45. */
+  function formatDateTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    const pad = n => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+  }
+
   /** Compact run timestamp: MM/DD HH:mm, matching the runs list. */
   function formatRunTime(value) {
     if (!value) return '';

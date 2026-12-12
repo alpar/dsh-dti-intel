@@ -179,6 +179,9 @@ export interface Notice {
   /** When the last run of a `kind: 'succeeded'` notice finished, so the page can
       say "10 hours ago" instead of a bare "succeeded". */
   completedAt?: string
+  /** The last run moment behind a failed / succeeded / stale notice, so the row
+      can show both an exact timestamp and its relative distance. */
+  runAt?: string
   /** Hours since the last run for `kind: 'stale'`. */
   hours?: number
 }
@@ -394,13 +397,18 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
       continue
     }
     if (last && last.status === 'failed' && notif.onFailure !== false) {
-      list.push({ level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条', errorCount: Number(last.errorCount) || 0 })
+      list.push({
+        level: 'error', kind: 'failed', taskId: key, title, detail: '最近一次运行失败，错误 ' + last.errorCount + ' 条',
+        errorCount: Number(last.errorCount) || 0,
+        runAt: last.finishedAt || last.startedAt,
+      })
     }
     if (last && isSuccessStatus(last.status) && notif.onSuccess === true) {
       list.push({
         level: 'info', kind: 'succeeded', taskId: key, title,
         detail: '最近一次运行成功',
         ...(last.finishedAt ? { completedAt: last.finishedAt } : {}),
+        runAt: last.finishedAt || last.startedAt,
       })
     }
     // A paused task is only worth surfacing when it was never paused on purpose
@@ -415,7 +423,7 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
       // on schedule, a weekly one 59h after is still in its normal period.
       const overdue = cycleHours(task) + staleHours
       if (Number.isFinite(hours) && hours >= overdue) {
-        list.push({ level: 'warn', kind: 'stale', taskId: key, title, detail: '已 ' + Math.floor(hours) + ' 小时未运行', hours: Math.floor(hours) })
+        list.push({ level: 'warn', kind: 'stale', taskId: key, title, detail: '已 ' + Math.floor(hours) + ' 小时未运行', hours: Math.floor(hours), runAt: last.startedAt })
       }
     }
   }

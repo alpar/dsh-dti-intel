@@ -81,7 +81,7 @@
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
         : showBoardSkeleton
-          ? h(BoardSkeleton)
+          ? h(BoardSkeleton, { railOpen: !railCollapsed })
           : h(BoardView, {
               version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
             });
@@ -102,7 +102,16 @@
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '7' ? ' dti-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')),
-          h(UiButton, { type: 'button', className: 'dti-btn dti-btn-sm dti-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
+          h(UiButton, { type: 'button', className: 'dti-btn dti-btn-sm dti-force-refresh', onClick: forceReloadPage }, t('forceRefresh')),
+          h(UiButton, {
+            type: 'button',
+            className: 'dti-btn dti-btn-sm dti-rail-switch',
+            'aria-expanded': railCollapsed ? 'false' : 'true',
+            'aria-controls': 'dti-board-rail',
+            onClick: () => setRailCollapsed(!railCollapsed),
+          },
+            railCollapsed ? h(IconChevronLeftOutlineRegular, { size: 13 }) : h(IconChevronRightOutlineRegular, { size: 13 }),
+            h('span', null, railCollapsed ? t('showRail') : t('hideRail'))))
       : null;
     // Filter sits directly on top of the stats, tighter than the page rhythm.
     const boardHead = showRail
@@ -110,12 +119,11 @@
       : null;
 
     const mainRow = showRail
-      ? h('div', { className: 'dti-split' },
+      ? h('div', { className: 'dti-split', 'data-rail': railCollapsed ? 'closed' : 'open' },
           h('div', { className: 'dti-split-main' }, body),
-          h('div', { className: 'dti-split-rail' },
+          h('div', { className: 'dti-split-rail', id: 'dti-board-rail', hidden: railCollapsed },
             h(BoardRail, {
-              version, days: reportDays, collapsed: railCollapsed,
-              onToggle: () => setRailCollapsed(!railCollapsed),
+              version, days: reportDays,
               onGotoTasks: () => setTab('tasks'),
               onGotoRuns: () => setTab('runs'),
               openSession,

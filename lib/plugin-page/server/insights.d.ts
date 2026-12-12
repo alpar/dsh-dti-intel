@@ -104,6 +104,9 @@ export interface Notice {
     /** When the last run of a `kind: 'succeeded'` notice finished, so the page can
         say "10 hours ago" instead of a bare "succeeded". */
     completedAt?: string;
+    /** The last run moment behind a failed / succeeded / stale notice, so the row
+        can show both an exact timestamp and its relative distance. */
+    runAt?: string;
     /** Hours since the last run for `kind: 'stale'`. */
     hours?: number;
 }

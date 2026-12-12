@@ -674,6 +674,20 @@ test('the board range filter sits above the stats and drives both', async () => 
   assert.equal(page.includes("const [days, setDays] = React.useState('0');"), false, 'the reports tab no longer owns its own filter')
 })
 
+test('the rail toggle sits at the right end of the board filter row', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  const filterStart = page.indexOf('const boardFilterRow = showRail')
+  const filterEnd = page.indexOf('const boardHead = showRail', filterStart)
+  const filter = page.slice(filterStart, filterEnd)
+  assert.ok(filter.includes('dti-rail-switch'), 'the rail toggle lives in the filter row')
+  assert.ok(filter.indexOf("t('forceRefresh')") < filter.indexOf("t('hideRail')"), 'the toggle sits after refresh at the right edge')
+  assert.ok(filter.includes("railCollapsed ? t('showRail') : t('hideRail')"), 'the label switches between show/hide right rail')
+  assert.ok(page.includes("'data-rail': railCollapsed ? 'closed' : 'open'"), 'the split tracks the rail state')
+  assert.ok(page.includes('.dti-split[data-rail="closed"]'), 'a closed rail gives the list the full width')
+  assert.equal(page.includes('dti-rail-tools'), false, 'the rail no longer carries its own top toggle')
+  assert.equal(page.includes("className: 'dti-rail-toggle'"), false, 'the old rail toggle is gone')
+})
+
 test('the page header stays fixed and only the body scrolls', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const shell = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
@@ -1067,7 +1081,7 @@ test('buttons and static chips render through the host primitives', async () => 
   assert.ok(page.includes('function UiButton('), 'one wrapper maps our button kinds to host variants')
   assert.ok(page.includes('function Pill('), 'one wrapper maps chip tones to host Tag tones')
   assert.ok((page.match(/h\(UiButton/g) || []).length >= 20, 'every page button goes through it')
-  assert.ok((page.match(/h\(Pill/g) || []).length >= 4, 'the static chips do too')
+  assert.ok((page.match(/h\(Pill/g) || []).length >= 3, 'the remaining static chips go through it')
   // Nothing may keep a raw <button> with the old button class.
   const raw = /h\('button', \{(?:(?!h\(\w)[\s\S]){0,220}?'dti-btn/
   assert.equal(raw.test(page), false, 'a raw button with dti-btn escaped the wrapper')

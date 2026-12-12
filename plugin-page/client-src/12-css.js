@@ -362,6 +362,7 @@
     .dti-board-filter { margin: 0; }
     /* Pinned to the right end of the board filter row. */
     .dti-force-refresh { margin-left: auto; }
+    .dti-rail-switch { display: inline-flex; align-items: center; gap: 6px; }
     .dti-board-head { display: flex; flex-direction: column; gap: 14px; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
@@ -413,7 +414,6 @@
     .dti-run-errorline { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
     .dti-run-errormessage { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-wrap; }
     .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-    .dti-run-errormore { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     /* Button language, taken from CapGen's .capital-automation-btn and applied
        through the host Button: one pill shape for every size, a secondary label

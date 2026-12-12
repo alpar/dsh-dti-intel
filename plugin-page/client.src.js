@@ -9,7 +9,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   // same package the reference plugin uses, so the look and keyboard behaviour
   // stay host-native instead of being rebuilt here.
   const {
-    IconChevronDownOutlineRegular, IconClockOutlineRegular, IconSearchOutlineRegular,
+    IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular,
+    IconClockOutlineRegular, IconSearchOutlineRegular,
     Button, Menu, Modal, SegmentedControl, Switch, Tag,
   } = require('@deepseek-ai/dsh-client-ui-primitives');
 
@@ -70,8 +71,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       weekdayLetters: ['一','二','三','四','五','六','日'],
       listSep: '、',
       
-      noticeTextEnded: '任务已结束，不再调度', noticeTextFailed: '最近一次运行失败，错误 {count} 条',
-      noticeTextSucceeded: '最近一次运行成功', noticeTextSucceededAt: '最近一次完成：{value}', noticeTextPaused: '任务已暂停，不会按计划触发',
+      noticeTextEnded: '任务已结束，不再调度', noticeTextFailed: '错误 {count} 条',
+      noticeTextSucceeded: '运行成功', noticeTextSucceededAt: '{value}', noticeTextPaused: '任务已暂停，不会按计划触发',
       noticeTextStale: '已 {hours} 小时未运行',
       noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
@@ -88,7 +89,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       enabledTasks: '启用中', totalErrors: '累计错误',
       duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
       runsTitle: '运行', runsHint: '每次运行都使用新的 session；终态后才能打开 session。',
-      runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情', expandError: '展开全文', collapseError: '收起',
+      runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情',
       triggerManual: '手动', triggerScheduled: '定时',
       builtin: '内置模板', manual: '手动', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
       sectionTemplates: '模板',
@@ -139,7 +140,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       runErrNoArtifact: '本轮标记成功，但未产生任何报告文件。', runErrNoTurnBoundary: '未记录到回合结束，结果未知。',
       runErrUnknownRestart: '进程重启前无法确认本轮是否结束，结果未知；为避免重复执行，未自动重试。',
       runErrRecovered: '进程重启前回合已结束（{status}），按该终态收口。', runErrSkippedOverlap: '上一轮尚未结束，本调度点跳过。',
-  expandRail: '展开侧栏', collapseRail: '收起侧栏', collapsePanel: '收起面板', expandPanel: '展开面板', more: '更多操作', freqOnce: '仅一次', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', copySuffix: '（副本）', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', actionFailed: '操作失败', 
+  showRail: '展开右侧', hideRail: '收起右侧', collapsePanel: '收起面板', expandPanel: '展开面板', more: '更多操作', freqOnce: '仅一次', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', copySuffix: '（副本）', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', actionFailed: '操作失败', 
       newTask: '新建任务', autoMode: '自动模式', status: '状态',
       notices: '通知中心', taskPrompt: '任务指令', workspace: '工作区',
       notAdded: '未添加', followDefault: '跟随默认工作区',
@@ -181,7 +182,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       enabledTasks: 'Enabled', totalErrors: 'Total errors',
       duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
       runsTitle: 'Runs', runsHint: 'Each run uses a new session; open it only after it finishes.',
-      runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details', expandError: 'Show full text', collapseError: 'Collapse',
+      runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details',
       triggerManual: 'Manual', triggerScheduled: 'Scheduled',
       builtin: 'Built-in', manual: 'Manual', noTemplatesHint: 'Saved prompts show up here.',
       sectionTemplates: 'Templates',
@@ -192,8 +193,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       weekdayLetters: ['M','T','W','T','F','S','S'],
       listSep: ', ',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
-      noticeTextEnded: 'Task ended; no longer scheduled', noticeTextFailed: 'Last run failed with {count} error(s)',
-      noticeTextSucceeded: 'Last run succeeded', noticeTextSucceededAt: 'Completed {value}', noticeTextPaused: 'Task paused; will not fire on schedule',
+      noticeTextEnded: 'Task ended; no longer scheduled', noticeTextFailed: '{count} error(s)',
+      noticeTextSucceeded: 'Run succeeded', noticeTextSucceededAt: '{value}', noticeTextPaused: 'Task paused; will not fire on schedule',
       noticeTextStale: 'Not run for {hours} hour(s)',
       noticeStale: 'Stale', noticeNever: 'Never run',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
@@ -243,7 +244,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       runErrNoArtifact: 'The run was marked successful but wrote no report file.', runErrNoTurnBoundary: 'No turn end was recorded; the result is unknown.',
       runErrUnknownRestart: 'A restart left this run unable to prove it finished; it was not retried automatically.',
       runErrRecovered: 'The turn had already ended before the restart ({status}); settled to that status.', runErrSkippedOverlap: 'The previous run was still active, so this occurrence was skipped.',
- status: 'Status', expandRail: 'Expand rail', collapseRail: 'Collapse rail', collapsePanel: 'Collapse panel', expandPanel: 'Expand panel', more: 'More actions', freqOnce: 'Once', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', copySuffix: ' (Copy)', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', actionFailed: 'Action failed', 
+ status: 'Status', showRail: 'Show right rail', hideRail: 'Hide right rail', collapsePanel: 'Collapse panel', expandPanel: 'Expand panel', more: 'More actions', freqOnce: 'Once', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', copySuffix: ' (Copy)', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', actionFailed: 'Action failed', 
     },
   };
 
@@ -649,6 +650,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-board-filter { margin: 0; }
     /* Pinned to the right end of the board filter row. */
     .dti-force-refresh { margin-left: auto; }
+    .dti-rail-switch { display: inline-flex; align-items: center; gap: 6px; }
     .dti-board-head { display: flex; flex-direction: column; gap: 14px; }
     .dti-runs-page { display: flex; flex-direction: column; gap: 14px; }
     /* CapGen draws runs as one continuous list: a rule between rows, not a
@@ -700,7 +702,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-run-errorline { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
     .dti-run-errormessage { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-wrap; }
     .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-    .dti-run-errormore { flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--dti-business); font: inherit; font-size: 10.5px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
     /* Button language, taken from CapGen's .capital-automation-btn and applied
        through the host Button: one pill shape for every size, a secondary label
@@ -962,16 +963,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
     .dti-card-today { border-color: var(--dti-brand); }
     .dti-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
+    .dti-split[data-rail="closed"] { grid-template-columns: minmax(0,1fr); }
     .dti-split-main { min-width: 0; }
     /* The rail stacks panels; the heatmap and the health block sit side by side
        in one column, so the rail needs its own vertical rhythm. */
     .dti-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
       position: sticky; top: 12px; }
+    .dti-split-rail[hidden] { display: none; }
     /* CapGen's boardrail: a transparent column of panel cards, no outer box. */
     .dti-rail { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
-    .dti-rail-tools { display: flex; justify-content: flex-end; }
-    .dti-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
-      color: var(--dti-text-mute); padding: 2px 6px; }
     /* Collapsible rail panel: chevron head, meta hint, action, hidden body. */
     .dti-railpanel { display: flex; flex-direction: column; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
@@ -1127,7 +1127,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* Keyboard focus was invisible on the card and button surfaces. */
     .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
     .dti-filter:focus-visible,
-    .dti-rail-link:focus-visible, .dti-rail-toggle:focus-visible, .dti-menu-btn:focus-visible,
+    .dti-rail-link:focus-visible, .dti-menu-btn:focus-visible,
     .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
@@ -1267,20 +1267,28 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-notices-inrail { padding: 0; border: 0; background: transparent; }
-    .dti-notices-inrail .dti-notice-title { max-width: none; }
-    .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
-    /* Severity ladder on the notice row: a neutral bar for info, then warn/err
-       recolour the bar and tint the row. info stays neutral (not ok-green)
-       because paused / never-run are not a success signal. */
-    .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
-      padding: 6px 10px 6px 12px; border-left: 2px solid var(--dti-border); border-radius: 6px; }
-    .dti-notice-row:has([data-tone=warning]) { border-left-color: var(--dti-warn);
-      background: color-mix(in srgb, var(--dti-warn) 14%, transparent); }
-    .dti-notice-row:has([data-tone=danger]) { border-left-color: var(--dti-err);
-      background: color-mix(in srgb, var(--dti-err) 14%, transparent); }
-    .dti-notice-title { font-size: 13px; color: var(--dti-text); white-space: nowrap;
-      overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
-    .dti-notice-row .dti-card-meta { margin-left: auto; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Compact notice timeline: a severity dot, one title line, one detail line,
+       and a hairline between rows. */
+    .dti-notice-list { display: flex; flex-direction: column; }
+    .dti-notice-row { display: flex; gap: 8px; min-width: 0; padding: 7px 2px 7px 1px;
+      border-bottom: 0.5px solid var(--dti-line-soft); }
+    .dti-notice-row:last-child { border-bottom: 0; }
+    .dti-notice-dot { flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%;
+      background: var(--dti-text-mute); }
+    .dti-notice-row[data-level="error"] .dti-notice-dot { background: var(--dti-err); }
+    .dti-notice-row[data-level="warn"] .dti-notice-dot { background: var(--dti-warn); }
+    .dti-notice-row[data-level="info"] .dti-notice-dot { background: var(--dti-border); }
+    .dti-notice-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+    .dti-notice-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+    .dti-notice-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--dti-text); }
+    .dti-notice-state { flex: none; font-size: 10.5px; line-height: 16px; color: var(--dti-text-mute); }
+    .dti-notice-row[data-level="error"] .dti-notice-state { color: var(--dti-err); }
+    .dti-notice-row[data-level="warn"] .dti-notice-state { color: var(--dti-warn); }
+    .dti-notice-time { flex: none; margin-left: auto; font-size: 10.5px; line-height: 16px;
+      color: var(--dti-caption); white-space: nowrap; }
+    .dti-notice-detail { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); overflow-wrap: anywhere; }
+    .dti-notice-more { align-self: flex-end; font-size: 11px; line-height: 17px; color: var(--dti-caption); }
     /* Failure pill: click opens a detail card anchored beside the pill that
        lists the run's real failures, so the one-line rail row stays intact but
        the actual errors are one click away. Fixed so a wider card can open
@@ -1421,6 +1429,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const pad = n => String(n).padStart(2, '0');
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  /** A notice's exact moment, down to the second: 2026-12-12 17:33:45. */
+  function formatDateTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    const pad = n => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
   }
 
   /** Compact run timestamp: MM/DD HH:mm, matching the runs list. */
@@ -1879,14 +1897,24 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const kind = String((notice && notice.kind) || '');
     if (kind === 'ended') return t('noticeTextEnded');
     if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
-    // A success reads as when it finished ("10小时前"), not as a bare verb.
-    if (kind === 'succeeded') {
-      const at = notice && notice.completedAt ? formatElapsed(notice.completedAt) : '';
-      return at ? t('noticeTextSucceededAt', { value: at }) : t('noticeTextSucceeded');
-    }
+    // The compact row shows the finish time on its title line, so the detail
+    // holds the fact alone.
+    if (kind === 'succeeded') return t('noticeTextSucceeded');
     if (kind === 'paused') return t('noticeTextPaused');
     if (kind === 'stale') return t('noticeTextStale', { hours: Number(notice.hours) || 0 });
     return String((notice && notice.detail) || '');
+  }
+
+  /** A notice's line under the title: the exact moment it happened, with the
+      failure count appended, or the descriptive fallback when no run time is
+      known (paused, ended, never run). */
+  function noticeDetail(notice) {
+    const at = notice && (notice.runAt || notice.completedAt);
+    if (!at) return noticeText(notice);
+    const stamp = formatDateTime(at);
+    if (notice.kind !== 'failed') return stamp;
+    const count = Number(notice.errorCount) || 0;
+    return count > 0 ? stamp + ' · ' + t('noticeTextFailed', { count }) : stamp;
   }
 
   /** One load-more footer for every paged list, so the pattern cannot drift. */
@@ -2089,12 +2117,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return h('div', { className: 'dti-brief-list' }, cards);
   }
 
-  function BoardSkeleton() {
+  function BoardSkeleton({ railOpen = true }) {
     // Same three bands as the real board: the filter row over the stat strip,
     // then the reading column beside the rail.
     const filters = h('div', { className: 'dti-filter-row dti-board-filter', 'aria-hidden': 'true' },
       [0, 1, 2].map(index => h(SkeletonBlock, { key: 'filter' + index, width: 62, height: 26, radius: 999 })),
-      h(SkeletonBlock, { width: 92, height: 26, radius: 999 }));
+      h(SkeletonBlock, { width: 92, height: 26, radius: 999 }),
+      h(SkeletonBlock, { width: 96, height: 26, radius: 999 }));
     const stats = [];
     for (let index = 0; index < 5; index += 1) {
       // Five counters: the strip is laid out for five, a sixth wrapped alone.
@@ -2126,7 +2155,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         : null,
       rows);
     const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
-      h('div', { className: 'dti-rail-tools' }, h(SkeletonBlock, { width: 16, height: 12 })),
       railPanel('health', true, railRows('issue', 3)),
       railPanel('notices', false, railRows('notice', 2)));
 
@@ -2134,11 +2162,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       h('div', { className: 'dti-board-head' },
         filters,
         h('div', { className: 'dti-stats dti-stats-full', 'aria-hidden': 'true' }, stats)),
-      h('div', { className: 'dti-split' },
+      h('div', { className: 'dti-split', 'data-rail': railOpen === true ? 'open' : 'closed' },
         h('div', { className: 'dti-split-main' },
           h('div', { className: 'dti-reports-page' },
             h('div', { 'aria-hidden': 'true' }, h(SkeletonBriefCards, { count: 5 })))),
-        h('div', { className: 'dti-split-rail' }, rail)));
+        h('div', { className: 'dti-split-rail', hidden: railOpen !== true }, rail)));
   }
 
   function TasksSkeleton() {
@@ -2431,22 +2459,36 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   function NoticesSection({ version, inRail }) {
     const state = useEndpoint('/notices', version);
     if (!state.data) return null;
-    const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
+    const allNotices = Array.isArray(state.data?.notices) ? state.data.notices : [];
+    // A successful run is a record, not an alert: the notice center keeps only
+    // the items that need attention or state a condition.
+    const notices = allNotices.filter(notice => notice.kind !== 'succeeded');
     const shown = notices.slice(0, 4);
     const rest = notices.length - shown.length;
-    const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
+    // Compact timeline: a severity dot, title + condition on the first line,
+    // the exact moment on its own line, the relative time on the right.
+    const renderNotice = (notice, index) => {
+      const at = notice.runAt || notice.completedAt;
+      return h('div', {
+        key: notice.kind + '-' + index,
+        className: 'dti-notice-row',
+        'data-level': notice.level || 'info',
+      },
+        h('span', { className: 'dti-notice-dot', 'aria-hidden': 'true' }),
+        h('div', { className: 'dti-notice-main' },
+          h('div', { className: 'dti-notice-line' },
+            h('span', { className: 'dti-notice-title', title: notice.title }, notice.title),
+            h('span', { className: 'dti-notice-state' }, noticeLabel(notice)),
+            at ? h('span', { className: 'dti-notice-time' }, formatElapsed(at)) : null),
+          h('div', { className: 'dti-notice-detail' }, noticeDetail(notice))));
+    };
+    const body = shown.length === 0
+      ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
+      : h('div', { className: 'dti-notice-list' }, shown.map(renderNotice));
     return h('div', { className: inRail ? 'dti-notices dti-notices-inrail' : 'dti-notices' },
       inRail ? null : h('div', { className: 'dti-section-label' }, t('notices')),
-      shown.length === 0
-        ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
-        : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
-            key: notice.kind + '-' + index,
-            className: 'dti-notice-row',
-          },
-            h(Pill, { className: 'dti-pill' + tone(notice.level) }, noticeLabel(notice)),
-            h('span', { className: 'dti-notice-title' }, notice.title),
-            h('span', { className: 'dti-card-meta' }, noticeText(notice))))),
-      rest > 0 ? h('div', { className: 'dti-empty-hint' }, t('noticeMore', { count: rest })) : null);
+      body,
+      rest > 0 ? h('div', { className: 'dti-notice-more' }, t('noticeMore', { count: rest })) : null);
   }
   /**
    * Runs per day for the trailing window. Intensity comes from the real count
@@ -2826,29 +2868,22 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       h('div', { id: id + '-body', className: 'dti-railpanel-body', hidden: open !== true }, children));
   }
 
-  /** Right rail: stacked collapsible panels, CapGen style. Both the rail and
-      each panel remember whether they are open, so a reload keeps the layout. */
-  function BoardRail({ version, days, onGotoTasks, onGotoRuns, openSession, collapsed, onToggle }) {
-    // Every hook runs before the collapsed early-return, or the hook order
-    // would change between the two renders and React would throw.
+  /** Right rail: stacked collapsible panels, CapGen style. The rail itself is
+      opened and closed from the board filter row; each panel remembers whether
+      it is open, so a reload keeps the layout. */
+  function BoardRail({ version, days, onGotoTasks, onGotoRuns, openSession }) {
+    // The rail is hidden by its container, never unmounted here, so the hooks
+    // keep the same order across open and closed renders.
     // The health panel follows the board window, so its counts and its hint
     // ("最近 7 天") can never disagree with the stats strip above.
     const state = useEndpoint('/summary' + (days && days !== '0' ? '?days=' + days : ''), version);
     const [healthOpen, setHealthOpen] = usePersistedFlag('dti.panel.health', true);
     const [noticesOpen, setNoticesOpen] = usePersistedFlag('dti.panel.notices', true);
-    if (collapsed) {
-      return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
-        onClick: onToggle,
-      }, '‹');
-    }
     const health = state.data && state.data.health ? state.data.health : null;
     const windowText = days && days !== '0'
       ? t('healthWindowDays', { count: Number(days) })
       : t('healthWindowAll');
     return h('aside', { className: 'dti-rail' },
-      h('div', { className: 'dti-rail-tools' },
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
       h(RailPanel, {
         id: 'dti-panel-health',
         title: t('runHealth'),
@@ -4220,8 +4255,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   /**
    * One recorded failure. A message long enough to explain the failure is worth
    * showing in full, but it must not push the list apart: it collapses to one
-   * line, with the expand control on that same line, and expands on click. The
-   * call target names what the run tried to do.
+   * line and expands when that line is clicked. The call target names what the
+   * run tried to do.
    */
   /**
    * Lifecycle notes are ours, so we say them in the reader's language. A tool
@@ -4272,11 +4307,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('span', {
             className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
             onClick: long ? () => setOpen(value => !value) : undefined,
-            title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
-          }, message),
-          long ? h('button', {
-            className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
-          }, open ? t('collapseError') : t('expandError')) : null)),
+          }, message))),
       item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 
@@ -4841,7 +4872,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       body = openDate
         ? h(ReportView, { date: openDate, onBack: () => setOpenDate('') })
         : showBoardSkeleton
-          ? h(BoardSkeleton)
+          ? h(BoardSkeleton, { railOpen: !railCollapsed })
           : h(BoardView, {
               version, days: reportDays, onOpenReport: setOpenDate, onGotoTasks: () => setTab('tasks'),
             });
@@ -4862,7 +4893,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '7' ? ' dti-filter-on' : ''), onClick: () => setReportDays('7') }, t('days7')),
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '30' ? ' dti-filter-on' : ''), onClick: () => setReportDays('30') }, t('days30')),
           h('button', { type: 'button', className: 'dti-filter' + (reportDays === '0' ? ' dti-filter-on' : ''), onClick: () => setReportDays('0') }, t('daysAll')),
-          h(UiButton, { type: 'button', className: 'dti-btn dti-btn-sm dti-force-refresh', onClick: forceReloadPage }, t('forceRefresh')))
+          h(UiButton, { type: 'button', className: 'dti-btn dti-btn-sm dti-force-refresh', onClick: forceReloadPage }, t('forceRefresh')),
+          h(UiButton, {
+            type: 'button',
+            className: 'dti-btn dti-btn-sm dti-rail-switch',
+            'aria-expanded': railCollapsed ? 'false' : 'true',
+            'aria-controls': 'dti-board-rail',
+            onClick: () => setRailCollapsed(!railCollapsed),
+          },
+            railCollapsed ? h(IconChevronLeftOutlineRegular, { size: 13 }) : h(IconChevronRightOutlineRegular, { size: 13 }),
+            h('span', null, railCollapsed ? t('showRail') : t('hideRail'))))
       : null;
     // Filter sits directly on top of the stats, tighter than the page rhythm.
     const boardHead = showRail
@@ -4870,12 +4910,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       : null;
 
     const mainRow = showRail
-      ? h('div', { className: 'dti-split' },
+      ? h('div', { className: 'dti-split', 'data-rail': railCollapsed ? 'closed' : 'open' },
           h('div', { className: 'dti-split-main' }, body),
-          h('div', { className: 'dti-split-rail' },
+          h('div', { className: 'dti-split-rail', id: 'dti-board-rail', hidden: railCollapsed },
             h(BoardRail, {
-              version, days: reportDays, collapsed: railCollapsed,
-              onToggle: () => setRailCollapsed(!railCollapsed),
+              version, days: reportDays,
               onGotoTasks: () => setTab('tasks'),
               onGotoRuns: () => setTab('runs'),
               openSession,

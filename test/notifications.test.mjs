@@ -27,12 +27,22 @@ test('a success notice carries the moment it finished', () => {
   const hit = out.find(n => n.kind === 'succeeded')
   assert.ok(hit)
   assert.equal(hit.completedAt, '2026-12-03T08:12:00Z')
+  assert.equal(hit.runAt, '2026-12-03T08:12:00Z')
+})
+
+test('a failure notice carries the moment its last run ended', () => {
+  const run = { ...failRun, finishedAt: '2026-12-03T08:05:00Z' }
+  const out = buildNotices([run], [task({ inApp: true, onFailure: true, onSuccess: false, feishu: false })], { now: '2026-12-03T09:00:00Z' })
+  const hit = out.find(n => n.kind === 'failed')
+  assert.ok(hit)
+  assert.equal(hit.runAt, '2026-12-03T08:05:00Z')
 })
 
 test('a success notice falls back to the start time when no finish was recorded', () => {
   const out = buildNotices([okRun], [task({ inApp: true, onFailure: true, onSuccess: true, feishu: false })], { now: '2026-12-03T09:00:00Z' })
   const hit = out.find(n => n.kind === 'succeeded')
   assert.equal(hit.completedAt, '2026-12-03T08:00:00Z')
+  assert.equal(hit.runAt, '2026-12-03T08:00:00Z')
 })
 
 test('a successful run is silent unless onSuccess is on', () => {

@@ -176,6 +176,23 @@ test('the board wires the health panel and skeleton loading', async () => {
   }
 })
 
+test('the notice center renders a compact timeline without cards or groups', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  for (const marker of ['dti-notice-dot', 'dti-notice-main', 'dti-notice-line', 'dti-notice-state', 'dti-notice-time', 'dti-notice-detail', 'dti-notice-more']) {
+    assert.ok(page.includes(marker), 'client missing ' + marker)
+  }
+  assert.ok(page.includes("'data-level': notice.level || 'info'"), 'each row carries its severity level')
+  assert.ok(page.includes("notice.kind !== 'succeeded'"), 'success records are filtered out of the notice center')
+  assert.ok(page.includes('function noticeDetail('), 'the exact moment has one renderer')
+  assert.ok(page.includes('formatDateTime(at)'), 'the line under the title is a year-to-second timestamp')
+  assert.ok(page.includes('const at = notice.runAt || notice.completedAt'), 'every notice with a run time shows it')
+  assert.ok(page.includes("h('span', { className: 'dti-notice-time' }, formatElapsed(at))"), 'the relative time stays on the title line')
+  assert.equal(page.includes('dti-notice-groups'), false, 'the grouped card layout is gone')
+  assert.equal(page.includes('noticeGroupAttention'), false, 'the group labels are gone')
+  assert.equal(page.includes('dti-notice-top'), false, 'the two-line card header is gone')
+  assert.equal(page.includes('.dti-notice-row .dti-card-meta'), false, 'the old single-line meta rule is gone')
+})
+
 test('every notice carries the taskId so the detail pane can match exactly', async () => {
   const { buildNotices } = await import('../plugin-page/data.js')
   const notices = buildNotices(

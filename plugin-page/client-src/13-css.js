@@ -136,16 +136,15 @@
     .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
     .dti-card-today { border-color: var(--dti-brand); }
     .dti-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
+    .dti-split[data-rail="closed"] { grid-template-columns: minmax(0,1fr); }
     .dti-split-main { min-width: 0; }
     /* The rail stacks panels; the heatmap and the health block sit side by side
        in one column, so the rail needs its own vertical rhythm. */
     .dti-split-rail { display: flex; flex-direction: column; gap: 12px; min-width: 0;
       position: sticky; top: 12px; }
+    .dti-split-rail[hidden] { display: none; }
     /* CapGen's boardrail: a transparent column of panel cards, no outer box. */
     .dti-rail { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
-    .dti-rail-tools { display: flex; justify-content: flex-end; }
-    .dti-rail-toggle { border: 0; background: transparent; cursor: pointer; font-size: 15px;
-      color: var(--dti-text-mute); padding: 2px 6px; }
     /* Collapsible rail panel: chevron head, meta hint, action, hidden body. */
     .dti-railpanel { display: flex; flex-direction: column; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
@@ -301,7 +300,7 @@
     /* Keyboard focus was invisible on the card and button surfaces. */
     .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
     .dti-filter:focus-visible,
-    .dti-rail-link:focus-visible, .dti-rail-toggle:focus-visible, .dti-menu-btn:focus-visible,
+    .dti-rail-link:focus-visible, .dti-menu-btn:focus-visible,
     .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
@@ -441,20 +440,28 @@
     .dti-notices { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-notices-inrail { padding: 0; border: 0; background: transparent; }
-    .dti-notices-inrail .dti-notice-title { max-width: none; }
-    .dti-notice-list { display: flex; flex-direction: column; gap: 6px; }
-    /* Severity ladder on the notice row: a neutral bar for info, then warn/err
-       recolour the bar and tint the row. info stays neutral (not ok-green)
-       because paused / never-run are not a success signal. */
-    .dti-notice-row { display: flex; align-items: center; gap: 8px; min-width: 0;
-      padding: 6px 10px 6px 12px; border-left: 2px solid var(--dti-border); border-radius: 6px; }
-    .dti-notice-row:has([data-tone=warning]) { border-left-color: var(--dti-warn);
-      background: color-mix(in srgb, var(--dti-warn) 14%, transparent); }
-    .dti-notice-row:has([data-tone=danger]) { border-left-color: var(--dti-err);
-      background: color-mix(in srgb, var(--dti-err) 14%, transparent); }
-    .dti-notice-title { font-size: 13px; color: var(--dti-text); white-space: nowrap;
-      overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 260px; }
-    .dti-notice-row .dti-card-meta { margin-left: auto; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Compact notice timeline: a severity dot, one title line, one detail line,
+       and a hairline between rows. */
+    .dti-notice-list { display: flex; flex-direction: column; }
+    .dti-notice-row { display: flex; gap: 8px; min-width: 0; padding: 7px 2px 7px 1px;
+      border-bottom: 0.5px solid var(--dti-line-soft); }
+    .dti-notice-row:last-child { border-bottom: 0; }
+    .dti-notice-dot { flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%;
+      background: var(--dti-text-mute); }
+    .dti-notice-row[data-level="error"] .dti-notice-dot { background: var(--dti-err); }
+    .dti-notice-row[data-level="warn"] .dti-notice-dot { background: var(--dti-warn); }
+    .dti-notice-row[data-level="info"] .dti-notice-dot { background: var(--dti-border); }
+    .dti-notice-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+    .dti-notice-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+    .dti-notice-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--dti-text); }
+    .dti-notice-state { flex: none; font-size: 10.5px; line-height: 16px; color: var(--dti-text-mute); }
+    .dti-notice-row[data-level="error"] .dti-notice-state { color: var(--dti-err); }
+    .dti-notice-row[data-level="warn"] .dti-notice-state { color: var(--dti-warn); }
+    .dti-notice-time { flex: none; margin-left: auto; font-size: 10.5px; line-height: 16px;
+      color: var(--dti-caption); white-space: nowrap; }
+    .dti-notice-detail { font-size: 11.5px; line-height: 17px; color: var(--dti-text-mute); overflow-wrap: anywhere; }
+    .dti-notice-more { align-self: flex-end; font-size: 11px; line-height: 17px; color: var(--dti-caption); }
     /* Failure pill: click opens a detail card anchored beside the pill that
        lists the run's real failures, so the one-line rail row stays intact but
        the actual errors are one click away. Fixed so a wider card can open

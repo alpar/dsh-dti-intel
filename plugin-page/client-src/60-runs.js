@@ -1,8 +1,8 @@
   /**
    * One recorded failure. A message long enough to explain the failure is worth
    * showing in full, but it must not push the list apart: it collapses to one
-   * line, with the expand control on that same line, and expands on click. The
-   * call target names what the run tried to do.
+   * line and expands when that line is clicked. The call target names what the
+   * run tried to do.
    */
   /**
    * Lifecycle notes are ours, so we say them in the reader's language. A tool
@@ -53,11 +53,7 @@
           h('span', {
             className: 'dti-run-errormessage' + (long && !open ? ' dti-clamped' : ''),
             onClick: long ? () => setOpen(value => !value) : undefined,
-            title: long ? (open ? t('collapseError') : t('expandError')) : undefined,
-          }, message),
-          long ? h('button', {
-            className: 'dti-run-errormore', type: 'button', onClick: () => setOpen(value => !value),
-          }, open ? t('collapseError') : t('expandError')) : null)),
+          }, message))),
       item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 

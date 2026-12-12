@@ -112,22 +112,36 @@
   function NoticesSection({ version, inRail }) {
     const state = useEndpoint('/notices', version);
     if (!state.data) return null;
-    const notices = Array.isArray(state.data?.notices) ? state.data.notices : [];
+    const allNotices = Array.isArray(state.data?.notices) ? state.data.notices : [];
+    // A successful run is a record, not an alert: the notice center keeps only
+    // the items that need attention or state a condition.
+    const notices = allNotices.filter(notice => notice.kind !== 'succeeded');
     const shown = notices.slice(0, 4);
     const rest = notices.length - shown.length;
-    const tone = level => (level === 'error' ? ' dti-pill-err' : level === 'warn' ? ' dti-pill-warn' : '');
+    // Compact timeline: a severity dot, title + condition on the first line,
+    // the exact moment on its own line, the relative time on the right.
+    const renderNotice = (notice, index) => {
+      const at = notice.runAt || notice.completedAt;
+      return h('div', {
+        key: notice.kind + '-' + index,
+        className: 'dti-notice-row',
+        'data-level': notice.level || 'info',
+      },
+        h('span', { className: 'dti-notice-dot', 'aria-hidden': 'true' }),
+        h('div', { className: 'dti-notice-main' },
+          h('div', { className: 'dti-notice-line' },
+            h('span', { className: 'dti-notice-title', title: notice.title }, notice.title),
+            h('span', { className: 'dti-notice-state' }, noticeLabel(notice)),
+            at ? h('span', { className: 'dti-notice-time' }, formatElapsed(at)) : null),
+          h('div', { className: 'dti-notice-detail' }, noticeDetail(notice))));
+    };
+    const body = shown.length === 0
+      ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
+      : h('div', { className: 'dti-notice-list' }, shown.map(renderNotice));
     return h('div', { className: inRail ? 'dti-notices dti-notices-inrail' : 'dti-notices' },
       inRail ? null : h('div', { className: 'dti-section-label' }, t('notices')),
-      shown.length === 0
-        ? h('div', { className: 'dti-empty-hint' }, t('noticesEmpty'))
-        : h('div', { className: 'dti-notice-list' }, shown.map((notice, index) => h('div', {
-            key: notice.kind + '-' + index,
-            className: 'dti-notice-row',
-          },
-            h(Pill, { className: 'dti-pill' + tone(notice.level) }, noticeLabel(notice)),
-            h('span', { className: 'dti-notice-title' }, notice.title),
-            h('span', { className: 'dti-card-meta' }, noticeText(notice))))),
-      rest > 0 ? h('div', { className: 'dti-empty-hint' }, t('noticeMore', { count: rest })) : null);
+      body,
+      rest > 0 ? h('div', { className: 'dti-notice-more' }, t('noticeMore', { count: rest })) : null);
   }
   /**
    * Runs per day for the trailing window. Intensity comes from the real count
@@ -507,29 +521,22 @@
       h('div', { id: id + '-body', className: 'dti-railpanel-body', hidden: open !== true }, children));
   }
 
-  /** Right rail: stacked collapsible panels, CapGen style. Both the rail and
-      each panel remember whether they are open, so a reload keeps the layout. */
-  function BoardRail({ version, days, onGotoTasks, onGotoRuns, openSession, collapsed, onToggle }) {
-    // Every hook runs before the collapsed early-return, or the hook order
-    // would change between the two renders and React would throw.
+  /** Right rail: stacked collapsible panels, CapGen style. The rail itself is
+      opened and closed from the board filter row; each panel remembers whether
+      it is open, so a reload keeps the layout. */
+  function BoardRail({ version, days, onGotoTasks, onGotoRuns, openSession }) {
+    // The rail is hidden by its container, never unmounted here, so the hooks
+    // keep the same order across open and closed renders.
     // The health panel follows the board window, so its counts and its hint
     // ("最近 7 天") can never disagree with the stats strip above.
     const state = useEndpoint('/summary' + (days && days !== '0' ? '?days=' + days : ''), version);
     const [healthOpen, setHealthOpen] = usePersistedFlag('dti.panel.health', true);
     const [noticesOpen, setNoticesOpen] = usePersistedFlag('dti.panel.notices', true);
-    if (collapsed) {
-      return h('button', {
-        className: 'dti-rail-toggle', type: 'button', title: t('expandRail'),
-        onClick: onToggle,
-      }, '‹');
-    }
     const health = state.data && state.data.health ? state.data.health : null;
     const windowText = days && days !== '0'
       ? t('healthWindowDays', { count: Number(days) })
       : t('healthWindowAll');
     return h('aside', { className: 'dti-rail' },
-      h('div', { className: 'dti-rail-tools' },
-        h('button', { className: 'dti-rail-toggle', type: 'button', title: t('collapseRail'), onClick: onToggle }, '›')),
       h(RailPanel, {
         id: 'dti-panel-health',
         title: t('runHealth'),

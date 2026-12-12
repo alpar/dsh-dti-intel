@@ -80,14 +80,24 @@
     const kind = String((notice && notice.kind) || '');
     if (kind === 'ended') return t('noticeTextEnded');
     if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
-    // A success reads as when it finished ("10小时前"), not as a bare verb.
-    if (kind === 'succeeded') {
-      const at = notice && notice.completedAt ? formatElapsed(notice.completedAt) : '';
-      return at ? t('noticeTextSucceededAt', { value: at }) : t('noticeTextSucceeded');
-    }
+    // The compact row shows the finish time on its title line, so the detail
+    // holds the fact alone.
+    if (kind === 'succeeded') return t('noticeTextSucceeded');
     if (kind === 'paused') return t('noticeTextPaused');
     if (kind === 'stale') return t('noticeTextStale', { hours: Number(notice.hours) || 0 });
     return String((notice && notice.detail) || '');
+  }
+
+  /** A notice's line under the title: the exact moment it happened, with the
+      failure count appended, or the descriptive fallback when no run time is
+      known (paused, ended, never run). */
+  function noticeDetail(notice) {
+    const at = notice && (notice.runAt || notice.completedAt);
+    if (!at) return noticeText(notice);
+    const stamp = formatDateTime(at);
+    if (notice.kind !== 'failed') return stamp;
+    const count = Number(notice.errorCount) || 0;
+    return count > 0 ? stamp + ' · ' + t('noticeTextFailed', { count }) : stamp;
   }
 
   /** One load-more footer for every paged list, so the pattern cannot drift. */
@@ -290,12 +300,13 @@
     return h('div', { className: 'dti-brief-list' }, cards);
   }
 
-  function BoardSkeleton() {
+  function BoardSkeleton({ railOpen = true }) {
     // Same three bands as the real board: the filter row over the stat strip,
     // then the reading column beside the rail.
     const filters = h('div', { className: 'dti-filter-row dti-board-filter', 'aria-hidden': 'true' },
       [0, 1, 2].map(index => h(SkeletonBlock, { key: 'filter' + index, width: 62, height: 26, radius: 999 })),
-      h(SkeletonBlock, { width: 92, height: 26, radius: 999 }));
+      h(SkeletonBlock, { width: 92, height: 26, radius: 999 }),
+      h(SkeletonBlock, { width: 96, height: 26, radius: 999 }));
     const stats = [];
     for (let index = 0; index < 5; index += 1) {
       // Five counters: the strip is laid out for five, a sixth wrapped alone.
@@ -327,7 +338,6 @@
         : null,
       rows);
     const rail = h('aside', { className: 'dti-rail', 'aria-hidden': 'true' },
-      h('div', { className: 'dti-rail-tools' }, h(SkeletonBlock, { width: 16, height: 12 })),
       railPanel('health', true, railRows('issue', 3)),
       railPanel('notices', false, railRows('notice', 2)));
 
@@ -335,11 +345,11 @@
       h('div', { className: 'dti-board-head' },
         filters,
         h('div', { className: 'dti-stats dti-stats-full', 'aria-hidden': 'true' }, stats)),
-      h('div', { className: 'dti-split' },
+      h('div', { className: 'dti-split', 'data-rail': railOpen === true ? 'open' : 'closed' },
         h('div', { className: 'dti-split-main' },
           h('div', { className: 'dti-reports-page' },
             h('div', { 'aria-hidden': 'true' }, h(SkeletonBriefCards, { count: 5 })))),
-        h('div', { className: 'dti-split-rail' }, rail)));
+        h('div', { className: 'dti-split-rail', hidden: railOpen !== true }, rail)));
   }
 
   function TasksSkeleton() {
