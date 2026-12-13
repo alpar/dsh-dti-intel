@@ -18,6 +18,8 @@ test('dti-toolchain skill exists and names every canonical script', async () => 
   // The copy step is what makes the scripts reachable at all: the runtime
   // workspace tools/ contains only leftovers from earlier runs.
   assert.ok(text.includes('profiles/*/node_modules/@alpar/dsh-dti-intel'), 'skill must say where the package is')
+  assert.ok(text.includes('--candidates'), 'skill must document multi-batch verification')
+  assert.ok(text.includes('verification_decisions.json'), 'skill must document reviewer overrides')
 })
 
 test('the three consuming personas point at dti-toolchain', async () => {
@@ -285,4 +287,154 @@ test('collect_github turns a release object into a first-hand candidate and drop
   // GitHub returns UTC; the report window is Asia/Shanghai.
   assert.ok(data.candidates[0].published_at.endsWith('+08:00'))
   assert.equal(data.candidates[0].event_date, '2026-12-10')
+})
+
+test('multiple candidate files merge into one closure with per-batch stats', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-multibatch-'))
+  const runDir = join(dir, 'run')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  const base = {
+    title: '示例候选', url: 'https://example.com/a', source: 'example.com',
+    published_at: '2026-12-10T09:00:00+08:00', lang: 'cn',
+  }
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({
+    candidates: [{ ...base, candidate_id: 'cn-1' }],
+  }), 'utf8')
+  await writeFile(join(runDir, 'candidates_cn_supp.json'), JSON.stringify({
+    batch_id: 'supp-cn',
+    candidates: [{
+      candidate_id: 'cn-s1', title: '补采候选一', url: 'https://example.com/s1',
+      source: 'example.com', first_publish_at: '2026-12-10T10:00:00+08:00', lang: 'cn',
+    }],
+  }), 'utf8')
+  await writeFile(join(runDir, 'candidates_en_supp.json'), JSON.stringify({
+    candidates: [{
+      candidate_id: 'en-s1', title: 'Supplement two', url: 'https://example.org/s2',
+      source: 'example.org', first_publish_at: '2026-12-10T11:00:00+08:00', lang: 'en',
+    }],
+  }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], dates: {} }), 'utf8')
+  const out = join(dir, 'out.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/verify_candidates.py'),
+    '--run-dir', runDir,
+    '--candidates', join(runDir, 'candidates_cn.json'),
+    '--candidates', join(runDir, 'candidates_cn_supp.json'),
+    '--candidates', join(runDir, 'candidates_en_supp.json'),
+    '--dedup-db', join(dir, 'dedup.json'),
+    '--today', '2026-12-10',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  assert.equal(summary.stats.raw, 3)
+  assert.equal(summary.stats.eligible, 3)
+  assert.equal(summary.batches, 3)
+  const data = JSON.parse(await readFile(out, 'utf8'))
+  assert.equal(data.batches.length, 3)
+  for (const row of data.batches) {
+    const s = row.stats
+    assert.equal(s.raw, s.dup + s.out_of_window + s.ineligible + s.eligible)
+  }
+  const supplement = data.items.find(item => item.candidate_id === 'cn-s1')
+  assert.equal(supplement.batch, 'supp-cn')
+  assert.equal(supplement.published_at, '2026-12-10T10:00:00+08:00')
+  assert.equal(supplement.verdict, 'keep')
+})
+
+test('decisions overrides apply manual verdicts without breaking closure', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-decisions-'))
+  const runDir = join(dir, 'run')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({
+    candidates: [
+      { candidate_id: 'cn-drop', title: '本来可留但人工判重复', url: 'https://example.com/drop', source: 'example.com', published_at: '2026-12-10T09:00:00+08:00' },
+      { candidate_id: 'cn-keep', title: '本来超窗但补到首发', url: 'https://example.com/keep', source: 'example.com', published_at: '2026-12-01T09:00:00+08:00' },
+      { candidate_id: 'cn-bg', title: '窗口外的背景条目', url: 'https://example.com/bg', source: 'example.com', published_at: '2026-12-01T09:00:00+08:00' },
+    ],
+  }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], dates: {} }), 'utf8')
+  await writeFile(join(dir, 'decisions.json'), JSON.stringify({
+    overrides: {
+      'cn-drop': { verdict: 'drop', reason: 'dup_title', dedup_against: '历史同题' },
+      'cn-keep': { verdict: 'keep', reason: 'eligible', first_published_at: '2026-12-10T08:00:00+08:00' },
+    },
+    background: ['cn-bg'],
+  }), 'utf8')
+  const out = join(dir, 'out.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/verify_candidates.py'),
+    '--run-dir', runDir,
+    '--candidates', join(runDir, 'candidates_cn.json'),
+    '--dedup-db', join(dir, 'dedup.json'),
+    '--decisions', join(dir, 'decisions.json'),
+    '--today', '2026-12-10',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  assert.equal(summary.stats.raw, 3)
+  assert.equal(summary.stats.dup, 1)
+  assert.equal(summary.stats.out_of_window, 1)
+  assert.equal(summary.stats.eligible, 1)
+  assert.equal(summary.stats.raw, summary.stats.dup + summary.stats.out_of_window + summary.stats.ineligible + summary.stats.eligible)
+  const data = JSON.parse(await readFile(out, 'utf8'))
+  const keep = data.items.find(item => item.candidate_id === 'cn-keep')
+  assert.equal(keep.verdict, 'keep')
+  assert.equal(keep.reason, 'eligible')
+  assert.equal(keep.published_at, '2026-12-10T08:00:00+08:00')
+  assert.equal(data.items.find(item => item.candidate_id === 'cn-drop').reason, 'dup_title')
+  const bg = data.items.find(item => item.candidate_id === 'cn-bg')
+  assert.equal(bg.background, true)
+  assert.equal(bg.verdict, 'drop', 'background alone must not flip a window verdict')
+})
+
+test('near review ignores one-token dedup noise and weak token overlap', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dti-near-noise-'))
+  const runDir = join(dir, 'run')
+  const { mkdir } = await import('node:fs/promises')
+  await mkdir(runDir, { recursive: true })
+  await writeFile(join(runDir, 'candidates_en.json'), JSON.stringify({
+    candidates: [{
+      candidate_id: 'en-1',
+      title: 'Abu Dhabi DMT signs two MoUs to expand AI and digital twins across city management',
+      url: 'https://example.com/en-1', source: 'example.com',
+      published_at: '2026-12-10T09:00:00+08:00',
+    }],
+  }), 'utf8')
+  await writeFile(join(runDir, 'candidates_cn.json'), JSON.stringify({
+    candidates: [{
+      candidate_id: 'cn-1',
+      title: '“闽清造”大模型“山河”发布：依托数字孪生提前识别地下管线空间冲突',
+      url: 'https://example.com/cn-1', source: 'example.com',
+      published_at: '2026-12-10T09:00:00+08:00',
+    }],
+  }), 'utf8')
+  await writeFile(join(dir, 'dedup.json'), JSON.stringify({
+    items: ['Digital이란 단어의 유래... : 네이버 블로그', 'DTS - DTS数字孪生 - 飞渡科技'],
+    urls: [], dates: {},
+  }), 'utf8')
+  const out = join(dir, 'out.json')
+  const { stdout } = await run('python3', [
+    join(ROOT, 'tools/verify_candidates.py'),
+    '--run-dir', runDir,
+    '--dedup-db', join(dir, 'dedup.json'),
+    '--today', '2026-12-10',
+    '--out', out,
+  ])
+  const summary = JSON.parse(stdout.trim())
+  assert.equal(summary.stats.near_dup, 0)
+  const data = JSON.parse(await readFile(out, 'utf8'))
+  assert.equal(data.items.every(item => item.verdict === 'keep'), true)
+})
+
+test('the verifier preset uses medium reasoning and points at the multi-batch contract', async () => {
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
+  const blocks = patch.split(/^    - id: preset-/m).slice(1)
+  const byId = new Map(blocks.map(block => [block.split('\n')[0].trim(), block]))
+  const verifier = byId.get('dti-verifier')
+  assert.ok(verifier)
+  assert.ok(verifier.includes('--candidates'), 'verifier must use the multi-batch CLI')
+  assert.ok(verifier.includes('verification_decisions.json'), 'verifier must write decisions, not merge scripts')
+  assert.match(patch, /tool-subagent-verifier[\s\S]{0,700}reasoningEffort: medium/, 'verifier must not inherit the host max default')
 })

@@ -6,6 +6,7 @@ import { ERROR_CODES } from '../contract.js'
 import { pageByCursor, parsePaging } from '../server/paging.js'
 import { badRequest } from '../errors.js'
 import {
+  attachRoleCosts,
   buildHeatmap,
   filterRuns,
   readRunHistory,
@@ -15,6 +16,7 @@ import {
   runDetail,
   summarizeHeatmap,
 } from '../server/index.js'
+import type { RunRow } from '../server/runs.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
 /** Stable row id used as the paging cursor: a run's own id, else its session. */
@@ -39,8 +41,9 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       const page = pageByCursor(filtered, paging, runKeyOf)
       // Counts ignore the state filter so every chip shows its own total.
       const counts = runCounts(all, { taskId, days })
+      const rows = await attachRoleCosts(ctx, page.items as unknown as RunRow[])
       request.json(200, {
-        runs: page.items, total: page.total, limit: paging.limit, counts,
+        runs: rows, total: page.total, limit: paging.limit, counts,
         nextBefore: page.nextBefore,
         hasMore: page.hasMore,
         invalidCursor: page.invalidCursor,
@@ -64,7 +67,8 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         request.json(404, { error: ERROR_CODES.runNotFound, key })
         return
       }
-      request.json(200, { run: detail })
+      const [withCost] = await attachRoleCosts(ctx, [detail as unknown as RunRow])
+      request.json(200, { run: withCost })
     },
 
     async 'runs.history'(request: PageRequest): Promise<void> {

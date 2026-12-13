@@ -734,8 +734,16 @@ test('the heatmap is a full-width year calendar with a CapGen-style grid', async
   const fail = css.slice(css.indexOf('.dti-heat-fail {'), css.indexOf('}', css.indexOf('.dti-heat-fail {')))
   assert.ok(fail.includes('inset 0 0 0 1.5px var(--dti-err)'), 'fail day draws a red ring')
   assert.ok(!fail.includes('background'), 'fail day must not flood the cell red')
-  // Absolute intensity levels so a single run is visibly green.
-  assert.ok(page.includes('const level = total => (total <= 0 ? 0 : total === 1 ? 1'), 'intensity uses absolute thresholds, not a share of the peak')
+  // Intensity ranks the window's own non-zero days. Fixed absolute steps pinned
+  // every day with five or more runs to the darkest colour, so a quiet week and
+  // a flood week read as the same solid green.
+  assert.ok(page.includes('const cuts = [1, 2, 3].map(group => seen[Math.max(0, Math.floor(group * seen.length / 4) - 1)])'), 'intensity ranks the window\'s own days into equal groups')
+  assert.ok(page.includes('if (seen.length === 1)'), 'a window with one daily volume takes its colour from the magnitude, not a rank')
+  assert.ok(page.includes('const hits = seen.filter(value => level(value) === step)'), 'each colour reports the run range that landed in it')
+  // The ranked ramp still states absolute counts, or the legend would only mean
+  // "relatively more".
+  assert.ok(page.includes("title: l === 0 ? t('heatNoRuns') : spanLabel(l)"), 'the legend states the run range behind each colour')
+  assert.ok(page.includes("t('heatSpan', { from, to })") && page.includes("t('heatSpanOpen', { from })") && page.includes("t('heatSpanSingle', { count: from })"), 'the legend ranges come from the locale entries')
   // The volume scale keeps a dedicated label key, never the task-menu "more".
   assert.ok(page.includes("t('heatMore')"), 'legend scale label uses the heat-only key')
 })

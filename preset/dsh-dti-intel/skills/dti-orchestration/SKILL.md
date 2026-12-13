@@ -17,7 +17,7 @@ description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本
 
 ## 3. 波次 DAG
 第一波并行：collector-cn、collector-en。
-第二波：verifier，依赖两路候选。
+第二波：verifier，依赖两路候选**且采集回执已达到条数门槛**（日报 15 条，周报/月报按模板下限）。未达到时先继续补采，不在半批候选上启动 verifier；补采完成后只派一次 verifier，一次传入全部批次。
 第三波：analyst，依赖 verified_items。
 第四波并行：daily-writer、research-writer，依赖 analysis。
 收口：Lead 验收与发布。

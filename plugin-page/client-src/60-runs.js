@@ -57,8 +57,136 @@
       item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 
+  /** Role metrics are optional: old run records predate them. */
+  function roleMetricsOf(run) {
+    return Array.isArray(run.roleMetrics)
+      ? run.roleMetrics.filter(item => item && item.role && item.sessionId && Number(item.wallMs) > 0)
+      : [];
+  }
+
+  function roleCostOf(metric) {
+    const cost = metric && metric.cost;
+    return cost && Number.isFinite(Number(cost.cost)) ? cost : null;
+  }
+
+  function roleCostTotals(metrics) {
+    const costs = metrics.map(roleCostOf).filter(Boolean);
+    const usd = costs.reduce((sum, cost) => sum + Number(cost.cost || 0), 0);
+    const calls = costs.reduce((sum, cost) => sum + Number(cost.calls || 0), 0);
+    const cny = costs.length > 0 && costs.every(cost => Number.isFinite(Number(cost.costCny)))
+      ? costs.reduce((sum, cost) => sum + Number(cost.costCny || 0), 0)
+      : null;
+    return { usd, cny, calls, measured: costs.length > 0 };
+  }
+
+  function roleShort(role) {
+    return String(role || '').replace(/^dti-/, '');
+  }
+
+  /**
+   * Ratio colouring only applies to roles that actually ran long enough to
+   * matter. A 2-minute writer at 100% is not a bottleneck.
+   */
+  function roleRatioTone(metric) {
+    if (metric.role === 'main') return '';
+    const ratio = Number(metric.activeMs) / Math.max(1, Number(metric.wallMs));
+    if (Number(metric.activeMs) >= 10 * 60 * 1000 && ratio >= 0.85) return 'hot';
+    if (Number(metric.activeMs) >= 10 * 60 * 1000 && ratio >= 0.70) return 'warn';
+    return '';
+  }
+
+  function clockOf(ms) {
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function RoleTimeline({ run, metrics }) {
+    const start = Date.parse(String(run.startedAt || ''));
+    const finished = Date.parse(String(run.finishedAt || ''));
+    const span = Number(run.durationMs) > 0 ? Number(run.durationMs) : (finished - start);
+    if (!Number.isFinite(start) || !Number.isFinite(span) || span <= 0) return null;
+    const rows = metrics.map(metric => {
+      const at = Date.parse(String(metric.startedAt || ''));
+      const offset = Number.isFinite(at) ? Math.max(0, at - start) : 0;
+      const left = Math.min(99, (offset / span) * 100);
+      const width = Math.max(1.2, Math.min(100 - left, (Number(metric.wallMs) / span) * 100));
+      return h('div', { className: 'dti-role-tl-row', key: metric.sessionId },
+        h('span', { className: 'dti-role-tl-name', title: metric.role }, roleShort(metric.role)),
+        h('span', { className: 'dti-role-tl-track' },
+          h('span', {
+            className: 'dti-role-tl-bar',
+            'data-hot': roleRatioTone(metric) === 'warn' || roleRatioTone(metric) === 'hot' ? 'true' : 'false',
+            style: { left: left + '%', width: width + '%' },
+            title: metric.role + ' · ' + formatDuration(metric.wallMs),
+          })));
+    });
+    const ticks = [0, 1 / 3, 2 / 3, 1].map(part => clockOf(start + span * part));
+    return h('div', { className: 'dti-role-timeline' },
+      h('div', { className: 'dti-role-timeline-head' },
+        h('b', {}, t('timelineTitle')), h('span', {}, t('timelineHint'))),
+      rows,
+      h('div', { className: 'dti-role-tl-axis' },
+        h('span', {}),
+        h('span', { className: 'dti-role-tl-ticks' }, ticks.map((label, index) => h('span', { key: String(index) }, label)))));
+  }
+
+  function RolePanel({ run, metrics }) {
+    const rows = [...metrics].sort((left, right) => Number(right.activeMs) - Number(left.activeMs));
+    const totals = roleCostTotals(rows);
+    const maxCost = rows.reduce((max, metric) => {
+      const cost = roleCostOf(metric);
+      return cost === null ? max : Math.max(max, Number(cost.cost || 0));
+    }, 0);
+    const head = h('tr', {},
+      h('th', {}, t('roleColumn')),
+      h('th', {}, t('wallClock')),
+      h('th', {}, t('activeTime')),
+      h('th', {}, t('activeRatio')),
+      h('th', {}, t('costColumn')),
+      h('th', {}, t('tokenColumn')),
+      h('th', {}, t('steps')),
+      h('th', { className: 'dti-role-opt' }, t('toolCalls')),
+      h('th', { className: 'dti-role-opt' }, t('turnsColumn')));
+    const body = rows.map(metric => {
+      const cost = roleCostOf(metric);
+      const active = Number(metric.activeMs) || 0;
+      const wall = Number(metric.wallMs) || 1;
+      const ratio = Math.round((active / wall) * 100);
+      const tone = roleRatioTone(metric);
+      const hottest = cost !== null && Number(cost.cost) === maxCost && maxCost > 0;
+      return h('tr', { key: metric.sessionId },
+        h('td', {}, metric.role),
+        h('td', {}, formatDuration(wall)),
+        h('td', {}, formatDuration(active)),
+        h('td', {}, h('span', { className: 'dti-role-ratio' },
+          h('span', { className: 'dti-role-ratio-bar' }, h('i', { 'data-tone': tone || undefined, style: { width: ratio + '%' } })),
+          h('b', {}, ratio + '%'))),
+        h('td', {}, h('span', { className: 'dti-role-cost', 'data-hottest': hottest ? 'true' : 'false' },
+          cost === null ? t('notMeasured') : formatUsd(cost.cost))),
+        h('td', {}, cost === null ? t('notMeasured') : formatTokens(Number(cost.input || 0) + Number(cost.output || 0) + Number(cost.cacheRead || 0))),
+        h('td', {}, String(Number(metric.steps) || 0)),
+        h('td', { className: 'dti-role-opt' }, String(Number(metric.toolCalls) || 0)),
+        h('td', { className: 'dti-role-opt' }, String(Number(metric.turns) || 0)));
+    });
+    const totalText = totals.measured
+      ? t('costTotal') + ' ' + formatUsd(totals.usd) + (totals.cny === null ? '' : ' · ' + formatCny(totals.cny))
+        + ' · ' + t('costCalls', { count: totals.calls })
+      : '';
+    return h('div', { className: 'dti-run-roles' },
+      h('div', { className: 'dti-role-head' }, h('b', {}, t('roleCostsTitle')), h('span', {}, t('roleCostsHint'))),
+      h('table', { className: 'dti-role-table' }, h('thead', {}, head), h('tbody', {}, body)),
+      totals.measured ? h('div', { className: 'dti-role-total' },
+        h('span', {}, totals.measured ? h('b', {}, totalText) : null,
+          h('span', { className: 'dti-role-total-note' }, ' · ' + t('costSource'))),
+        h('span', { className: 'dti-role-total-note' }, t('costPerSession'))) : null,
+      h(RoleTimeline, { run, metrics: rows }));
+  }
+
   function RunRow({ run, onCancel, onOpenSession }) {
     const [errorsOpen, setErrorsOpen] = React.useState(false);
+    const [rolesOpen, setRolesOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const rawStatus = String(run.status || '').toLowerCase();
@@ -70,6 +198,7 @@
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
     const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
+    const toggleRoles = event => { if (event) event.stopPropagation(); setRolesOpen(value => !value); };
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -84,6 +213,18 @@
     const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
+    const roleMetrics = roleMetricsOf(run);
+    const roleTotals = roleCostTotals(roleMetrics);
+    const slowestRole = roleMetrics
+      .filter(metric => metric.role !== 'main')
+      .sort((left, right) => Number(right.activeMs) - Number(left.activeMs))[0];
+    const costText = roleTotals.measured
+      ? (roleTotals.cny === null
+        ? t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) })
+        : t('costSummary', { usd: formatUsd(roleTotals.usd), cny: formatCny(roleTotals.cny) }))
+      : '';
+    const roleToggleText = t('roleCount', { count: roleMetrics.length })
+      + (slowestRole ? ' · ' + t('slowestRole', { role: roleShort(slowestRole.role), time: formatDuration(slowestRole.activeMs) }) : '');
     const triggerRaw = String(run.trigger || '');
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
@@ -114,9 +255,18 @@
           h('div', { className: 'dti-run-metaline' },
             h('span', { className: 'dti-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
             h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
-            h('span', { className: 'dti-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
+            h('span', { className: 'dti-run-meta' }, (Number(run.steps) > 0 || Number(run.toolCalls) > 0)
+              ? t('steps') + ' ' + run.steps + ' · ' + t('toolCalls') + ' ' + run.toolCalls
+              : t('notMeasured')),
+            roleTotals.measured ? h('span', { className: 'dti-run-meta' }, costText) : null,
+            roleMetrics.length > 0 ? h('button', {
+              type: 'button', className: 'dti-role-toggle', 'aria-expanded': rolesOpen ? 'true' : 'false',
+              title: rolesOpen ? t('hideRoleDetails') : t('showRoleDetails'),
+              onClick: toggleRoles,
+            }, roleToggleText, h('span', { className: 'dti-role-chev', 'aria-hidden': 'true' }, '▾')) : null,
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
+      rolesOpen && roleMetrics.length > 0 ? h(RolePanel, { run, metrics: roleMetrics }) : null,
       errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
         errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
       error ? h('div', { className: 'dti-action-error' }, error) : null);

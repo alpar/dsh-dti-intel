@@ -67,9 +67,9 @@ export interface SurfaceContextLike extends GuardContextLike {
     };
 }
 /**
- * Install the role tool-surface policy once per root.
+ * Install the role tool-surface policy once per application scope.
  *
  * Returns true when a listener set is installed, false when the host offers no
- * `on` or the same root was already handled.
+ * `on` or the same scope was already handled.
  */
 export declare function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): boolean;

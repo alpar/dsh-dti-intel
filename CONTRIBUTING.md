@@ -60,7 +60,7 @@ src/                     TypeScript 宿主源码（唯一手写来源）
   plugin-page/           页面路由、dispatcher、service/*、server/*
 lib/                     tsc 构建产物（禁止手改）
 preset/dsh-dti-intel/   agent.patch.yml 与 skills/
-plugin-page/client-src/  页面客户端分片（13 个文件）
+plugin-page/client-src/  页面客户端分片（17 个文件）
 config-ui/src/           配置卡源码
 scripts/                 构建与运维脚本
 test/                    node:test 用例
@@ -306,7 +306,7 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 
 **提交信息**：`<type>(dti): <一句话>`，type 用 feat / fix / refactor / docs / style / test。
 
-**CHANGELOG**：可见变更写进 `CHANGELOG.md` 当前版本段，保持在顶部、按主题分组。
+**CHANGELOG**：可见变更写进 `CHANGELOG.md` 顶部当前版本段。每个版本一段话，1–2 句说清改了什么，需要时点名文件、组件或字段；不写「问题 / 根因 / 验证」小节，不复述测试与截图过程。细节留给 git 与 PR。
 
 **发布**（维护者）：
 

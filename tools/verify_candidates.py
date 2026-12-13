@@ -232,7 +232,7 @@ def source_grade(source):
     return "C"
 
 
-def load_items(path, lang):
+def load_items(path, lang, batch=""):
     data = json.load(open(path, encoding="utf-8"))
     # Collectors write `{run_id, lang, window, candidates: [...]}`; older runs and
     # hand-built fixtures used a bare list or an `items` key. Read all three so a
@@ -252,16 +252,123 @@ def load_items(path, lang):
     for i, item in enumerate(raw, 1):
         if not isinstance(item, dict):
             continue
+        # Supplement batches used `first_publish_at`; main batches used
+        # `published_at`. Accept both so a field rename cannot turn a dated
+        # candidate into `missing_date`.
+        published = item.get("published_at") or item.get("first_publish_at") or item.get("event_date") or ""
         items.append({
             "candidate_id": item.get("candidate_id") or (lang + "-" + str(i).zfill(4)),
             "title": item.get("title", ""),
-            "url": item.get("url", ""),
-            "source": item.get("source", ""),
-            "published_at": item.get("published_at", ""),
+            "url": item.get("url") or item.get("first_publish_url", ""),
+            "source": item.get("source") or item.get("source_name", ""),
+            "published_at": published,
+            "first_publish_at": item.get("first_publish_at", ""),
+            "first_publish_url": item.get("first_publish_url", ""),
+            "first_publish_evidence": item.get("first_publish_evidence", ""),
+            "published_at_confidence": item.get("published_at_confidence", ""),
             "lang": item.get("lang", lang),
             "snippet": item.get("snippet", ""),
+            "batch": batch,
         })
     return items
+
+
+def infer_lang(path):
+    """Language of a candidate file, from its name, for ids and cross-lang pairs."""
+    low = os.path.basename(path).lower()
+    if "candidates_en" in low or low.endswith("_en.json"):
+        return "en"
+    return "cn"
+
+
+def batch_label(path, data):
+    if isinstance(data, dict) and data.get("batch_id"):
+        return str(data["batch_id"])
+    stem = os.path.splitext(os.path.basename(path))[0]
+    return stem[len("candidates_"):] if stem.startswith("candidates_") else stem
+
+
+def load_batches(paths):
+    """Load every candidate file, preserving batch order and closure units."""
+    items = []
+    batches = []
+    seen = set()
+    for path in paths:
+        data = json.load(open(path, encoding="utf-8"))
+        label = batch_label(path, data)
+        loaded = load_items(path, infer_lang(path), label)
+        for item in loaded:
+            key = item["candidate_id"]
+            if key in seen:
+                raise SystemExit("duplicate candidate_id across batches: " + key)
+            seen.add(key)
+        items.extend(loaded)
+        batches.append({"batch": label, "file": path, "raw": len(loaded)})
+    return items, batches
+
+
+def load_decisions(path):
+    if not path or not os.path.isfile(path):
+        return {"overrides": {}, "background": []}
+    data = json.load(open(path, encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise SystemExit("decisions must be a JSON object")
+    overrides = data.get("overrides") or {}
+    if not isinstance(overrides, dict):
+        raise SystemExit("decisions.overrides must be an object keyed by candidate_id")
+    background = data.get("background") or []
+    return {"overrides": overrides, "background": background if isinstance(background, list) else []}
+
+
+def recompute_stats(items):
+    """Derive stats from final verdicts so overrides cannot break closure."""
+    stats = {"raw": len(items), "dup": 0, "out_of_window": 0, "ineligible": 0,
+             "eligible": 0, "selected": 0, "near_dup": 0, "cross_lang": 0}
+    for item in items:
+        reason = item.get("reason", "")
+        if item.get("verdict") == "keep":
+            stats["eligible"] += 1
+            stats["selected"] += 1
+        elif reason.startswith("dup"):
+            stats["dup"] += 1
+        elif reason == "out_of_window":
+            stats["out_of_window"] += 1
+        else:
+            stats["ineligible"] += 1
+        if item.get("verdict") == "keep" and reason.startswith("near"):
+            stats["near_dup"] += 1
+    return stats
+
+
+def apply_decisions(item, decision, background):
+    """Apply one reviewer decision without recomputing dedup or window rules."""
+    decision = decision if isinstance(decision, dict) else {}
+    if decision.get("first_published_at"):
+        item["first_published_at"] = decision["first_published_at"]
+        item["published_at"] = decision["first_published_at"]
+        item["first_seen"] = decision["first_published_at"][:10]
+    if decision.get("first_published_url"):
+        item["first_published_url"] = decision["first_published_url"]
+    for field in ("source_grade", "evidence_level", "verification_note", "dedup_against", "category"):
+        if decision.get(field) is not None:
+            item[field] = decision[field]
+    if decision.get("background") or item.get("candidate_id") in background:
+        item["background"] = True
+        if decision.get("background_reason"):
+            item["background_reason"] = decision["background_reason"]
+    reason = decision.get("reason")
+    verdict = decision.get("verdict")
+    if reason:
+        item["reason"] = reason
+        if not verdict:
+            verdict = "drop" if reason.startswith(("dup", "out_of_window", "missing_", "ineligible")) else "keep"
+    if verdict in ("keep", "drop"):
+        item["verdict"] = verdict
+    if item.get("verdict") == "keep" and item.get("reason", "").startswith(("dup", "out_of_window", "missing_", "ineligible")):
+        item["reason"] = "eligible"
+    if item.get("verdict") == "drop" and item.get("reason") in ("eligible", "near_duplicate"):
+        item["reason"] = "manual_drop"
+    return item
 
 
 def entry_of(raw, origin, aliases):
@@ -278,14 +385,23 @@ def load_dedup(path, aliases):
     data = json.load(open(path, encoding="utf-8"))
     entries = []
     urls = set(norm_url(u) for u in data.get("urls", []) if isinstance(u, str))
+    def add(title):
+        if not isinstance(title, str):
+            return
+        entry = entry_of(title, "dedup-db", aliases)
+        # A one-token title is a section label or SEO page, not an event
+        # headline. "Digital이란..." and Thai travel pages matched every
+        # candidate that shared that single token.
+        if len(entry["tokens"]) < 2:
+            return
+        entries.append(entry)
+
     for title in data.get("items", []):
-        if isinstance(title, str):
-            entries.append(entry_of(title, "dedup-db", aliases))
+        add(title)
     for values in data.get("dates", {}).values():
         if isinstance(values, list):
             for title in values:
-                if isinstance(title, str):
-                    entries.append(entry_of(title, "dedup-db", aliases))
+                add(title)
     return entries, urls
 
 
@@ -381,7 +497,14 @@ def judge(cand, entries):
     if len(best["shared"]) >= 1 and best["containment"] >= 0.55:
         return "dup", "dup_entity_similar", evidence
     # Not confident enough to drop: hand it to the reviewer with the evidence.
-    if len(best["shared"]) >= 1 or best["containment"] >= 0.40 or best["jaccard"] >= 0.30:
+    # A single shared token used to be enough; on a 9k-title dedup DB that
+    # produced dozens of Korean/Thai SEO false positives per run. Shared
+    # entities still surface, but token-only matches now need two anchors.
+    if len(best["shared"]) >= 1:
+        return "near", "near_duplicate", evidence
+    if best["overlap"] >= 3 and best["containment"] >= 0.70:
+        return "near", "near_duplicate", evidence
+    if best["overlap"] >= 2 and best["jaccard"] >= 0.45:
         return "near", "near_duplicate", evidence
     return "keep", "", None
 
@@ -430,12 +553,15 @@ def intra_run(reviewed, analysis):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
+    ap.add_argument("--candidates", action="append", default=[],
+                    help="candidate JSON path; repeat for every batch")
     ap.add_argument("--dedup-db", required=True)
     ap.add_argument("--reports-dir", default="")
     ap.add_argument("--window-days", type=int, default=4)
     ap.add_argument("--today", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--aliases", default="")
+    ap.add_argument("--decisions", default="", help="reviewer overrides JSON")
     args = ap.parse_args()
 
     today = parse_date(args.today) if args.today else datetime.now().date()
@@ -444,8 +570,11 @@ def main():
     window_start = today - timedelta(days=args.window_days)
 
     aliases = build_aliases(args.aliases or default_aliases_path())
-    cn = load_items(os.path.join(args.run_dir, "candidates_cn.json"), "cn")
-    en = load_items(os.path.join(args.run_dir, "candidates_en.json"), "en")
+    paths = args.candidates or [
+        os.path.join(args.run_dir, "candidates_cn.json"),
+        os.path.join(args.run_dir, "candidates_en.json"),
+    ]
+    candidates, batch_meta = load_batches(paths)
     db_entries, known_urls = load_dedup(args.dedup_db, aliases)
     known_titles = set(entry["norm"] for entry in db_entries)
     report_entries = load_report_entries(args.reports_dir, window_start, today, aliases)
@@ -453,9 +582,8 @@ def main():
     corpus = db_entries + report_entries
 
     analysis = {}
-    stats = {"raw": len(cn) + len(en), "dup": 0, "out_of_window": 0, "ineligible": 0, "eligible": 0, "selected": 0, "near_dup": 0, "cross_lang": 0}
     items = []
-    for item in cn + en:
+    for item in candidates:
         title = item["title"].strip()
         url = item["url"].strip()
         published = parse_date(item["published_at"])
@@ -492,20 +620,13 @@ def main():
             elif verdict == "near":
                 reason = "near_duplicate"
 
-        if reason == "near_duplicate":
-            stats["near_dup"] += 1
         if reason in ("dup_title", "dup_url", "dup_entity_pair", "dup_title_similar", "dup_entity_similar"):
-            stats["dup"] += 1
             verdict = "drop"
         elif reason == "out_of_window":
-            stats["out_of_window"] += 1
             verdict = "drop"
         elif reason and reason != "near_duplicate":
-            stats["ineligible"] += 1
             verdict = "drop"
         else:
-            stats["eligible"] += 1
-            stats["selected"] += 1
             verdict = "keep"
 
         record = {
@@ -514,7 +635,12 @@ def main():
             "url": url,
             "source": item["source"],
             "published_at": item["published_at"],
+            "first_publish_at": item["first_publish_at"],
+            "first_publish_url": item["first_publish_url"],
+            "first_publish_evidence": item["first_publish_evidence"],
+            "published_at_confidence": item["published_at_confidence"],
             "lang": item["lang"],
+            "batch": item["batch"],
             "verdict": verdict,
             "reason": reason or "eligible",
             "source_grade": source_grade(item["source"]),
@@ -527,18 +653,39 @@ def main():
             record[key] = evidence
         items.append(record)
 
+    decisions = load_decisions(args.decisions)
+    background = set(decisions["background"])
+    for record in items:
+        apply_decisions(record, decisions["overrides"].get(record["candidate_id"]), background)
+
     kept = [record for record in items if record["verdict"] == "keep"]
     cross_lang_pairs = intra_run(kept, analysis)
-    stats["cross_lang"] = len(cross_lang_pairs)
     for record in items:
         if record["verdict"] == "keep" and record.get("near_against") and record["reason"] == "eligible":
             record["reason"] = record.get("near_reason", "near_in_run")
-            stats["near_dup"] += 1
+
+    stats = recompute_stats(items)
+    stats["cross_lang"] = len(cross_lang_pairs)
+    batch_stats = []
+    for meta in batch_meta:
+        subset = [record for record in items if record["batch"] == meta["batch"]]
+        stats_for_batch = recompute_stats(subset)
+        ids = {record["candidate_id"] for record in subset}
+        stats_for_batch["cross_lang"] = sum(
+            1 for pair in cross_lang_pairs if pair["cn"] in ids and pair["en"] in ids
+        )
+        batch_stats.append({
+            "batch": meta["batch"],
+            "file": meta["file"],
+            "raw": meta["raw"],
+            "stats": stats_for_batch,
+        })
 
     result = {
         "run_id": os.path.basename(os.path.abspath(args.run_dir)),
         "window": {"from": window_start.isoformat(), "to": today.isoformat()},
         "stats": stats,
+        "batches": batch_stats,
         "cross_lang_pairs": cross_lang_pairs,
         "items": items,
     }
@@ -554,7 +701,19 @@ def main():
         f.write("# 候选验收报告\n\n")
         f.write("- run_id: " + result["run_id"] + "\n")
         f.write("- 窗口: " + result["window"]["from"] + " 至 " + result["window"]["to"] + "\n")
-        f.write("- 历史语料: 去重库 " + str(len(db_entries)) + " 条 + 窗口内报告 " + str(len(report_entries)) + " 条\n\n")
+        f.write("- 历史语料: 去重库 " + str(len(db_entries)) + " 条 + 窗口内报告 " + str(len(report_entries)) + " 条\n")
+        f.write("- 人工覆盖: " + str(len(decisions["overrides"])) + " 条\n\n")
+        if batch_stats:
+            f.write("## 分批次统计\n\n")
+            f.write("| 批次 | 文件 | raw | dup | out_of_window | ineligible | eligible | 闭合 |\n|---|---|---|---|---|---|---|---|\n")
+            for row in batch_stats:
+                bs = row["stats"]
+                closed = bs["raw"] == bs["dup"] + bs["out_of_window"] + bs["ineligible"] + bs["eligible"]
+                f.write("| " + row["batch"] + " | " + os.path.basename(row["file"]) + " | "
+                        + str(bs["raw"]) + " | " + str(bs["dup"]) + " | " + str(bs["out_of_window"]) + " | "
+                        + str(bs["ineligible"]) + " | " + str(bs["eligible"]) + " | "
+                        + ("是" if closed else "否") + " |\n")
+            f.write("\n")
         f.write("| 指标 | 数量 |\n|---|---|\n")
         for key in ("raw", "dup", "out_of_window", "ineligible", "eligible", "selected", "near_dup", "cross_lang"):
             f.write("| " + key + " | " + str(stats[key]) + " |\n")
@@ -568,7 +727,7 @@ def main():
                 f.write("| " + pair["cn"] + " | " + pair["en"] + " | "
                         + ", ".join(pair["shared"]) + " | " + ", ".join(pair["numbers"]) + " | "
                         + (str(pair["date_gap_days"]) + " 天" if pair["date_gap_days"] is not None else "未知") + " |\n")
-        near = [record for record in items if record["reason"].startswith("near")]
+        near = [record for record in items if record["verdict"] == "keep" and record["reason"].startswith("near")]
         if near:
             f.write("\n## 疑似重复（保留，需复核）\n\n")
             f.write("| 候选 | 命中 | 来源 |\n|---|---|---|\n")
@@ -577,9 +736,8 @@ def main():
                 hit = (against.get("title") or "")[:60].replace("|", "/")
                 origin = against.get("origin") or ""
                 f.write("| " + record["candidate_id"] + " " + record["title"][:50].replace("|", "/") + " | " + hit + " | " + origin + " |\n")
-    print(json.dumps({"ok": True, "out": out_path, "report": report_path, "stats": stats}, ensure_ascii=False))
+    print(json.dumps({"ok": True, "out": out_path, "report": report_path, "stats": stats, "batches": len(batch_stats)}, ensure_ascii=False))
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

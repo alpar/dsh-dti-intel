@@ -27,7 +27,7 @@
 
 ~~~bash
 npm run build          # tsc -> lib/ + 打包 client
-npm test               # 588 项；含架构约束与 i18n/分页/缓存的守卫
+npm test               # 717 项；含架构约束与 i18n/分页/缓存的守卫
 npm run check:compat   # 宿主兼容
 npm run check:pack     # 打包清单
 npm run rubric         # 质量评分

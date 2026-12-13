@@ -265,6 +265,11 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         getSessionController: () => {
           try { return ctx.get('sessionController') as never } catch { return undefined }
         },
+        // Cost is a separate plugin's data. Read it through its service instead
+        // of the ledger file: that plugin owns pricing, currency and rounding.
+        getCostMeter: () => {
+          try { return ctx.get('costMeter') } catch { return undefined }
+        },
         // One user action ("cancel run") must stop the run, and a run is a session
         // tree: lead session plus its subagent sessions. Cancel the root, then
         // drain the tree exactly as CapGen's runner does. Draining closes tree

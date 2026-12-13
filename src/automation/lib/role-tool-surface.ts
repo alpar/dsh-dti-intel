@@ -23,6 +23,7 @@
 
 import {
   DTI_ROLE_PRESET_IDS,
+  installScopeOf,
   roleClaimOf,
   type DtiRolePresetId,
   type GuardContextLike,
@@ -229,16 +230,22 @@ function converge(ctx: SurfaceContextLike, agent: RoleAgentLike | undefined, pre
 }
 
 /**
- * Install the role tool-surface policy once per root.
+ * Install the role tool-surface policy once per application scope.
  *
  * Returns true when a listener set is installed, false when the host offers no
- * `on` or the same root was already handled.
+ * `on` or the same scope was already handled.
  */
 export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): boolean {
-  const listenCtx = (ctx?.root ?? ctx) as object | undefined
-  if (!listenCtx || installedRoots.has(listenCtx)) return false
+  let events: unknown
+  try {
+    events = (ctx as { events?: unknown } | undefined)?.events
+  } catch {
+    events = undefined
+  }
+  const scope = installScopeOf(ctx, events)
+  if (!scope || installedRoots.has(scope)) return false
   if (typeof ctx?.on !== 'function') return false
-  installedRoots.add(listenCtx)
+  installedRoots.add(scope)
 
   const install = (): (() => void) => {
     const seen = new Map<string, RoleAgentLike>()
@@ -295,7 +302,7 @@ export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): bo
     ctx.effect(() => {
       const dispose = install()
       return () => {
-        try { dispose() } finally { installedRoots.delete(listenCtx) }
+        try { dispose() } finally { installedRoots.delete(scope) }
       }
     }, 'dti-role-tool-surface')
     return true

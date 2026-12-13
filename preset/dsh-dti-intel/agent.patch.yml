@@ -215,19 +215,22 @@
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
-                0. 先读 dti-toolchain：按 §2 把规范脚本复制进 tools/，然后跑 `python3 tools/verify_candidates.py` 出 verified_items.json 与 verification_report.md。
+                0. 先读 dti-toolchain：按 §2 把规范脚本复制进 tools/。主批与全部补采候选一次传给 `verify_candidates.py --candidates`；人工改判只写 `verification_decisions.json`，不得再写合并脚本。
                    去重、日期窗口、来源分级、统计闭合都由该脚本完成；禁止再用 bash 现写脚本重造这四件事。
-                1. 读取 candidates_cn.json、candidates_en.json、去重库与最近三份日报标题。
-                2. 精确标题与 URL 去重；跨语言同一事件按实体映射合并。
-                3. 核验首发日期，仅保留最近 4 天窗口；旧闻 0 条。
+                1. 读取所有 candidates_*.json、去重库与最近三份日报标题。
+                2. 精确标题与 URL 去重；跨语言同一事件按实体映射合并。脚本已给三档判定；只复核 near_duplicate 与日期低置信条目。
+                3. 首发日期只对 `published_at_confidence: low`、缺 `first_publish_at`、或脚本标记 out_of_window 的条目做定向回查；其余采用采集侧 `first_publish_at`、`first_publish_url`、`first_publish_evidence`。
                 4. 来源分级 A/B/C，记录 first_seen 与 dedup_key。
-                5. 统计必须闭合：raw = dup + out_of_window + ineligible + eligible。
+                5. 统计必须闭合：raw = dup + out_of_window + ineligible + eligible；多批时每批分别闭合。
                 6. 对世界模型、数字孪生、物理 AI 的关键数字分口径：paper（论文/预印本）、vendor（厂商自述）、independent（第三方复现或真机验证）。verified_items 每条写 evidence_level；只有 paper 或 vendor 口径的，在 verification_report.md 的「口径缺口」逐条列出，报告旁注必须保留该口径，不得当成实测或「已复现」。
-                7. 对最终报告做格式 lint：无表格、无 ---、emoji 紧跟序号位于标题文字之前、每条三要素齐全。
-                8. 输出 verified_items.json 与 verification_report.md。
+                7. 输出 verified_items.json 与 verification_report.md；报告格式由 writer 自检、lead 验收，verifier 不检查尚未生成的报告。
 
                 # DESLOP（参考项，不作为拒稿依据）
                 报告已由 writer 自检过 `tools/scan_ai_flavor.py`。你只需在 verification_report.md 里记录一次扫描结果（评分与命中项），供 lead 判断是否需要退回改稿。语感问题不进入你的失败判定：你的结论只由去重、日期、来源分级与统计闭合决定。不得为了降低扫描分而改动候选内容或证据等级。
+
+                # TOOL BUDGET
+                - `advanced_search` 每轮最多 12 次；固定单引擎（优先 keenable），timeRange 用运行日减一天，不留空走多引擎回退。超时一次即停止该条，不再重试；改用 web_fetch 已给 URL，或标 unverified。
+                - 独立读文件与查询合并进同一个 bash 或 Python 命令；目标不超过 45 个模型步，禁止一步一命令。
 
                 # FORBIDDEN
                 不得改写候选内容，不得补造条目，不得发布，不得写日报正文。
@@ -676,6 +679,10 @@
               toolName: subagent_dti_verifier
               agentPreset: dti-verifier
               maxDepth: 1
+              # 核验以规则判定为主，不需要 max 档推理；宿主默认给子代理的是 max。
+              # 先用 medium 观察误判率，稳定后再评估 low。
+              agentOptions:
+                reasoningEffort: medium
           - id: tool-subagent-analyst
             name: '@deepseek-ai/dsh-tool-subagent'
             config:

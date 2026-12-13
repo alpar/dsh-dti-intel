@@ -66,6 +66,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        noRunHint: '添加后开始调度',
       heatmap: '运行历史', heatmapYear: '{year} 全年', monthsShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
       heatWeekdays: ['周一','','周三','','周五','',''], hasFailure: '有失败', less: '少', heatMore: '多', heatFuture: '未来', heatNoRuns: '无运行',
+      heatSpan: '每天 {from}–{to} 次', heatSpanSingle: '每天 {count} 次', heatSpanOpen: '每天 {from} 次以上',
       weekdayShort: ['周日','周一','周二','周三','周四','周五','周六'],
       weekdayNames: ['周一','周二','周三','周四','周五','周六','周日'],
       weekdayLetters: ['一','二','三','四','五','六','日'],
@@ -88,6 +89,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
       enabledTasks: '启用中', totalErrors: '累计错误',
       duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
+      roleCostsTitle: '角色耗时', roleCostsHint: '按活跃时长排序 · 活跃占比 = 活跃 / 墙钟',
+      roleColumn: '角色', showRoleDetails: '展开角色耗时', hideRoleDetails: '收起角色耗时',
+      roleCount: '角色 {count}', slowestRole: '最慢 {role} {time}', notMeasured: '—',
+      costSummary: '费用 {usd} · {cny}', costSummaryUsd: '费用 {usd}',
+      wallClock: '墙钟', activeTime: '活跃', activeRatio: '活跃占比', costColumn: '费用', tokenColumn: 'Token', turnsColumn: '回合',
+      costTotal: '本轮合计', costCalls: '{count} 次调用', costSource: '数据来自 dsh-cost-meter 账本',
+      costPerSession: '费用按会话归集，主会话与子角色不重复计',
+      timelineTitle: '时间线', timelineHint: '色块为该角色墙钟区间 · 活跃与等待的差见表中',
       runsTitle: '运行', runsHint: '每次运行都使用新的 session；终态后才能打开 session。',
       runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情',
       triggerManual: '手动', triggerScheduled: '定时',
@@ -122,7 +131,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前', dateAgo: '{date}',
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
-      relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{n} 天后', relDaysAgo: '{n} 天前',
+      relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{count} 天后', relDaysAgo: '{count} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
        newTaskTitle: '新建情报任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       forceRefresh: '强制刷新',
@@ -136,7 +145,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       schedulerDetailStandby: '另一进程持有调度权，本进程待命',
       schedulerDetailStopped: '最近一次调度在 {value}，已超过最短任务周期（{cycle} 小时）',
       schedulerDetailUnavailable: '没有调度记录，无法确认调度器状态',
-      relNow: '即将', relMinutes: '{count} 分钟后', relHours: '{count} 小时后', relDays: '{count} 天后', relMonths: '{count} 月后',
+      relNow: '即将', relMinutes: '{count} 分钟后', relHours: '{count} 小时后', relMonths: '{count} 月后',
       runErrNoArtifact: '本轮标记成功，但未产生任何报告文件。', runErrNoTurnBoundary: '未记录到回合结束，结果未知。',
       runErrUnknownRestart: '进程重启前无法确认本轮是否结束，结果未知；为避免重复执行，未自动重试。',
       runErrRecovered: '进程重启前回合已结束（{status}），按该终态收口。', runErrSkippedOverlap: '上一轮尚未结束，本调度点跳过。',
@@ -181,6 +190,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
       enabledTasks: 'Enabled', totalErrors: 'Total errors',
       duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
+      roleCostsTitle: 'Role time', roleCostsHint: 'Sorted by active time · Active ratio = active / wall clock',
+      roleColumn: 'Role', showRoleDetails: 'Show role time', hideRoleDetails: 'Hide role time',
+      roleCount: 'Roles {count}', slowestRole: 'Slowest {role} {time}', notMeasured: '—',
+      costSummary: 'Cost {usd} · {cny}', costSummaryUsd: 'Cost {usd}',
+      wallClock: 'Wall clock', activeTime: 'Active', activeRatio: 'Active ratio', costColumn: 'Cost', tokenColumn: 'Token', turnsColumn: 'Turns',
+      costTotal: 'Run total', costCalls: '{count} calls', costSource: 'From the dsh-cost-meter ledger',
+      costPerSession: 'Cost is per session; the lead and sub-roles are not double counted',
+      timelineTitle: 'Timeline', timelineHint: 'Bars are wall-clock spans; active vs waiting is in the table',
       runsTitle: 'Runs', runsHint: 'Each run uses a new session; open it only after it finishes.',
       runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details',
       triggerManual: 'Manual', triggerScheduled: 'Scheduled',
@@ -188,6 +205,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       sectionTemplates: 'Templates',
       heatmap: 'Run history', heatmapYear: '{year} full year', monthsShort: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
       heatWeekdays: ['Mon','','Wed','','Fri','',''], hasFailure: 'Has failure', less: 'Less', heatMore: 'More', heatFuture: 'Future', heatNoRuns: 'No runs',
+      heatSpan: '{from}–{to} runs a day', heatSpanSingle: '{count} runs a day', heatSpanOpen: '{from}+ runs a day',
       weekdayShort: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
       weekdayNames: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
       weekdayLetters: ['M','T','W','T','F','S','S'],
@@ -226,7 +244,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago', dateAgo: '{date}',
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
-      relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {n} days', relDaysAgo: '{n} days ago',
+      relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {count} days', relDaysAgo: '{count} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
       newTask: 'New task', newTaskTitle: 'New research task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       forceRefresh: 'Force refresh',
@@ -240,7 +258,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       schedulerDetailStandby: 'Another process holds the scheduler lease; this one stands by',
       schedulerDetailStopped: 'Last fire {value}, shortest task cycle {cycle} h',
       schedulerDetailUnavailable: 'No scheduler records; state unknown',
-      relNow: 'soon', relMinutes: 'in {count} min', relHours: 'in {count} h', relDays: 'in {count} d', relMonths: 'in {count} mo',
+      relNow: 'soon', relMinutes: 'in {count} min', relHours: 'in {count} h', relMonths: 'in {count} mo',
       runErrNoArtifact: 'The run was marked successful but wrote no report file.', runErrNoTurnBoundary: 'No turn end was recorded; the result is unknown.',
       runErrUnknownRestart: 'A restart left this run unable to prove it finished; it was not retried automatically.',
       runErrRecovered: 'The turn had already ended before the restart ({status}); settled to that status.', runErrSkippedOverlap: 'The previous run was still active, so this occurrence was skipped.',
@@ -333,10 +351,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
          base, plus an independent failure colour so a failed day never shares a
          hue with low activity. Keeping the mix here lets the dark override
          re-point one surface token instead of every ramp step. */
-      --dti-heat-0: color-mix(in srgb, var(--dti-text) 13%, var(--dti-card));
-      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 30%, var(--dti-card));
-      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 52%, var(--dti-card));
-      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 76%, var(--dti-card));
+      /* The steps are spaced wide enough to read as four distinct greens: a
+         day with a run must never sit close to an empty one, and the two
+         busiest colours must not collapse into the same solid fill. */
+      --dti-heat-0: color-mix(in srgb, var(--dti-text) 10%, var(--dti-card));
+      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 28%, var(--dti-card));
+      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 50%, var(--dti-card));
+      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 72%, var(--dti-card));
       --dti-heat-4: var(--dti-ok);
       --dti-radius-card: 16px;
       --dti-radius-panel: 12px;
@@ -703,6 +724,47 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-run-errormessage { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-wrap; }
     .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .dti-run-roles { margin: 0 14px 12px; padding: 9px 12px 10px; border: 0.5px solid var(--dti-line-soft); border-radius: 10px; background: var(--dti-surface-alt); }
+    .dti-role-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .dti-role-head b { font-size: 12.5px; color: var(--dti-text); }
+    .dti-role-head span { font-size: 10.5px; color: var(--dti-caption); }
+    .dti-role-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .dti-role-table th { text-align: right; font-weight: 500; color: var(--dti-caption); font-size: 10px; padding: 0 0 5px; border-bottom: 0.5px solid var(--dti-line-soft); white-space: nowrap; }
+    .dti-role-table th:first-child { text-align: left; }
+    .dti-role-table td { padding: 4px 0; border-bottom: 0.5px solid var(--dti-line-soft); text-align: right; color: var(--dti-text-dim); white-space: nowrap; line-height: 15px; }
+    .dti-role-table tr:last-child td { border-bottom: 0; }
+    .dti-role-table td:first-child { text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--dti-text); }
+    .dti-role-ratio { display: inline-flex; align-items: center; gap: 5px; }
+    .dti-role-ratio-bar { width: 48px; height: 4px; border-radius: 2px; background: var(--dti-line-soft); overflow: hidden; display: inline-block; }
+    .dti-role-ratio-bar i { display: block; height: 100%; border-radius: 2px; background: var(--dti-business); }
+    .dti-role-ratio-bar i[data-tone="warn"] { background: var(--dti-warn); }
+    .dti-role-ratio-bar i[data-tone="hot"] { background: var(--dti-err); }
+    .dti-role-ratio b { font-weight: 600; font-size: 10px; color: var(--dti-caption); min-width: 30px; text-align: right; }
+    .dti-role-cost { color: var(--dti-text); }
+    .dti-role-cost[data-hottest="true"] { color: var(--dti-err); font-weight: 600; }
+    .dti-role-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding-top: 6px; border-top: 0.5px dashed var(--dti-line); font-size: 11px; color: var(--dti-text-dim); }
+    .dti-role-total b { color: var(--dti-text); font-size: 12.5px; }
+    .dti-role-total .dti-role-total-note { font-size: 10.5px; color: var(--dti-caption); }
+    .dti-role-timeline { margin-top: 8px; padding-top: 8px; border-top: 0.5px dashed var(--dti-line); }
+    .dti-role-timeline-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: var(--dti-caption); margin-bottom: 6px; }
+    .dti-role-timeline-head b { font-size: 11px; color: var(--dti-text-dim); }
+    .dti-role-tl-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 3px; }
+    .dti-role-tl-name { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dti-caption); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dti-role-tl-track { position: relative; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--dti-line-soft) 70%, transparent); overflow: hidden; }
+    .dti-role-tl-bar { position: absolute; top: 0; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--dti-business) 45%, transparent); min-width: 2px; }
+    .dti-role-tl-bar[data-hot="true"] { background: color-mix(in srgb, var(--dti-warn) 62%, transparent); }
+    .dti-role-tl-axis { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; margin-top: 4px; font-size: 9.5px; color: var(--dti-caption); }
+    .dti-role-tl-ticks { display: flex; justify-content: space-between; }
+    .dti-role-toggle { display: inline; padding: 0; border: 0; background: none; color: var(--dti-caption); font: inherit; font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .dti-role-toggle:hover { color: var(--dti-text); }
+    .dti-role-toggle .dti-role-chev { font-size: 9px; color: var(--dti-caption); display: inline-block; transition: transform .15s; }
+    .dti-role-toggle[aria-expanded="true"] { color: var(--dti-text); }
+    .dti-role-toggle[aria-expanded="true"] .dti-role-chev { transform: rotate(180deg); }
+    @media (max-width: 720px) {
+      .dti-role-opt { display: none; }
+      .dti-role-tl-row, .dti-role-tl-axis { grid-template-columns: 72px minmax(0, 1fr); }
+      .dti-role-tl-name { font-size: 9.5px; }
+    }
     /* Button language, taken from CapGen's .capital-automation-btn and applied
        through the host Button: one pill shape for every size, a secondary label
        at rest, an accent or danger fill for the loud ones. The host still owns
@@ -1521,10 +1583,32 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (days === 0) return t('relToday');
     if (days === 1) return t('relTomorrow');
     if (days === 2) return t('relAfterTomorrow');
-    if (days > 2) return t('relDays', { n: days });
-    if (days === -1) return t('relDaysAgo', { n: 1 });
-    if (days < -1) return t('relDaysAgo', { n: Math.abs(days) });
+    if (days > 2) return t('relDays', { count: days });
+    if (days === -1) return t('relDaysAgo', { count: 1 });
+    if (days < -1) return t('relDaysAgo', { count: Math.abs(days) });
     return '';
+  }
+
+  /** Cost is fractional: three decimals keep sub-cent differences visible. */
+  function formatUsd(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return '$' + (n >= 0.001 ? n.toFixed(3) : n.toFixed(4));
+  }
+
+  function formatCny(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '';
+    return '¥' + n.toFixed(2);
+  }
+
+  /** Token counts are read at a glance, so keep them short: 7.4M / 23.6M. */
+  function formatTokens(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+    return String(Math.round(n));
   }
 
   function ensureStyle() {
@@ -2490,149 +2574,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       body,
       rest > 0 ? h('div', { className: 'dti-notice-more' }, t('noticeMore', { count: rest })) : null);
   }
-  /**
-   * Runs per day for the trailing window. Intensity comes from the real count
-   * of run records; a day with no record stays at level 0 and is never
-   * interpolated.
-   */
-  function HeatmapSection({ version }) {
-    // A full-year activity calendar modelled on CapGen's run-history panel: a
-    // weekday gutter, a month row and a column-major week grid. Cells ride a
-    // white-to-green ramp by daily volume; a failed day keeps that volume colour
-    // and gains a red inset ring. Hovering a day shows a small stat tooltip;
-    // cells are not clickable, matching CapGen.
-    const state = useEndpoint('/heatmap?year=1', version);
-    const cardRef = React.useRef(null);
-    const [tip, setTip] = React.useState(null);
-    if (!state.data) return null;
-    const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
-    if (cells.length === 0) return null;
-    const summary = state.data?.summary || cells.reduce((acc, cell) => {
-      acc.total += cell.total || 0; acc.success += cell.success || 0; acc.failed += cell.failed || 0;
-      return acc;
-    }, { total: 0, success: 0, failed: 0 });
-    // Absolute levels, not a share of the peak: a single run must read as green.
-    const level = total => (total <= 0 ? 0 : total === 1 ? 1 : total === 2 ? 2 : total <= 4 ? 3 : 4);
-    // A failed day keeps its volume colour and gains the fail ring on top.
-    const cellClass = cell => 'dti-heat-cell dti-heat-l' + level(cell.total)
-      + (cell.failed > 0 ? ' dti-heat-fail' : '')
-      + (cell.future && cell.total === 0 ? ' dti-heat-future' : '');
-    const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
-    const pad = weekdayIndex(cells[0].date);
-    const slots = [];
-    for (let index = 0; index < pad; index += 1) slots.push(null);
-    cells.forEach(cell => slots.push(cell));
-    const weeks = Math.ceil(slots.length / 7);
-    const firstDate = new Date(cells[0].date + 'T00:00:00');
-    const startMonday = new Date(firstDate); startMonday.setDate(firstDate.getDate() - pad);
-    const monthsShort = COPY[locale()].monthsShort || [];
-    const firstCellMonth = firstDate.getMonth();
-    const monthCells = [];
-    let lastMonth = -1;
-    let lastLabelWeek = -99;
-    for (let week = 0; week < weeks; week += 1) {
-      const day = new Date(startMonday); day.setDate(startMonday.getDate() + week * 7);
-      const month = day.getMonth();
-      const fresh = month !== lastMonth;
-      if (fresh) lastMonth = month;
-      const leadingPartial = week === 0 && month !== firstCellMonth;
-      const roomy = week - lastLabelWeek >= 3;
-      const show = fresh && !leadingPartial && roomy;
-      if (show) lastLabelWeek = week;
-      monthCells.push({ key: week, label: show ? (monthsShort[month] || String(month + 1)) : '' });
-    }
-    const weekdays = COPY[locale()].heatWeekdays || ['', '', '', '', '', '', ''];
-    const rangeLabel = (() => {
-      const start = cells[0].date, end = cells[cells.length - 1].date;
-      const fmt = date => date.slice(0, 4) + '.' + date.slice(5, 7);
-      return fmt(start) + ' – ' + fmt(end);
-    })();
-    // Tooltip text: a date line and a compact run/success/failure summary.
-    const weekdayShort = COPY[locale()].weekdayShort || [];
-    const two = n => String(n).padStart(2, '0');
-    const tipDate = cell => {
-      const d = new Date(cell.date + 'T00:00:00');
-      const wd = weekdayShort[d.getDay()] || '';
-      return locale() === 'zh'
-        ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd
-        : wd + ' ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
-    };
-    const tipMeta = cell => {
-      if (cell.future && cell.total === 0) return t('heatFuture');
-      if (cell.total === 0) return t('heatNoRuns');
-      const parts = [cell.total + ' ' + t('totalRuns')];
-      if (cell.success > 0) parts.push(cell.success + ' ' + t('success'));
-      if (cell.failed > 0) parts.push(cell.failed + ' ' + t('failed'));
-      return parts.join(' · ');
-    };
-    const showTip = (cell, event) => {
-      const card = cardRef.current;
-      if (!card) return;
-      const box = event.currentTarget.getBoundingClientRect();
-      const base = card.getBoundingClientRect();
-      const half = 110;
-      const left = Math.min(Math.max(box.left - base.left + box.width / 2, half), Math.max(half, base.width - half));
-      setTip({ cell, left, top: box.top - base.top - 7 });
-    };
-    const weeksStyle = { gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))' };
-    const monthRow = [];
-    monthCells.forEach(cell => {
-      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
-    });
-    const gutter = [];
-    weekdays.forEach((label, index) => {
-      if (label) gutter.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridRow: index + 1 } }, label));
-    });
-    const gridCells = [];
-    for (let week = 0; week < weeks; week += 1) {
-      for (let day = 0; day < 7; day += 1) {
-        const cell = slots[week * 7 + day];
-        if (!cell) continue;
-        gridCells.push(h('div', {
-          key: cell.date,
-          className: cellClass(cell),
-          style: { gridColumn: week + 1, gridRow: day + 1 },
-          onMouseEnter: event => showTip(cell, event),
-          'aria-label': cell.date,
-        }));
-      }
-    }
-    const legend = [];
-    if (summary.failed > 0) {
-      legend.push(h('span', { key: 'fk', className: 'dti-heat-key' },
-        h('span', { className: 'dti-heat-failbox' }), t('hasFailure')));
-    }
-    legend.push(h('span', { key: 'll', className: 'dti-heat-legendlabel' }, t('less')));
-    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', { key: 'l' + l, className: 'dti-heat-sample dti-heat-l' + l })));
-    legend.push(h('span', { key: 'lm', className: 'dti-heat-legendlabel' }, t('heatMore')));
-    return h('div', { className: 'dti-heat', ref: cardRef },
-      h('div', { className: 'dti-heat-head' },
-        h('div', { className: 'dti-heat-headtit' },
-          h('span', { className: 'dti-heat-title' }, t('heatmap')),
-          h('span', { className: 'dti-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
-        h('div', { className: 'dti-heat-stats' },
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-ok', 'aria-hidden': 'true' }),
-            h('b', null, String(summary.success)), t('success')),
-          h('span', { className: 'dti-heat-stat' },
-            h('span', { className: 'dti-heat-dot dti-heat-dot-err', 'aria-hidden': 'true' }),
-            h('b', null, String(summary.failed)), t('failed')),
-          h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
-            h('b', null, String(summary.total)), t('totalRuns')))),
-      h('div', { className: 'dti-heat-body' },
-        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' }, gutter),
-        h('div', { className: 'dti-heat-scroll' },
-          h('div', { className: 'dti-heat-canvas' },
-            h('div', { className: 'dti-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
-            h('div', { className: 'dti-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
-      h('div', { className: 'dti-heat-foot' },
-        h('span', { className: 'dti-heat-range' }, rangeLabel),
-        h('span', { className: 'dti-heat-legend' }, legend)),
-      tip === null ? null : h('div', { className: 'dti-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
-        h('span', { className: 'dti-heat-tipdate' }, tipDate(tip.cell)),
-        h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
-  }
-
 
   /** Run health: three hairline-separated blocks — runs, issues, next runs. */
   function RunHealthPanel({ health, inRail, openSession, reportCount }) {
@@ -2951,6 +2892,194 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
     };
     return [value, set];
+  }
+
+  /**
+   * Runs per day for the trailing window. Intensity comes from the real count
+   * of run records; a day with no record stays at level 0 and is never
+   * interpolated.
+   */
+  function HeatmapSection({ version }) {
+    // A full-year activity calendar modelled on CapGen's run-history panel: a
+    // weekday gutter, a month row and a column-major week grid. Cells ride a
+    // white-to-green ramp by daily volume; a failed day keeps that volume colour
+    // and gains a red inset ring. Hovering a day shows a small stat tooltip;
+    // cells are not clickable, matching CapGen.
+    const state = useEndpoint('/heatmap?year=1', version);
+    const cardRef = React.useRef(null);
+    const [tip, setTip] = React.useState(null);
+    if (!state.data) return null;
+    const cells = Array.isArray(state.data?.cells) ? state.data.cells : [];
+    if (cells.length === 0) return null;
+    const summary = state.data?.summary || cells.reduce((acc, cell) => {
+      acc.total += cell.total || 0; acc.success += cell.success || 0; acc.failed += cell.failed || 0;
+      return acc;
+    }, { total: 0, success: 0, failed: 0 });
+    // A fixed absolute ramp flattens a real calendar: five runs in a day already
+    // pins the colour to its darkest step, so a quiet week and a flood week both
+    // read as the same solid green. Rank the window's own days instead — four
+    // equal groups, one colour each — so the ramp keeps its contrast whatever
+    // this instance's daily volume looks like, and print each group's run range
+    // in the legend so the scale still states absolute counts.
+    const ranks = (() => {
+      const seen = [...new Set(cells.filter(cell => cell.total > 0).map(cell => cell.total))]
+        .sort((a, b) => a - b);
+      if (seen.length === 0) return { level: () => 0, span: () => '' };
+      // A single volume has no spread to rank, so its one colour comes from the
+      // magnitude: a lone 1-run day is not painted as the window's peak.
+      if (seen.length === 1) {
+        const only = seen[0] <= 1 ? 1 : seen[0] <= 3 ? 2 : seen[0] <= 6 ? 3 : 4;
+        return {
+          level: total => (total > 0 ? only : 0),
+          span: step => (step === only ? t('heatSpanSingle', { count: seen[0] }) : ''),
+        };
+      }
+      // Three cuts, one per colour step above the empty cell. This also covers
+      // two or three distinct volumes, where ranking is the only thing keeping
+      // them apart; the last group is open-ended for the busiest days.
+      const cuts = [1, 2, 3].map(group => seen[Math.max(0, Math.floor(group * seen.length / 4) - 1)]);
+      const level = total => {
+        if (total <= 0) return 0;
+        let step = 1;
+        for (const cut of cuts) if (total > cut) step += 1;
+        return Math.min(4, step);
+      };
+      // Read each colour's range back off the days that landed in it, so a
+      // sparse window never advertises a span no day occupies.
+      const span = step => {
+        const hits = seen.filter(value => level(value) === step);
+        if (hits.length === 0) return '';
+        const from = hits[0];
+        if (step === 4) return t('heatSpanOpen', { from });
+        const to = hits[hits.length - 1];
+        return from === to ? t('heatSpanSingle', { count: from }) : t('heatSpan', { from, to });
+      };
+      return { level, span };
+    })();
+    const level = total => ranks.level(total);
+    const spanLabel = step => ranks.span(step);
+    // A failed day keeps its volume colour and gains the fail ring on top.
+    const cellClass = cell => 'dti-heat-cell dti-heat-l' + level(cell.total)
+      + (cell.failed > 0 ? ' dti-heat-fail' : '')
+      + (cell.future && cell.total === 0 ? ' dti-heat-future' : '');
+    const weekdayIndex = date => (new Date(date + 'T00:00:00').getDay() + 6) % 7;
+    const pad = weekdayIndex(cells[0].date);
+    const slots = [];
+    for (let index = 0; index < pad; index += 1) slots.push(null);
+    cells.forEach(cell => slots.push(cell));
+    const weeks = Math.ceil(slots.length / 7);
+    const firstDate = new Date(cells[0].date + 'T00:00:00');
+    const startMonday = new Date(firstDate); startMonday.setDate(firstDate.getDate() - pad);
+    const monthsShort = COPY[locale()].monthsShort || [];
+    const firstCellMonth = firstDate.getMonth();
+    const monthCells = [];
+    let lastMonth = -1;
+    let lastLabelWeek = -99;
+    for (let week = 0; week < weeks; week += 1) {
+      const day = new Date(startMonday); day.setDate(startMonday.getDate() + week * 7);
+      const month = day.getMonth();
+      const fresh = month !== lastMonth;
+      if (fresh) lastMonth = month;
+      const leadingPartial = week === 0 && month !== firstCellMonth;
+      const roomy = week - lastLabelWeek >= 3;
+      const show = fresh && !leadingPartial && roomy;
+      if (show) lastLabelWeek = week;
+      monthCells.push({ key: week, label: show ? (monthsShort[month] || String(month + 1)) : '' });
+    }
+    const weekdays = COPY[locale()].heatWeekdays || ['', '', '', '', '', '', ''];
+    const rangeLabel = (() => {
+      const start = cells[0].date, end = cells[cells.length - 1].date;
+      const fmt = date => date.slice(0, 4) + '.' + date.slice(5, 7);
+      return fmt(start) + ' – ' + fmt(end);
+    })();
+    // Tooltip text: a date line and a compact run/success/failure summary.
+    const weekdayShort = COPY[locale()].weekdayShort || [];
+    const two = n => String(n).padStart(2, '0');
+    const tipDate = cell => {
+      const d = new Date(cell.date + 'T00:00:00');
+      const wd = weekdayShort[d.getDay()] || '';
+      return locale() === 'zh'
+        ? d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd
+        : wd + ' ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+    };
+    const tipMeta = cell => {
+      if (cell.future && cell.total === 0) return t('heatFuture');
+      if (cell.total === 0) return t('heatNoRuns');
+      const parts = [cell.total + ' ' + t('totalRuns')];
+      if (cell.success > 0) parts.push(cell.success + ' ' + t('success'));
+      if (cell.failed > 0) parts.push(cell.failed + ' ' + t('failed'));
+      return parts.join(' · ');
+    };
+    const showTip = (cell, event) => {
+      const card = cardRef.current;
+      if (!card) return;
+      const box = event.currentTarget.getBoundingClientRect();
+      const base = card.getBoundingClientRect();
+      const half = 110;
+      const left = Math.min(Math.max(box.left - base.left + box.width / 2, half), Math.max(half, base.width - half));
+      setTip({ cell, left, top: box.top - base.top - 7 });
+    };
+    const weeksStyle = { gridTemplateColumns: 'repeat(' + weeks + ', minmax(0, 1fr))' };
+    const monthRow = [];
+    monthCells.forEach(cell => {
+      if (cell.label) monthRow.push(h('span', { key: 'm' + cell.key, className: 'dti-heat-month', style: { gridColumn: cell.key + 1 } }, cell.label));
+    });
+    const gutter = [];
+    weekdays.forEach((label, index) => {
+      if (label) gutter.push(h('span', { key: 'w' + index, className: 'dti-heat-weekday', style: { gridRow: index + 1 } }, label));
+    });
+    const gridCells = [];
+    for (let week = 0; week < weeks; week += 1) {
+      for (let day = 0; day < 7; day += 1) {
+        const cell = slots[week * 7 + day];
+        if (!cell) continue;
+        gridCells.push(h('div', {
+          key: cell.date,
+          className: cellClass(cell),
+          style: { gridColumn: week + 1, gridRow: day + 1 },
+          onMouseEnter: event => showTip(cell, event),
+          'aria-label': cell.date,
+        }));
+      }
+    }
+    const legend = [];
+    if (summary.failed > 0) {
+      legend.push(h('span', { key: 'fk', className: 'dti-heat-key' },
+        h('span', { className: 'dti-heat-failbox' }), t('hasFailure')));
+    }
+    legend.push(h('span', { key: 'll', className: 'dti-heat-legendlabel' }, t('less')));
+    [0, 1, 2, 3, 4].forEach(l => legend.push(h('span', {
+      key: 'l' + l,
+      className: 'dti-heat-sample dti-heat-l' + l,
+      title: l === 0 ? t('heatNoRuns') : spanLabel(l),
+    })));
+    legend.push(h('span', { key: 'lm', className: 'dti-heat-legendlabel' }, t('heatMore')));
+    return h('div', { className: 'dti-heat', ref: cardRef },
+      h('div', { className: 'dti-heat-head' },
+        h('div', { className: 'dti-heat-headtit' },
+          h('span', { className: 'dti-heat-title' }, t('heatmap')),
+          h('span', { className: 'dti-heat-sub' }, t('heatmapYear', { year: (cells[0].date || '').slice(0, 4) }))),
+        h('div', { className: 'dti-heat-stats' },
+          h('span', { className: 'dti-heat-stat' },
+            h('span', { className: 'dti-heat-dot dti-heat-dot-ok', 'aria-hidden': 'true' }),
+            h('b', null, String(summary.success)), t('success')),
+          h('span', { className: 'dti-heat-stat' },
+            h('span', { className: 'dti-heat-dot dti-heat-dot-err', 'aria-hidden': 'true' }),
+            h('b', null, String(summary.failed)), t('failed')),
+          h('span', { className: 'dti-heat-stat dti-heat-stat-total' },
+            h('b', null, String(summary.total)), t('totalRuns')))),
+      h('div', { className: 'dti-heat-body' },
+        h('div', { className: 'dti-heat-weekdays', 'aria-hidden': 'true' }, gutter),
+        h('div', { className: 'dti-heat-scroll' },
+          h('div', { className: 'dti-heat-canvas' },
+            h('div', { className: 'dti-heat-months', style: weeksStyle, 'aria-hidden': 'true' }, monthRow),
+            h('div', { className: 'dti-heat-grid', style: weeksStyle, role: 'img', 'aria-label': t('heatmap'), onMouseLeave: () => setTip(null) }, gridCells)))),
+      h('div', { className: 'dti-heat-foot' },
+        h('span', { className: 'dti-heat-range' }, rangeLabel),
+        h('span', { className: 'dti-heat-legend' }, legend)),
+      tip === null ? null : h('div', { className: 'dti-heat-tip', role: 'tooltip', style: { left: tip.left + 'px', top: tip.top + 'px' } },
+        h('span', { className: 'dti-heat-tipdate' }, tipDate(tip.cell)),
+        h('span', { className: 'dti-heat-tipmeta' }, tipMeta(tip.cell))));
   }
 
   /**
@@ -4311,8 +4440,136 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       item.code ? h('code', { className: 'dti-run-errorcode', title: item.code }, item.code) : null)
   }
 
+  /** Role metrics are optional: old run records predate them. */
+  function roleMetricsOf(run) {
+    return Array.isArray(run.roleMetrics)
+      ? run.roleMetrics.filter(item => item && item.role && item.sessionId && Number(item.wallMs) > 0)
+      : [];
+  }
+
+  function roleCostOf(metric) {
+    const cost = metric && metric.cost;
+    return cost && Number.isFinite(Number(cost.cost)) ? cost : null;
+  }
+
+  function roleCostTotals(metrics) {
+    const costs = metrics.map(roleCostOf).filter(Boolean);
+    const usd = costs.reduce((sum, cost) => sum + Number(cost.cost || 0), 0);
+    const calls = costs.reduce((sum, cost) => sum + Number(cost.calls || 0), 0);
+    const cny = costs.length > 0 && costs.every(cost => Number.isFinite(Number(cost.costCny)))
+      ? costs.reduce((sum, cost) => sum + Number(cost.costCny || 0), 0)
+      : null;
+    return { usd, cny, calls, measured: costs.length > 0 };
+  }
+
+  function roleShort(role) {
+    return String(role || '').replace(/^dti-/, '');
+  }
+
+  /**
+   * Ratio colouring only applies to roles that actually ran long enough to
+   * matter. A 2-minute writer at 100% is not a bottleneck.
+   */
+  function roleRatioTone(metric) {
+    if (metric.role === 'main') return '';
+    const ratio = Number(metric.activeMs) / Math.max(1, Number(metric.wallMs));
+    if (Number(metric.activeMs) >= 10 * 60 * 1000 && ratio >= 0.85) return 'hot';
+    if (Number(metric.activeMs) >= 10 * 60 * 1000 && ratio >= 0.70) return 'warn';
+    return '';
+  }
+
+  function clockOf(ms) {
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function RoleTimeline({ run, metrics }) {
+    const start = Date.parse(String(run.startedAt || ''));
+    const finished = Date.parse(String(run.finishedAt || ''));
+    const span = Number(run.durationMs) > 0 ? Number(run.durationMs) : (finished - start);
+    if (!Number.isFinite(start) || !Number.isFinite(span) || span <= 0) return null;
+    const rows = metrics.map(metric => {
+      const at = Date.parse(String(metric.startedAt || ''));
+      const offset = Number.isFinite(at) ? Math.max(0, at - start) : 0;
+      const left = Math.min(99, (offset / span) * 100);
+      const width = Math.max(1.2, Math.min(100 - left, (Number(metric.wallMs) / span) * 100));
+      return h('div', { className: 'dti-role-tl-row', key: metric.sessionId },
+        h('span', { className: 'dti-role-tl-name', title: metric.role }, roleShort(metric.role)),
+        h('span', { className: 'dti-role-tl-track' },
+          h('span', {
+            className: 'dti-role-tl-bar',
+            'data-hot': roleRatioTone(metric) === 'warn' || roleRatioTone(metric) === 'hot' ? 'true' : 'false',
+            style: { left: left + '%', width: width + '%' },
+            title: metric.role + ' · ' + formatDuration(metric.wallMs),
+          })));
+    });
+    const ticks = [0, 1 / 3, 2 / 3, 1].map(part => clockOf(start + span * part));
+    return h('div', { className: 'dti-role-timeline' },
+      h('div', { className: 'dti-role-timeline-head' },
+        h('b', {}, t('timelineTitle')), h('span', {}, t('timelineHint'))),
+      rows,
+      h('div', { className: 'dti-role-tl-axis' },
+        h('span', {}),
+        h('span', { className: 'dti-role-tl-ticks' }, ticks.map((label, index) => h('span', { key: String(index) }, label)))));
+  }
+
+  function RolePanel({ run, metrics }) {
+    const rows = [...metrics].sort((left, right) => Number(right.activeMs) - Number(left.activeMs));
+    const totals = roleCostTotals(rows);
+    const maxCost = rows.reduce((max, metric) => {
+      const cost = roleCostOf(metric);
+      return cost === null ? max : Math.max(max, Number(cost.cost || 0));
+    }, 0);
+    const head = h('tr', {},
+      h('th', {}, t('roleColumn')),
+      h('th', {}, t('wallClock')),
+      h('th', {}, t('activeTime')),
+      h('th', {}, t('activeRatio')),
+      h('th', {}, t('costColumn')),
+      h('th', {}, t('tokenColumn')),
+      h('th', {}, t('steps')),
+      h('th', { className: 'dti-role-opt' }, t('toolCalls')),
+      h('th', { className: 'dti-role-opt' }, t('turnsColumn')));
+    const body = rows.map(metric => {
+      const cost = roleCostOf(metric);
+      const active = Number(metric.activeMs) || 0;
+      const wall = Number(metric.wallMs) || 1;
+      const ratio = Math.round((active / wall) * 100);
+      const tone = roleRatioTone(metric);
+      const hottest = cost !== null && Number(cost.cost) === maxCost && maxCost > 0;
+      return h('tr', { key: metric.sessionId },
+        h('td', {}, metric.role),
+        h('td', {}, formatDuration(wall)),
+        h('td', {}, formatDuration(active)),
+        h('td', {}, h('span', { className: 'dti-role-ratio' },
+          h('span', { className: 'dti-role-ratio-bar' }, h('i', { 'data-tone': tone || undefined, style: { width: ratio + '%' } })),
+          h('b', {}, ratio + '%'))),
+        h('td', {}, h('span', { className: 'dti-role-cost', 'data-hottest': hottest ? 'true' : 'false' },
+          cost === null ? t('notMeasured') : formatUsd(cost.cost))),
+        h('td', {}, cost === null ? t('notMeasured') : formatTokens(Number(cost.input || 0) + Number(cost.output || 0) + Number(cost.cacheRead || 0))),
+        h('td', {}, String(Number(metric.steps) || 0)),
+        h('td', { className: 'dti-role-opt' }, String(Number(metric.toolCalls) || 0)),
+        h('td', { className: 'dti-role-opt' }, String(Number(metric.turns) || 0)));
+    });
+    const totalText = totals.measured
+      ? t('costTotal') + ' ' + formatUsd(totals.usd) + (totals.cny === null ? '' : ' · ' + formatCny(totals.cny))
+        + ' · ' + t('costCalls', { count: totals.calls })
+      : '';
+    return h('div', { className: 'dti-run-roles' },
+      h('div', { className: 'dti-role-head' }, h('b', {}, t('roleCostsTitle')), h('span', {}, t('roleCostsHint'))),
+      h('table', { className: 'dti-role-table' }, h('thead', {}, head), h('tbody', {}, body)),
+      totals.measured ? h('div', { className: 'dti-role-total' },
+        h('span', {}, totals.measured ? h('b', {}, totalText) : null,
+          h('span', { className: 'dti-role-total-note' }, ' · ' + t('costSource'))),
+        h('span', { className: 'dti-role-total-note' }, t('costPerSession'))) : null,
+      h(RoleTimeline, { run, metrics: rows }));
+  }
+
   function RunRow({ run, onCancel, onOpenSession }) {
     const [errorsOpen, setErrorsOpen] = React.useState(false);
+    const [rolesOpen, setRolesOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
     const rawStatus = String(run.status || '').toLowerCase();
@@ -4324,6 +4581,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
     const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
+    const toggleRoles = event => { if (event) event.stopPropagation(); setRolesOpen(value => !value); };
     const cancel = async () => {
       setBusy(true); setError('');
       try {
@@ -4338,6 +4596,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
+    const roleMetrics = roleMetricsOf(run);
+    const roleTotals = roleCostTotals(roleMetrics);
+    const slowestRole = roleMetrics
+      .filter(metric => metric.role !== 'main')
+      .sort((left, right) => Number(right.activeMs) - Number(left.activeMs))[0];
+    const costText = roleTotals.measured
+      ? (roleTotals.cny === null
+        ? t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) })
+        : t('costSummary', { usd: formatUsd(roleTotals.usd), cny: formatCny(roleTotals.cny) }))
+      : '';
+    const roleToggleText = t('roleCount', { count: roleMetrics.length })
+      + (slowestRole ? ' · ' + t('slowestRole', { role: roleShort(slowestRole.role), time: formatDuration(slowestRole.activeMs) }) : '');
     const triggerRaw = String(run.trigger || '');
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
@@ -4368,9 +4638,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('div', { className: 'dti-run-metaline' },
             h('span', { className: 'dti-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
             h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
-            h('span', { className: 'dti-run-meta' }, t('steps') + ' ' + (run.steps || 0) + ' · ' + t('toolCalls') + ' ' + (run.toolCalls || 0)),
+            h('span', { className: 'dti-run-meta' }, (Number(run.steps) > 0 || Number(run.toolCalls) > 0)
+              ? t('steps') + ' ' + run.steps + ' · ' + t('toolCalls') + ' ' + run.toolCalls
+              : t('notMeasured')),
+            roleTotals.measured ? h('span', { className: 'dti-run-meta' }, costText) : null,
+            roleMetrics.length > 0 ? h('button', {
+              type: 'button', className: 'dti-role-toggle', 'aria-expanded': rolesOpen ? 'true' : 'false',
+              title: rolesOpen ? t('hideRoleDetails') : t('showRoleDetails'),
+              onClick: toggleRoles,
+            }, roleToggleText, h('span', { className: 'dti-role-chev', 'aria-hidden': 'true' }, '▾')) : null,
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
+      rolesOpen && roleMetrics.length > 0 ? h(RolePanel, { run, metrics: roleMetrics }) : null,
       errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
         errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
       error ? h('div', { className: 'dti-action-error' }, error) : null);

@@ -444,3 +444,54 @@ test('a run written after a read shows up on the next read', async () => {
   assert.equal(after.length, 2, 'a new run must show up')
   assert.equal(after[0].runId, 'r2', 'newest first')
 })
+
+test('/runs exposes roleMetrics and joins cost from the cost-meter service', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-cost-'))
+  try {
+    const metrics = [
+      { role: 'main', sessionId: 'session-root', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', wallMs: 60000, activeMs: 60000, events: 10, steps: 5, toolCalls: 8, turns: 1 },
+      { role: 'dti-verifier', sessionId: 'sub-1', startedAt: '2026-12-13T00:00:20Z', finishedAt: '2026-12-13T00:00:50Z', wallMs: 30000, activeMs: 20000, events: 8, steps: 4, toolCalls: 6, turns: 2 },
+    ]
+    const runs = memoryRunTable([{
+      runId: 'run-cost', taskId: 'a', title: '日报', status: 'success',
+      startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', sessionId: 'session-root',
+      roleMetrics: metrics,
+    }])
+    const h = handlerFor(dir, {
+      getCostMeter: () => ({
+        getSessionListCosts: async ({ sessionIds }) => sessionIds.map(id => ({
+          id, found: true, cost: id === 'session-root' ? 0.1 : 0.2,
+          costCny: id === 'session-root' ? 0.7 : 1.4, calls: 3, input: 1000, output: 200, cacheRead: 300,
+        })),
+      }),
+    }, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const data = JSON.parse(r.body)
+    const row = data.runs.find(item => item.runId === 'run-cost')
+    assert.ok(row, 'run must be listed')
+    assert.equal(row.roleMetrics.length, 2)
+    assert.deepEqual(row.roleMetrics.map(metric => metric.activeMs), [60000, 20000], 'metrics are sorted by active time')
+    const verifier = row.roleMetrics.find(metric => metric.role === 'dti-verifier')
+    assert.ok(verifier)
+    assert.equal(verifier.cost.cost, 0.2)
+    assert.equal(verifier.cost.costCny, 1.4)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('/runs still lists a run when no cost-meter is mounted', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-nocost-'))
+  try {
+    const runs = memoryRunTable([{
+      runId: 'run-nocost', taskId: 'a', title: '日报', status: 'success', startedAt: '2026-12-13T00:00:00Z',
+      roleMetrics: [{ role: 'main', sessionId: 's1', wallMs: 1000, activeMs: 1000, events: 2, steps: 1, toolCalls: 1, turns: 1 }],
+    }])
+    const h = handlerFor(dir, {}, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const data = JSON.parse(r.body)
+    const row = data.runs.find(item => item.runId === 'run-nocost')
+    assert.ok(row)
+    assert.equal(row.roleMetrics[0].cost, undefined)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

@@ -177,17 +177,17 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 577 项测试
+npm test           # 717 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
 
 `check:compat` 覆盖配置 `.volatile()` 标记、卡片槽位名、包名对齐、密钥不回显等宿主契约。
-`check:pack` 断言发布包含 12 项必需文件、0 项违禁内容。
+`check:pack` 断言发布包含 16 项必需文件、0 项违禁内容。
 
 ## 版本
 
-当前 v1.3.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.3.2。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

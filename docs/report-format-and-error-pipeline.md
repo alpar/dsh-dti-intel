@@ -181,6 +181,20 @@ writer 把小节写成段落前缀（「影响判断（置信度 medium）：正
 
 `/report/html` 只由插件渲染：读取 md、渲染、覆盖同名 `.html`。writer 不再自己出 HTML，避免同一份报告出现两套观感。
 
+`renderReportHtml()` 是唯一入口，内部固定调用 `report-newspaper.ts` 的 `renderNewspaperHtml()`：不分报告分类，日报、周报、月报与报纸任务产出的都是报纸版式。`renderReportHtml` 的 `layout` 参数只为旧调用方保留，已不改变输出；`renderLegacyReportHtml()` 是退役的单栏阅读视图，只有 md 解析测试还在用。
+
+版式规则：
+
+| 部件 | 规则 |
+| :-- | :-- |
+| 报头 | 宋体大标题 + 期号行 + 双线分隔 |
+| 多栏 | `.paper-columns{columns:4 240px}`，CSS 多栏流式排布。不用 grid：grid 的行高取最长单元，短栏目会留出整页空白，条目也会被栏边界拆开 |
+| 收窄 | `@media(max-width:760px)` 收成单栏；栏宽不足 240px 时浏览器自动减栏 |
+| 分栏来源 | 日报按条目分类 emoji 归入固定栏目；周报用编号条目加 `####`（事件链 / 影响判断…）拼出主题内部结构；月报用 `###` 作栏目、`####` 作主题 |
+| 分类识别 | 卡片分类由 `report-derived.ts` 的 `reportCategory()` 按文件名判断：`/newspaper|报纸/` 为 newspaper，monitor、market 同理，其余交给 `reportKindOf` |
+
+报告详情骨架屏沿用同一套列数口径（容器查询 1038 / 772 / 506px 分别是 4 / 3 / 2 栏，760px 以下单栏），加载占位与真实报告列数一致，替换时不跳版。
+
 ---
 
 ## 四、运行错误管线

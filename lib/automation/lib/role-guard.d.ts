@@ -38,6 +38,18 @@ export interface GuardContextLike {
     effect?: (fn: () => unknown, label?: string) => unknown;
 }
 /**
+ * Shared key for the "install once per application" registrations.
+ *
+ * Cordis 3 exposed `ctx.root` as a plain accessor; Cordis 4 (DSH 0.3) moved the
+ * root context to the `Context.root` symbol. On the newer host a plain property
+ * read goes through the context proxy and throws
+ * `cannot get property "root" without inject`, which aborted the whole plugin
+ * apply. Read it defensively and fall back to a service object that every mount
+ * of this package shares, so the once-per-application intent survives either
+ * shape.
+ */
+export declare function installScopeOf(ctx: unknown, shared?: unknown): object | undefined;
+/**
  * Resolve the subagent role claim from either identity source; only a known role wins.
  * Exported so the create-time tool-surface policy reuses exactly one identity
  * resolver — two resolvers would drift and converge different sessions.
@@ -54,6 +66,6 @@ export declare function roleClaimOf(ctx: GuardContextLike | undefined, agent: un
 export declare function unattendedGuardReasonFor(execution: ToolExecutionLike): string | undefined;
 /** Pure decision function, exported for tests. Returns a denial string or undefined. */
 export declare function roleGuardReasonFor(ctx: GuardContextLike | undefined): GuardReason;
-/** Install the guard once per root. Uses ctx.effect for cleanup when available. */
+/** Install the guard once per application scope. Uses ctx.effect for cleanup when available. */
 export declare function registerRoleGuard(ctx: GuardContextLike | undefined): boolean;
 export {};

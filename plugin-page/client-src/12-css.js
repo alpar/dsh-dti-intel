@@ -45,10 +45,13 @@
          base, plus an independent failure colour so a failed day never shares a
          hue with low activity. Keeping the mix here lets the dark override
          re-point one surface token instead of every ramp step. */
-      --dti-heat-0: color-mix(in srgb, var(--dti-text) 13%, var(--dti-card));
-      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 30%, var(--dti-card));
-      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 52%, var(--dti-card));
-      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 76%, var(--dti-card));
+      /* The steps are spaced wide enough to read as four distinct greens: a
+         day with a run must never sit close to an empty one, and the two
+         busiest colours must not collapse into the same solid fill. */
+      --dti-heat-0: color-mix(in srgb, var(--dti-text) 10%, var(--dti-card));
+      --dti-heat-1: color-mix(in srgb, var(--dti-ok) 28%, var(--dti-card));
+      --dti-heat-2: color-mix(in srgb, var(--dti-ok) 50%, var(--dti-card));
+      --dti-heat-3: color-mix(in srgb, var(--dti-ok) 72%, var(--dti-card));
       --dti-heat-4: var(--dti-ok);
       --dti-radius-card: 16px;
       --dti-radius-panel: 12px;
@@ -415,6 +418,47 @@
     .dti-run-errormessage { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-wrap; }
     .dti-run-errormessage.dti-clamped { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
     .dti-run-errorcode { max-width: 200px; overflow: hidden; color: var(--dti-caption); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .dti-run-roles { margin: 0 14px 12px; padding: 9px 12px 10px; border: 0.5px solid var(--dti-line-soft); border-radius: 10px; background: var(--dti-surface-alt); }
+    .dti-role-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .dti-role-head b { font-size: 12.5px; color: var(--dti-text); }
+    .dti-role-head span { font-size: 10.5px; color: var(--dti-caption); }
+    .dti-role-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .dti-role-table th { text-align: right; font-weight: 500; color: var(--dti-caption); font-size: 10px; padding: 0 0 5px; border-bottom: 0.5px solid var(--dti-line-soft); white-space: nowrap; }
+    .dti-role-table th:first-child { text-align: left; }
+    .dti-role-table td { padding: 4px 0; border-bottom: 0.5px solid var(--dti-line-soft); text-align: right; color: var(--dti-text-dim); white-space: nowrap; line-height: 15px; }
+    .dti-role-table tr:last-child td { border-bottom: 0; }
+    .dti-role-table td:first-child { text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--dti-text); }
+    .dti-role-ratio { display: inline-flex; align-items: center; gap: 5px; }
+    .dti-role-ratio-bar { width: 48px; height: 4px; border-radius: 2px; background: var(--dti-line-soft); overflow: hidden; display: inline-block; }
+    .dti-role-ratio-bar i { display: block; height: 100%; border-radius: 2px; background: var(--dti-business); }
+    .dti-role-ratio-bar i[data-tone="warn"] { background: var(--dti-warn); }
+    .dti-role-ratio-bar i[data-tone="hot"] { background: var(--dti-err); }
+    .dti-role-ratio b { font-weight: 600; font-size: 10px; color: var(--dti-caption); min-width: 30px; text-align: right; }
+    .dti-role-cost { color: var(--dti-text); }
+    .dti-role-cost[data-hottest="true"] { color: var(--dti-err); font-weight: 600; }
+    .dti-role-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding-top: 6px; border-top: 0.5px dashed var(--dti-line); font-size: 11px; color: var(--dti-text-dim); }
+    .dti-role-total b { color: var(--dti-text); font-size: 12.5px; }
+    .dti-role-total .dti-role-total-note { font-size: 10.5px; color: var(--dti-caption); }
+    .dti-role-timeline { margin-top: 8px; padding-top: 8px; border-top: 0.5px dashed var(--dti-line); }
+    .dti-role-timeline-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: var(--dti-caption); margin-bottom: 6px; }
+    .dti-role-timeline-head b { font-size: 11px; color: var(--dti-text-dim); }
+    .dti-role-tl-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 3px; }
+    .dti-role-tl-name { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dti-caption); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dti-role-tl-track { position: relative; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--dti-line-soft) 70%, transparent); overflow: hidden; }
+    .dti-role-tl-bar { position: absolute; top: 0; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--dti-business) 45%, transparent); min-width: 2px; }
+    .dti-role-tl-bar[data-hot="true"] { background: color-mix(in srgb, var(--dti-warn) 62%, transparent); }
+    .dti-role-tl-axis { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; margin-top: 4px; font-size: 9.5px; color: var(--dti-caption); }
+    .dti-role-tl-ticks { display: flex; justify-content: space-between; }
+    .dti-role-toggle { display: inline; padding: 0; border: 0; background: none; color: var(--dti-caption); font: inherit; font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .dti-role-toggle:hover { color: var(--dti-text); }
+    .dti-role-toggle .dti-role-chev { font-size: 9px; color: var(--dti-caption); display: inline-block; transition: transform .15s; }
+    .dti-role-toggle[aria-expanded="true"] { color: var(--dti-text); }
+    .dti-role-toggle[aria-expanded="true"] .dti-role-chev { transform: rotate(180deg); }
+    @media (max-width: 720px) {
+      .dti-role-opt { display: none; }
+      .dti-role-tl-row, .dti-role-tl-axis { grid-template-columns: 72px minmax(0, 1fr); }
+      .dti-role-tl-name { font-size: 9.5px; }
+    }
     /* Button language, taken from CapGen's .capital-automation-btn and applied
        through the host Button: one pill shape for every size, a secondary label
        at rest, an accent or danger fill for the loud ones. The host still owns

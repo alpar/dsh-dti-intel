@@ -99,10 +99,32 @@
     if (days === 0) return t('relToday');
     if (days === 1) return t('relTomorrow');
     if (days === 2) return t('relAfterTomorrow');
-    if (days > 2) return t('relDays', { n: days });
-    if (days === -1) return t('relDaysAgo', { n: 1 });
-    if (days < -1) return t('relDaysAgo', { n: Math.abs(days) });
+    if (days > 2) return t('relDays', { count: days });
+    if (days === -1) return t('relDaysAgo', { count: 1 });
+    if (days < -1) return t('relDaysAgo', { count: Math.abs(days) });
     return '';
+  }
+
+  /** Cost is fractional: three decimals keep sub-cent differences visible. */
+  function formatUsd(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return '$' + (n >= 0.001 ? n.toFixed(3) : n.toFixed(4));
+  }
+
+  function formatCny(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '';
+    return '¥' + n.toFixed(2);
+  }
+
+  /** Token counts are read at a glance, so keep them short: 7.4M / 23.6M. */
+  function formatTokens(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+    return String(Math.round(n));
   }
 
   function ensureStyle() {

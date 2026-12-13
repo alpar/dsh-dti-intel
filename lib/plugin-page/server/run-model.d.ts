@@ -23,6 +23,7 @@ export interface RunLike {
     errors?: unknown;
     waves?: unknown;
     roles?: unknown;
+    roleMetrics?: unknown;
     runtime?: unknown;
     delivery?: unknown;
 }

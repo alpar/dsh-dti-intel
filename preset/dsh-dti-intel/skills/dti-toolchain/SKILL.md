@@ -34,19 +34,50 @@ ls -1 tools/
 ```bash
 python3 tools/verify_candidates.py \
   --run-dir "runs/<run_id>" \
+  --candidates "runs/<run_id>/candidates_cn.json" \
+  --candidates "runs/<run_id>/candidates_en.json" \
+  --candidates "runs/<run_id>/candidates_cn_supp.json" \
+  --candidates "runs/<run_id>/candidates_en_supp.json" \
+  --decisions "runs/<run_id>/verification_decisions.json" \
   --dedup-db ".tmp/pipeline-mirror/cron/dedup_db_industry_intel.json" \
   --reports-dir "reports" \
   --today "<YYYY-MM-DD>"
 ```
 
+`--candidates` 可重复，一次传完主批和全部补采批次；脚本按文件名分批次统计，每批分别闭合。不传 `--candidates` 时仍按旧的 `candidates_cn.json` / `candidates_en.json` 两文件运行。脚本同时接受 `published_at` 与 `first_publish_at`，补采字段不再需要手工改名。
+
+人工只处理脚本标记的例外，不写合并脚本。把改判写进 `verification_decisions.json`：
+
+```json
+{
+  "overrides": {
+    "cn-003": {
+      "verdict": "drop",
+      "reason": "out_of_window",
+      "first_published_at": "2026-12-10T17:21:00+08:00",
+      "first_published_url": "https://example.com/original",
+      "evidence_level": "vendor",
+      "verification_note": "发布会 12-10 举办，12-12 为迟到转载"
+    },
+    "wm-02": {
+      "verdict": "keep",
+      "reason": "eligible",
+      "background": true,
+      "background_reason": "解释今日世界模型线索的前情"
+    }
+  },
+  "background": ["ct-04"]
+}
+```
+
 输出三个东西，都在 stdout 一行 JSON 里：
-- `runs/<run_id>/verified_items.json`：每条含 `verdict`(keep/drop)、`reason`、`source_grade`、`first_seen`、`dedup_key`；被判重复的带 `dup_against`（命中的标题与来源），保留但疑似的带 `near_against`
-- `runs/<run_id>/verification_report.md`：统计表、闭合判断，以及「疑似重复（保留，需复核）」清单
-- stdout：`{"ok":true,"stats":{raw,dup,out_of_window,ineligible,eligible,selected,near_dup}}`
+- `runs/<run_id>/verified_items.json`：每条含 `candidate_id`、`batch`、`verdict`(keep/drop)、`reason`、`source_grade`、`first_seen`、`dedup_key`；被判重复的带 `dup_against`（命中的标题与来源），保留但疑似的带 `near_against`。顶层 `batches` 给出每批的 raw/dup/out_of_window/ineligible/eligible 与闭合判断。
+- `runs/<run_id>/verification_report.md`：分批次统计、总体统计、闭合判断，以及「疑似重复（保留，需复核）」清单
+- stdout：`{"ok":true,"stats":{raw,dup,out_of_window,ineligible,eligible,selected,near_dup},"batches":N}`
 
-`reason` 为 `near_duplicate` 的条目已保留，但**必须逐条复核**：脚本只对高置信重复自动剔除。复核后确有重复的，手工改成 `drop` 并在 `reason` 写明依据；不要因为脚本没判 dup 就当它新。
+`reason` 为 `near_duplicate` 的条目已保留，但**必须逐条复核**：脚本只对高置信重复自动剔除。复核后在 `verification_decisions.json` 里写 `drop` 与依据；不要因为脚本没判 dup 就当它新。**禁止**在 `_work/` 里写一次性合并脚本重造批次统计。
 
-口径注意：脚本统计的是**交付后**的候选集（两个 candidates_*.json 之和）。采集侧的 upstream 统计来自 `source_health_cn.json` / `source_health_en.json`，两者要并列写进回执，不要混算。
+口径注意：脚本统计的是**交付后**的候选集（主批 + 补采之和）。采集侧的 upstream 统计来自 `source_health_cn.json` / `source_health_en.json`，两者要并列写进回执，不要混算。
 
 ### 3.2 分析：build_analysis.py
 
@@ -87,6 +118,7 @@ python3 tools/scan_ai_flavor.py --report "reports/<stem>.md" --threshold 35 --js
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `raw: 0` 但报告写「统计闭合: 是」 | 候选文件是 `{candidates: [...]}`，旧脚本读 `items` | 本 skill 的脚本已兼容；若仍出现，检查是否用了工作区里的旧副本 |
+| 补采批次整批 `missing_date` | 旧脚本只读 `published_at`，补采写的是 `first_publish_at` | 用本 skill 的脚本并把补采文件加进 `--candidates`；不要手工改字段 |
 | `PKG_NOT_FOUND` | profile 目录布局不同 | 按 `dti-pipeline-roots` 跨 profile 查找 |
 | `no candidate array` | 传错文件或采集未产出 | 先修采集，不要手写替代 |
 | build_analysis 的 clusters 为 0 | verified_items 不是本工具链产出的 schema | 重跑 `verify_candidates.py`，不要手工拼 JSON |

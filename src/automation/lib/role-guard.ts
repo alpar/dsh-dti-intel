@@ -85,6 +85,28 @@ function isRecord(value: unknown): value is RecordLike {
   return typeof value === 'object' && value !== null
 }
 
+/**
+ * Shared key for the "install once per application" registrations.
+ *
+ * Cordis 3 exposed `ctx.root` as a plain accessor; Cordis 4 (DSH 0.3) moved the
+ * root context to the `Context.root` symbol. On the newer host a plain property
+ * read goes through the context proxy and throws
+ * `cannot get property "root" without inject`, which aborted the whole plugin
+ * apply. Read it defensively and fall back to a service object that every mount
+ * of this package shares, so the once-per-application intent survives either
+ * shape.
+ */
+export function installScopeOf(ctx: unknown, shared?: unknown): object | undefined {
+  if (!isRecord(ctx)) return undefined
+  try {
+    const root = (ctx as { root?: unknown }).root
+    if (isRecord(root)) return root
+  } catch {
+    // Cordis 4: `root` is a symbol key, not a readable property.
+  }
+  return isRecord(shared) ? shared : ctx
+}
+
 function presetClaim(ctx: GuardContextLike | undefined, agent: unknown): string | undefined {
   let presets: unknown
   try {
@@ -199,16 +221,16 @@ export function roleGuardReasonFor(ctx: GuardContextLike | undefined): GuardReas
   }
 }
 
-/** Install the guard once per root. Uses ctx.effect for cleanup when available. */
+/** Install the guard once per application scope. Uses ctx.effect for cleanup when available. */
 export function registerRoleGuard(ctx: GuardContextLike | undefined): boolean {
-  const root = (ctx?.root ?? ctx) as object | undefined
-  if (!root || installedRoots.has(root)) return false
   let tools: unknown
   try {
     tools = ctx?.get?.('tools') ?? ctx?.tools
   } catch {
     return false
   }
+  const scope = installScopeOf(ctx, tools)
+  if (!scope || installedRoots.has(scope)) return false
   if (!isRecord(tools) || typeof tools.guard !== 'function') return false
   const reason = roleGuardReasonFor(ctx)
   const install = (): (() => void) | undefined => {
@@ -219,7 +241,7 @@ export function registerRoleGuard(ctx: GuardContextLike | undefined): boolean {
       return undefined
     }
   }
-  installedRoots.add(root)
+  installedRoots.add(scope)
   if (typeof ctx?.effect === 'function') {
     ctx.effect(() => {
       const dispose = install() ?? (() => {})
@@ -227,7 +249,7 @@ export function registerRoleGuard(ctx: GuardContextLike | undefined): boolean {
         try {
           dispose()
         } finally {
-          installedRoots.delete(root)
+          installedRoots.delete(scope)
         }
       }
     }, 'dti-role-guard')

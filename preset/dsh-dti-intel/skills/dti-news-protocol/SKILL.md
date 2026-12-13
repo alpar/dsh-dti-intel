@@ -12,9 +12,11 @@ description: DTi 新闻情报站采集与验收协议：来源分工、候选字
 一个来源只能归一个采集角色，禁止重复抓取。Sogou/Bing 直连默认关闭，只作兼容备份。
 
 ## 2. 候选字段
-candidate_id、title、url、source、published_at、lang、snippet、query、fetched_at、source_health、source_tier、uncertainty、event_date、primary_url。
+candidate_id、title、url、source、published_at、first_publish_at、first_publish_url、first_publish_evidence、published_at_confidence、lang、snippet、query、fetched_at、source_health、source_tier、uncertainty、event_date、primary_url。
 
 `primary_url` 是一手原文地址（官方新闻稿、政府/监管公告、财报、release 页）；只有二手稿时留空，并把 `source_tier` 标为 media 或 aggregator。
+
+`first_publish_at` 是事件首发时间（带时区偏移）；`first_publish_url` 是首发页；`first_publish_evidence` 写清页面时间戳或原文日期。主批与补采批次必须使用同一组字段名，不得把补采改成 `published_at` 的同义新名。`published_at` 只表示本条候选的页面发布时间。
 
 source_tier：official / media / aggregator / community。
 uncertainty：high / medium / low，来自 advanced_search 的 meta.uncertainty。

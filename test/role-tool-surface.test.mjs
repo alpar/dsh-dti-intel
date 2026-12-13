@@ -161,3 +161,21 @@ test('a non-role session is never restricted', () => {
   assert.equal(calls.length, 0)
   assert.equal(roleToolSurfaceProbes().length, 0)
 })
+
+/** A Cordis 4 (DSH 0.3) context: `root` is a symbol key, so the property read throws. */
+function cordis4Ctx(target) {
+  return new Proxy(target, {
+    get(obj, prop, receiver) {
+      if (prop === 'root') throw new Error('cannot get property "root" without inject')
+      return Reflect.get(obj, prop, receiver)
+    },
+  })
+}
+
+test('registerRoleToolSurface installs on a Cordis 4 context whose root is not readable', () => {
+  resetRoleToolSurfaceProbes()
+  const { ctx } = eventCtx(() => 'dti-analyst')
+  const proxied = cordis4Ctx(ctx)
+  assert.equal(registerRoleToolSurface(proxied), true)
+  assert.equal(registerRoleToolSurface(proxied), false, 'one listener set per application scope')
+})

@@ -80,3 +80,26 @@ test('registerRoleGuard installs once and returns false without a guard surface'
   assert.equal(registerRoleGuard(guarded), true)
   assert.equal(registerRoleGuard(guarded), false, 'second install on the same root is a no-op')
 })
+
+/** A Cordis 4 (DSH 0.3) context: `root` is a symbol key, so the property read throws. */
+function cordis4Ctx(target) {
+  return new Proxy(target, {
+    get(obj, prop, receiver) {
+      if (prop === 'root') throw new Error('cannot get property "root" without inject')
+      return Reflect.get(obj, prop, receiver)
+    },
+  })
+}
+
+test('registerRoleGuard installs on a Cordis 4 context whose root is not readable', () => {
+  const tools = { guard: () => () => {} }
+  let installed = 0
+  const ctx = cordis4Ctx({
+    get: key => (key === 'tools' ? tools : undefined),
+    effect: fn => { installed += 1; fn() },
+  })
+  assert.equal(registerRoleGuard(ctx), true, 'a root-less context must still install the guard')
+  assert.equal(installed, 1)
+  assert.equal(registerRoleGuard(ctx), false, 'the shared tools service is the dedupe key')
+  assert.equal(installed, 1)
+})

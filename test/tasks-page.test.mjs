@@ -741,8 +741,9 @@ test('the heatmap and day filter live on the runs page, not the board', async ()
   assert.ok(runs.includes('function RunsView({ version, heatmap, pickedDay, onOpenSession })'), 'RunsView must accept the heatmap and picked day')
   assert.ok(runs.includes('if (heatmap) parts.push(heatmap)'), 'runs page renders the heatmap first')
   assert.equal(runs.includes('DayRuns'), false, 'the unreachable day-run list is removed')
-  const boardStart = page.indexOf('function BoardView')
-  const board = page.slice(boardStart, page.indexOf('function TaskRowMenu', boardStart))
+  // The heatmap owns its own fragment, so assert against that file rather than
+  // a slice of the assembled bundle (which spans the neighbouring fragments).
+  const board = await readFile(join(ROOT, 'plugin-page/client-src/40-board.js'), 'utf8')
   assert.equal(board.includes('HeatmapSection'), false, 'the board must not render the heatmap')
   assert.equal(board.includes('DayRuns'), false, 'the board must not render day runs')
 })

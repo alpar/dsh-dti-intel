@@ -22,6 +22,8 @@ def run(cmd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
+    ap.add_argument("--candidates", action="append", default=[])
+    ap.add_argument("--decisions", default="")
     ap.add_argument("--dedup-db", required=True)
     ap.add_argument("--reports-dir", default="")
     ap.add_argument("--today", required=True)
@@ -31,7 +33,14 @@ def main():
 
     tools = os.path.dirname(os.path.abspath(__file__))
     python = sys.executable
-    run([python, os.path.join(tools, "verify_candidates.py"), "--run-dir", args.run_dir, "--dedup-db", args.dedup_db, "--reports-dir", args.reports_dir, "--today", args.today, "--window-days", str(args.window_days)])
+    verify_cmd = [python, os.path.join(tools, "verify_candidates.py"), "--run-dir", args.run_dir,
+                  "--dedup-db", args.dedup_db, "--reports-dir", args.reports_dir, "--today", args.today,
+                  "--window-days", str(args.window_days)]
+    for path in args.candidates:
+        verify_cmd.extend(["--candidates", path])
+    if args.decisions:
+        verify_cmd.extend(["--decisions", args.decisions])
+    run(verify_cmd)
     analysis = os.path.join(args.run_dir, "analysis.json")
     run([python, os.path.join(tools, "build_analysis.py"), "--verified", os.path.join(args.run_dir, "verified_items.json"), "--out", analysis, "--limit", str(args.limit)])
     daily = os.path.join(args.run_dir, "daily.md")

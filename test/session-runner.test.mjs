@@ -8,6 +8,8 @@ import { runTaskInNewSession } from '../automation/lib/session-runner.js'
 
 function fakeContext(overrides = {}) {
   const calls = { create: [], prompt: [], promptSignals: [], rename: [] }
+  const listeners = []
+  const emit = (session, event) => { for (const handler of listeners) handler(session, event) }
   const workspace = { id: 'ws-1', title: '投研工作区', path: '/tmp/dti-workspace' }
   const completed = [{ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } }]
   const agent = {
@@ -36,9 +38,13 @@ function fakeContext(overrides = {}) {
   }
   return {
     calls,
+    emit,
     ctx: {
       get: key => services[key],
-      on: () => () => {},
+      on: (type, handler) => {
+        if (type === 'session/event') listeners.push(handler)
+        return () => {}
+      },
       ...overrides,
     },
   }
@@ -74,6 +80,54 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.equal(stored[0].workspace, 'ws-1')
     const schedulerState = scheduler.get('state')
     assert.ok(schedulerState.lastFiredAt.t1, 'a manual run must advance the scheduler occurrence clock')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('runTaskInNewSession records per-role wall time from session events', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-session-roles-'))
+  try {
+    const runs = memoryRunTable()
+    const scheduler = memorySchedulerTable()
+    const { ctx, emit } = fakeContext()
+    const baseGet = ctx.get
+    ctx.get = key => {
+      const service = baseGet(key)
+      if (key !== 'sessionController') return service
+      return {
+        ...service,
+        prompt: async (request, signal) => {
+          signal.throwIfAborted()
+          const main = { id: 'session-1', header: { agentPreset: 'dsh-dti-intel' } }
+          const verifier = { id: 'sub-1', header: { parentSession: 'session-1', agentPreset: 'dti-verifier' } }
+          emit(main, { type: 'turn/start', time: 900 })
+          emit(main, { type: 'step/start', time: 1000 })
+          emit(main, { type: 'tool/call', time: 1500, data: { callId: 'c1', name: 'bash' } })
+          emit(main, { type: 'turn/end', time: 1600 })
+          emit(verifier, { type: 'turn/start', time: 2000 })
+          emit(verifier, { type: 'step/start', time: 2000 })
+          emit(verifier, { type: 'tool/call', time: 3000, data: { callId: 'c2', name: 'bash' } })
+          emit(verifier, { type: 'turn/end', time: 5000, data: { reason: { kind: 'completed' } } })
+          return { accepted: true }
+        },
+      }
+    }
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-roles', title: '角色耗时', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: runs, trigger: 'manual', schedulerRoot: scheduler })
+    assert.ok(Array.isArray(record.roleMetrics), 'run record must carry roleMetrics')
+    const verifier = record.roleMetrics.find(metric => metric.role === 'dti-verifier')
+    assert.ok(verifier, 'verifier subagent must be present')
+    assert.equal(verifier.wallMs, 3000)
+    assert.equal(verifier.activeMs, 3000)
+    assert.equal(verifier.turns, 1)
+    assert.equal(verifier.steps, 1)
+    assert.equal(verifier.toolCalls, 1)
+    // Top-level counters aggregate every role, so the row no longer prints 0.
+    assert.equal(record.steps, 2)
+    assert.equal(record.toolCalls, 2)
+    const stored = runs.snapshot()
+    assert.equal(stored[0].roleMetrics.find(metric => metric.role === 'dti-verifier').wallMs, 3000)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

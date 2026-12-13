@@ -71,6 +71,8 @@ export interface PageHandlerOptions {
     /** Open one host file in its default application; tests inject a stub. */
     openPath?: (filePath: string) => Promise<void> | void;
     getSessionController?: () => SessionControllerLike | undefined;
+    /** dsh-cost-meter's service, when that plugin is mounted. */
+    getCostMeter?: () => unknown;
     /**
      * Stop a session together with its subagent descendants and await the drain.
      * Cancelling a task run needs this: the root session's own turn is not the
@@ -142,6 +144,8 @@ export interface PageContext {
     getWorkspaceTitle(id: string): string;
     listModes(): Promise<unknown[]>;
     getSessionController(): SessionControllerLike | undefined;
+    /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
+    getCostMeter(): unknown;
     /**
      * Stop a live session *and the subagent sessions it spawned*, then wait for
      * that tree to drain.

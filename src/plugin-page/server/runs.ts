@@ -40,6 +40,32 @@ export interface RunError {
   call?: string
 }
 
+/** One session's measured cost inside a run. `activeMs` is turn time, not wall clock. */
+export interface RoleMetricRow {
+  role: string
+  sessionId: string
+  startedAt: string
+  finishedAt: string
+  wallMs: number
+  activeMs: number
+  events: number
+  steps: number
+  toolCalls: number
+  turns: number
+  /** Attached at read time from dsh-cost-meter, not stored in the run record. */
+  cost?: RoleCostRow
+}
+
+/** Cost attached at read time from dsh-cost-meter; absent when that plugin is off. */
+export interface RoleCostRow {
+  cost: number
+  costCny?: number
+  calls: number
+  input: number
+  output: number
+  cacheRead: number
+}
+
 export interface RunRow {
   runId: string
   taskId: string
@@ -57,6 +83,7 @@ export interface RunRow {
   errors: RunError[]
   waves: unknown[]
   roles: unknown[]
+  roleMetrics: RoleMetricRow[]
   runtime: unknown
   delivery?: unknown
 }
@@ -218,6 +245,105 @@ export function readRunHistory(
   return rows.slice(0, Math.max(1, Number(limit) || 40))
 }
 
+/** The slice of dsh-cost-meter's service this page needs. */
+interface CostMeterLike {
+  getSessionListCosts?: (query: { sessionIds: string[]; period: 'today' | 'total' }) => Promise<unknown>
+}
+
+function costId(value: unknown): string {
+  return String(value || '').replace(/^session-/, '')
+}
+
+function finiteOrZero(value: unknown): number {
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0 ? n : 0
+}
+
+/**
+ * Attach per-session cost to each run's role metrics.
+ *
+ * Cost lives in another plugin and changes as its ledger flushes, so it is
+ * joined on read, never frozen into the run record. The service caps a query at
+ * 100 ids, so a page is queried in chunks. Missing or absent cost-meter simply
+ * leaves the rows without cost; the page hides the column instead of showing 0.
+ */
+export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[] }>(ctx: { getCostMeter(): unknown }, runs: T[]): Promise<T[]> {
+  const ids = [...new Set(runs.flatMap(run => run.roleMetrics.map(metric => metric.sessionId)).filter(Boolean))]
+  if (ids.length === 0) return runs
+  let meter: unknown
+  try { meter = ctx.getCostMeter() } catch { return runs }
+  const query = (meter as CostMeterLike | undefined)?.getSessionListCosts
+  if (typeof query !== 'function') return runs
+  const byId = new Map<string, RoleCostRow>()
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const chunk = ids.slice(offset, offset + 100)
+    try {
+      const rows = await query.call(meter, { sessionIds: chunk, period: 'total' })
+      for (const item of Array.isArray(rows) ? rows : []) {
+        if (item === null || typeof item !== 'object') continue
+        const row = item as Record<string, unknown>
+        if (row.found !== true) continue
+        const cost = finiteOrZero(row.cost || row.apiCost)
+        const cny = Number(row.costCny)
+        byId.set(costId(row.id), {
+          cost,
+          ...(Number.isFinite(cny) && cny >= 0 ? { costCny: cny } : {}),
+          calls: finiteOrZero(row.calls),
+          input: finiteOrZero(row.input),
+          output: finiteOrZero(row.output),
+          cacheRead: finiteOrZero(row.cacheRead),
+        })
+      }
+    } catch { /* cost is an enhancement: a failed join must not empty the list */ }
+  }
+  if (byId.size === 0) return runs
+  for (const run of runs) {
+    for (const metric of run.roleMetrics) {
+      const cost = byId.get(costId(metric.sessionId))
+      if (cost !== undefined) metric.cost = cost
+    }
+  }
+  return runs
+}
+
+/** Positive milliseconds or zero: a torn record must not print NaN. */
+function positiveMs(value: unknown): number {
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/**
+ * Normalize per-session role metrics. Rows without a role/session or a positive
+ * wall time are dropped: they cannot be placed on the timeline. Older records
+ * have no `activeMs`, so it falls back to the wall time rather than showing 0.
+ */
+function normalizeRoleMetrics(value: unknown): RoleMetricRow[] {
+  if (!Array.isArray(value)) return []
+  const rows: RoleMetricRow[] = []
+  for (const item of value) {
+    if (item === null || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    const role = String(row.role || '').trim()
+    const sessionId = String(row.sessionId || '').trim()
+    const wallMs = positiveMs(row.wallMs)
+    if (role.length === 0 || sessionId.length === 0 || wallMs === 0) continue
+    const activeMs = positiveMs(row.activeMs) || wallMs
+    rows.push({
+      role,
+      sessionId,
+      startedAt: String(row.startedAt || ''),
+      finishedAt: String(row.finishedAt || ''),
+      wallMs,
+      activeMs,
+      events: positiveMs(row.events),
+      steps: positiveMs(row.steps),
+      toolCalls: positiveMs(row.toolCalls),
+      turns: positiveMs(row.turns),
+    })
+  }
+  return rows.sort((left, right) => right.activeMs - left.activeMs)
+}
+
 function normalizeRun(row: RunLike): RunRow {
   return {
     runId: String(row.runId ?? ''),
@@ -257,6 +383,7 @@ function normalizeRun(row: RunLike): RunRow {
     // instead of throwing away useful execution facts in normalization.
     waves: Array.isArray(row.waves) ? row.waves as unknown[] : [],
     roles: Array.isArray(row.roles) ? row.roles as unknown[] : [],
+    roleMetrics: normalizeRoleMetrics(row.roleMetrics),
     runtime: row.runtime && typeof row.runtime === 'object' ? row.runtime : {},
     delivery: row.delivery && typeof row.delivery === 'object' ? row.delivery : undefined,
   }

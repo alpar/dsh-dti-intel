@@ -7,10 +7,11 @@ const CN = /['"`]([^'"`\n]*[\u4e00-\u9fa5][^'"`\n]*)['"`]/
 
 test('the client has no hardcoded Chinese outside the locale tables', async () => {
   // Every visible word goes through t(). The one allowance is the calendar
-  // tooltip, whose Chinese branch only renders when locale() === 'zh'.
+  // tooltip, whose Chinese branch only renders when locale() === 'zh'; it lives
+  // in the heatmap fragment, which is split out of the board file.
   const dir = new URL('../plugin-page/client-src/', import.meta.url)
   const files = (await readdir(dir)).filter(name => name.endsWith('.js') && name !== '10-constants.js')
-  const allowed = new Set(['40-board.js'])
+  const allowed = new Set(['40-board.js', '42-heat.js'])
   const offenders = []
   for (const name of files) {
     const text = await readFile(new URL(name, dir), 'utf8')

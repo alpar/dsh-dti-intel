@@ -90,6 +90,8 @@ export interface PageHandlerOptions {
   /** Open one host file in its default application; tests inject a stub. */
   openPath?: (filePath: string) => Promise<void> | void
   getSessionController?: () => SessionControllerLike | undefined
+  /** dsh-cost-meter's service, when that plugin is mounted. */
+  getCostMeter?: () => unknown
   /**
    * Stop a session together with its subagent descendants and await the drain.
    * Cancelling a task run needs this: the root session's own turn is not the
@@ -159,6 +161,8 @@ export interface PageContext {
   getWorkspaceTitle(id: string): string
   listModes(): Promise<unknown[]>
   getSessionController(): SessionControllerLike | undefined
+  /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
+  getCostMeter(): unknown
   /**
    * Stop a live session *and the subagent sessions it spawned*, then wait for
    * that tree to drain.
@@ -307,6 +311,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const listModesOption = typeof options.listModes === 'function' ? options.listModes : async () => []
   const getSessionController = typeof options.getSessionController === 'function'
     ? options.getSessionController
+    : () => undefined
+  const getCostMeter = typeof options.getCostMeter === 'function'
+    ? options.getCostMeter
     : () => undefined
   // A minimal host (or a test fixture) may expose no Agent registry; then there
   // is no way to stop descendants, and the cancel route falls back to the root.
@@ -534,6 +541,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       return Array.isArray(modes) ? modes : []
     },
     getSessionController,
+    getCostMeter,
     stopSession: async (sessionId: string): Promise<boolean> => {
       try { return (await stopSessionOption(sessionId)) === true } catch { return false }
     },

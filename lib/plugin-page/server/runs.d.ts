@@ -27,6 +27,30 @@ export interface RunError {
     /** What the failing call targeted (url / query / path). */
     call?: string;
 }
+/** One session's measured cost inside a run. `activeMs` is turn time, not wall clock. */
+export interface RoleMetricRow {
+    role: string;
+    sessionId: string;
+    startedAt: string;
+    finishedAt: string;
+    wallMs: number;
+    activeMs: number;
+    events: number;
+    steps: number;
+    toolCalls: number;
+    turns: number;
+    /** Attached at read time from dsh-cost-meter, not stored in the run record. */
+    cost?: RoleCostRow;
+}
+/** Cost attached at read time from dsh-cost-meter; absent when that plugin is off. */
+export interface RoleCostRow {
+    cost: number;
+    costCny?: number;
+    calls: number;
+    input: number;
+    output: number;
+    cacheRead: number;
+}
 export interface RunRow {
     runId: string;
     taskId: string;
@@ -44,6 +68,7 @@ export interface RunRow {
     errors: RunError[];
     waves: unknown[];
     roles: unknown[];
+    roleMetrics: RoleMetricRow[];
     runtime: unknown;
     delivery?: unknown;
 }
@@ -114,6 +139,19 @@ export declare function runDetail(runs: unknown, key: unknown): CanonRun | undef
 export declare function readRunHistory(runTable: {
     entries(): IterableIterator<[string, unknown]>;
 } | undefined, limit?: number): RunRow[];
+/**
+ * Attach per-session cost to each run's role metrics.
+ *
+ * Cost lives in another plugin and changes as its ledger flushes, so it is
+ * joined on read, never frozen into the run record. The service caps a query at
+ * 100 ids, so a page is queried in chunks. Missing or absent cost-meter simply
+ * leaves the rows without cost; the page hides the column instead of showing 0.
+ */
+export declare function attachRoleCosts<T extends {
+    roleMetrics: RoleMetricRow[];
+}>(ctx: {
+    getCostMeter(): unknown;
+}, runs: T[]): Promise<T[]>;
 export declare function readWaveHistory(runTable: {
     get(key: string): unknown;
     entries(): IterableIterator<[string, unknown]>;

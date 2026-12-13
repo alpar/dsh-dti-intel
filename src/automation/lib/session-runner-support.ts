@@ -139,6 +139,19 @@ export interface RunErrorInput {
 export const MAX_ERRORS_PER_RUN = 20
 
 /** The record shape persisted for a session run (same keys the page reads). */
+export interface RoleMetric {
+  role: string
+  sessionId: string
+  startedAt: string
+  finishedAt: string
+  wallMs: number
+  activeMs: number
+  events: number
+  steps: number
+  toolCalls: number
+  turns: number
+}
+
 export interface SessionRunRecord {
   [key: string]: unknown
   runId: string
@@ -156,6 +169,7 @@ export interface SessionRunRecord {
   workspacePath: string
   roles: Array<Record<string, unknown>>
   waves: Array<Record<string, unknown>>
+  roleMetrics?: RoleMetric[]
   runtime: RuntimeLike
   errors?: RunErrorEntry[]
   delivery?: unknown
