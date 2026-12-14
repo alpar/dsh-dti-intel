@@ -353,17 +353,6 @@ export function listMarkdownTemplates(dir: string): TemplateRow[] {
 }
 
 /**
- * "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度.
- * A display label only: never feed it back into a row's `category`.
- */
-export function cadenceLabel(cadence: unknown): string {
-  const value = String(cadence || '')
-  if (value === 'weekly') return '周报'
-  if (value === 'monthly') return '月度'
-  return '日报'
-}
-
-/**
  * The task-category key a template row carries.
  *
  * Frontmatter may state a category outright; otherwise the cadence is the key.
@@ -419,16 +408,6 @@ export function parseFrontmatter(text: unknown): ParsedFrontmatter {
     }
   }
   return { meta, body: lines.slice(end + 1).join('\n').trim() }
-}
-
-/** Replace {{name}} placeholders; unknown placeholders are left visible. */
-export function renderTemplateBody(body: unknown, vars: unknown): string {
-  let out = String(body || '')
-  const values = (vars || {}) as Record<string, unknown>
-  for (const key of Object.keys(values)) {
-    out = out.split('{{' + key + '}}').join(String(values[key]))
-  }
-  return out
 }
 
 /** Placeholders still present after rendering. */

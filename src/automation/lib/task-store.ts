@@ -22,7 +22,6 @@
  * upgrade keeps its tasks. Nothing writes that file afterwards.
  */
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { CATEGORIES, ORIGINS, STATES, LIMIT_DEFAULTS, LIMIT_BOUNDS, clamp, resolveTask } from './task-model.js'
 import { rewriteNamespaceText, stripBuiltinPrefix } from './namespace-migration.js'
 import type { LimitKey, ResolvedTask, TaskSettings } from './task-model.js'

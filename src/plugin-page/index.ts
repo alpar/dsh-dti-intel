@@ -24,8 +24,6 @@ import { createRunsService } from './service/runs.js'
 import { createSystemService } from './service/system.js'
 import { createTasksService } from './service/tasks.js'
 import { createTemplatesService } from './service/templates.js'
-import { listMarkdownTemplates } from './server/index.js'
-import type { TemplateRow } from './server/templates.js'
 import type { ResolvedTask } from '../automation/lib/task-model.js'
 
 export { PANEL_ID, PAGE_ROUTE }
@@ -130,8 +128,6 @@ async function loadAutomation(name: string): Promise<Record<string, AnyFn>> {
  */
 function buildPageRunTask(
   ctx: PagePluginContext,
-  workspaceRoot: string,
-  explicitProvider: string,
   tables: { runTable: unknown; schedulerTable: unknown },
 ): (task: ResolvedTask) => Promise<unknown> {
   return async (task: ResolvedTask): Promise<unknown> => {
@@ -261,7 +257,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
         profileName: readSetting(settings, 'profileName', 'desktop'),
         authorize,
-        runTask: buildPageRunTask(ctx, workspaceRoot, String(readSetting(settings, 'subagentProvider', '')), { runTable, schedulerTable }),
+        runTask: buildPageRunTask(ctx, { runTable, schedulerTable }),
         getSessionController: () => {
           try { return ctx.get('sessionController') as never } catch { return undefined }
         },

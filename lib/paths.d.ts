@@ -24,9 +24,6 @@ export interface NormalizeOptions {
     env?: EnvLike;
     home?: string;
 }
-export interface DiscoverOptions extends CommonOptions {
-    cwd?: string;
-}
 interface TestHooks {
     pathTail(value: unknown): string;
     firstExisting(candidates: readonly string[], exists: ExistsFn): string;
@@ -48,7 +45,7 @@ export declare function explicitPipelineRoot(env?: EnvLike, home?: string): stri
  * builds keeps its task table, runs and reports there, so the first read has to
  * find them once and move them into the workspace. New runs never write here.
  */
-export declare function legacyPipelineRoot(env?: EnvLike, home?: string): string;
+export declare function legacyPipelineRoot(_env?: EnvLike, home?: string): string;
 /**
  * The root a caller may still be pointed at, for one-time migration reads.
  *

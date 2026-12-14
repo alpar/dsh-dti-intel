@@ -66,16 +66,6 @@ export interface ReportHtmlInput {
 export declare function reportSortKey(key: unknown): number;
 /** Newest first. Only files that look like a dated report are listed. */
 export declare function listReports(reportRoot: string): ReportRow[];
-/**
- * Reports across every workspace that owns some.
- *
- * Runs write into their own workspace, so there is no single directory that
- * holds them all. Duplicates (a copy left behind by an older build) resolve to
- * the newest file for a given key, which is the one the run actually produced.
- * @param roots - workspace roots to scan; missing or unreadable ones are skipped.
- * @returns every report, newest first.
- */
-export declare function listReportsAcross(roots: readonly string[]): ReportRow[];
 /** The period token of a report key: a date, an ISO week, or a month. */
 export declare function reportPeriod(key: unknown): string;
 /**
@@ -98,6 +88,6 @@ export declare function renderReportHtml(input?: ReportHtmlInput): string;
  * detail tests can keep checking their parsing rules; no production path calls
  * it. New report HTML must go through renderReportHtml.
  */
-export declare function renderLegacyReportHtml({ title, markdown, date, kind }?: ReportHtmlInput): string;
+export declare function renderLegacyReportHtml({ title, markdown, date }?: ReportHtmlInput): string;
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */
 export declare function reportDigest(text: unknown): ReportDigest;

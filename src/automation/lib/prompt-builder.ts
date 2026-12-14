@@ -15,7 +15,7 @@ import { normalizePipelinePaths, sendScriptPath } from '../../paths.js'
 import { deliveryCommandLine } from './feishu-card.js'
 import type { CardSchedule } from './feishu-card.js'
 import { buildReportTitle, isoWeekToken, reportTitlePeriod } from './report-contract.js'
-import { reportSeries, reportPeriodToken, issueNoFor } from './report-contract.js'
+import { reportSeries, issueNoFor } from './report-contract.js'
 import type { IssueSource } from './report-contract.js'
 import { MAIN_PRESET_SKILLS } from './role-skills.js'
 

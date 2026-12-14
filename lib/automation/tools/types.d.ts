@@ -68,7 +68,6 @@ export interface ToolDeps {
     /** Directories that may hold run records, for startup reconciliation. */
     runRoots?: () => string[];
     config: ToolConfig;
-    captureAgent: (exec: unknown) => void;
     credentials: CredentialsLike;
     /**
      * Migrate retired scheduler watermarks on request.

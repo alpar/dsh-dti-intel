@@ -7,7 +7,7 @@
  * through the legacy dsh_feishu_send.mjs script invoked by the task prompt.
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { reportPeriodToken } from './report-contract.js'

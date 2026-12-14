@@ -3,7 +3,7 @@
  * All paging/window rules are the ones the page shipped with; only the
  * plumbing moved out of the monolith.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkDailyReport } from '../../automation/lib/report-gate.js'
 import { categoriesForDomain, domainOfReportFile } from '../../automation/lib/report-contract.js'
@@ -11,13 +11,11 @@ import { ERROR_CODES } from '../contract.js'
 import { pageByCursor, parsePaging } from '../server/paging.js'
 import { badRequest } from '../errors.js'
 import {
-  listReportsAcross,
   readReport,
   renderReportHtml,
   reportIssueNo,
   reportDigest,
   reportPeriod,
-  resolveReportPath,
 } from '../server/index.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 

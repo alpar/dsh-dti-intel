@@ -20,5 +20,3 @@ export declare function storagesDir(env?: NodeJS.ProcessEnv): string;
  * @param tables - table names to declare; missing ones start empty.
  */
 export declare function openJsonDomain(name: string, version: number, tables: readonly string[]): JsonDomain;
-/** Whether a domain document already exists on disk. */
-export declare function jsonDomainExists(name: string): boolean;

@@ -93,11 +93,11 @@ variables: [week]
 - 不要写运行头、`run_id`、流水线根目录、波次、角色、Lead 纪律、飞书命令——这些由预设与 `buildRunPrompt` 提供，重复会让提示词出现两遍并漂移。
 - 落盘路径只写在 `output`，正文不重复；拼装时渲染成「报告落盘（逐字使用）」。
 - 正文与 `output` 里出现的 `{{x}}` 必须写进 `variables`。
-- 新增打包模板后要更新 `test/templates.test.mjs` 的内置 id 列表（当前 12 个）。
+- 新增打包模板后要更新 `test/templates.test.mjs` 的内置 id 列表（当前 14 个）。
 
 ## 4. 占位符（拼装提示词时渲染）
 
-可用：`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`workspaceRoot`、`reportRoot`。
+可用：`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`issue`（三位补零的期号）、`issueNo`（不加零的期号）、`workspaceRoot`、`reportRoot`。
 
 规则：正文里的每个 `{{x}}` 都必须是上面之一并在 `variables` 声明；渲染在拼装提示词时发生，存储里保留占位符。JSON 模板的 prompt 同样适用。
 

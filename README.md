@@ -165,7 +165,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 - 模板预览出现 {{...}}：模板变量未声明或未传值。
 - dti_task_create 失败：检查 schedule 服务是否可用、agentPreset 是否已注册。
 - 角色找不到：检查 preset 是否被 DSH 版本兼容加载，跑 npm test 的 presets 测试。
-- 采集脚本路径错误：修改 config/default.json 的 pipelineRoot。
+- 采集脚本路径错误：确认任务工作区（`workspaceRoot`）；历史绝对路径由 `buildRunPrompt` 统一改写为当前工作区。
 
 
 ## 插件详情页配置
@@ -180,7 +180,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 719 项测试
+npm test           # 732 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
@@ -190,7 +190,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.4.2。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.4.3。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

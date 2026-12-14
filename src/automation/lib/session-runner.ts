@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
 import { normalizePipelinePaths } from '../../paths.js'
 import { outcomeOf } from './run-status.js'

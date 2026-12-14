@@ -89,11 +89,6 @@ export declare function normalizeClock(value: unknown): string;
  */
 export declare function listMarkdownTemplates(dir: string): TemplateRow[];
 /**
- * "daily" -> 日报, "weekly" -> 周报, "monthly" -> 月度.
- * A display label only: never feed it back into a row's `category`.
- */
-export declare function cadenceLabel(cadence: unknown): string;
-/**
  * The task-category key a template row carries.
  *
  * Frontmatter may state a category outright; otherwise the cadence is the key.
@@ -105,7 +100,5 @@ export declare function taskCategoryKey(category: unknown, cadence: unknown): st
 export declare function describeCadence(meta: TemplateMeta | null | undefined): string;
 /** Minimal frontmatter reader: key: value, and [a, b] lists. */
 export declare function parseFrontmatter(text: unknown): ParsedFrontmatter;
-/** Replace {{name}} placeholders; unknown placeholders are left visible. */
-export declare function renderTemplateBody(body: unknown, vars: unknown): string;
 /** Placeholders still present after rendering. */
 export declare function unresolvedPlaceholders(text: unknown): string[];

@@ -77,7 +77,7 @@ test/                    node:test 用例
 | 自动化工具 | `src/automation/tools/*.ts` |
 | 写作人设 / 技能 | `preset/dsh-dti-intel/agent.patch.yml`、`preset/.../skills/` |
 | 页面交互 | `plugin-page/client-src/*.js` |
-| 任务模板 | `automation/templates/<id>.md` 或 `<pipelineRoot>/templates/<id>.json`（见第 6 节） |
+| 任务模板 | `automation/templates/<id>.md` 或 `<workspaceRoot>/templates/<id>.json`（见第 6 节） |
 
 ---
 
@@ -121,13 +121,13 @@ test/                    node:test 用例
 
 ## 6. 任务模板
 
-任务模板是「一个等待被创建的任务」：有对应任务后模板从列表消失，删掉任务后又出现。页面「从模板创建」的列表来自两处——`<pipelineRoot>/templates/*.json`（用户模板）与打包的 `automation/templates/*.md`（内置富模板）。
+任务模板是「一个等待被创建的任务」：有对应任务后模板从列表消失，删掉任务后又出现。页面「从模板创建」的列表来自两处——`<workspaceRoot>/templates/*.json`（用户模板）与打包的 `automation/templates/*.md`（内置富模板）。
 
 ### 两种模板怎么选
 
 | 类型 | 路径 | 用途 | 是否要改代码/测试 |
 | :-- | :-- | :-- | :-- |
-| 用户 JSON 模板 | `<pipelineRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
+| 用户 JSON 模板 | `<workspaceRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
 | 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是，需更新测试期望的内置 id |
 
 自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_dti_*` 工具按 `dti-orchestration` 的波次自行编排，模板不再声明 roles/波次。
@@ -144,7 +144,7 @@ test/                    node:test 用例
 
 ### JSON 模板
 
-必填 `title`、`prompt`；可选 `summary`（简介）、`category`、`timeZone` 与计时字段。计时二选一：人读串（`"trigger": "每天 09:00"`），或结构化（`cadence` + `time` + `weekdays` / `dayOfMonth`）。运行期按单 agent，不解析 `roles`。占位符（`{{date}}`/`{{runId}}`/`{{pipelineRoot}}` 等）在拼装提示词时渲染，不烘死进存储。
+必填 `title`、`prompt`；可选 `summary`（简介）、`category`、`timeZone` 与计时字段。计时二选一：人读串（`"trigger": "每天 09:00"`），或结构化（`cadence` + `time` + `weekdays` / `dayOfMonth`）。运行期按单 agent，不解析 `roles`。占位符（`{{date}}`/`{{runId}}`/`{{workspaceRoot}}` 等）在拼装提示词时渲染，不烘死进存储。
 
 ### 打包 Markdown 模板
 
@@ -162,10 +162,10 @@ time: "09:00"
 timezone: Asia/Shanghai
 weekdays: [1]              # weekly 必填 1..7；其余用 []
 output: reports/{{week}}-my-research.md
-variables: [week, runId, pipelineRoot]
+variables: [week, runId, workspaceRoot]
 ---
 
-（正文是背景段：采集窗口与落盘路径。产出要求、覆盖范围、去重、来源与日期、格式红线写在 `instruction` 里；推送由运行期闸门控制。占位符 {{week}}/{{runId}}/{{pipelineRoot}} 在拼装提示词时渲染。）
+（正文是背景段：采集窗口与落盘路径。产出要求、覆盖范围、去重、来源与日期、格式红线写在 `instruction` 里；推送由运行期闸门控制。占位符 {{week}}/{{runId}}/{{workspaceRoot}} 在拼装提示词时渲染。）
 ~~~
 
 ### 校验要点
@@ -180,7 +180,7 @@ variables: [week, runId, pipelineRoot]
 
 ### 可用占位符
 
-`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`pipelineRoot`、`reportRoot`。
+`date`（YYYY-MM-DD）、`runId`、`week`（YYYY-Www）、`month`（YYYY-MM）、`issue`（三位补零的期号，如 `007`）、`issueNo`（不加零的期号）、`workspaceRoot`、`reportRoot`。
 
 ### 相关代码
 

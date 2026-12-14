@@ -12,6 +12,8 @@
 
 修改一条规则，只应改这一个文件。
 
+`src/automation/lib/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 14 份模板；改它时同步这里与 `test/prompt.test.mjs`。
+
 ### 1.1 导出的常量
 
 | 导出 | 内容 | 用途 |
@@ -30,6 +32,7 @@
 
 - `reportKindOf(file)` — 从文件名判断 daily / weekly / monthly / research
 - `reportTitleFor(kind, period)` — 按模板生成标题
+- `reportSeries(file)` / `issueNoFor(rows, series, period)` — 期号：按同系列已发布报告数计算，同周期幂等、跨年不归零
 - `categoryLabel(key)` / `categoryEmoji(key)` — 分类查找
 - `stripLeadPrefix(text)` / `hasLeadPrefix(text)` — 结论前缀的剥离与检测
 

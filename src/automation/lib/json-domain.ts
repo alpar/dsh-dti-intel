@@ -10,7 +10,7 @@
  * That is deliberately the same layout, so a later host build that opens
  * `dti_automation` finds the data where it expects it instead of starting empty.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -95,9 +95,4 @@ export function openJsonDomain(name: string, version: number, tables: readonly s
     tables: handles,
     async close() { /* nothing to release: every write is already durable */ },
   }
-}
-
-/** Whether a domain document already exists on disk. */
-export function jsonDomainExists(name: string): boolean {
-  return existsSync(join(storagesDir(), name + '.json'))
 }

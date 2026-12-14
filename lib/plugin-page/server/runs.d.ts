@@ -132,6 +132,17 @@ export declare function runCounts(runs: unknown, options?: RunFilterOptions): Ru
 /** Detail projection for one run: every stored field, normalized once. */
 export declare function runDetail(runs: unknown, key: unknown): CanonRun | undefined;
 /**
+ * Run history is append-only JSONL under the pipeline root: one line per
+ * finished run. Malformed lines are skipped rather than failing the page.
+ */
+/**
+ * Parsed run history, cached against the file's mtime and size.
+ *
+ * One board request reads this log more than once (window, task rows, health),
+ * and each read used to split and parse the whole file. The log is append-only,
+ * so mtime+size is an exact change signal.
+ */
+/**
  * Read every run record from the storage-domain `runs` table.
  *
  * Run records are persistent data and live only in the domain. This used to

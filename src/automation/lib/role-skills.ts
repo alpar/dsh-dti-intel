@@ -20,7 +20,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DTI_ROLE_PRESET_IDS, roleClaimOf, type DtiRolePresetId, type GuardContextLike } from './role-guard.js'
+import { type DtiRolePresetId } from './role-guard.js'
 
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js'
 
@@ -72,8 +72,6 @@ export const ROLE_SKILLS: Readonly<Record<DtiRolePresetId, readonly string[]>> =
     'dti-pipeline-roots',
   ]),
 })
-
-const ROLE_SET: ReadonlySet<string> = new Set(DTI_ROLE_PRESET_IDS)
 
 export interface ShippedSkill {
   readonly name: string
@@ -153,14 +151,6 @@ interface SkillProviderLike {
   readonly name: string
   readonly list: (options: SkillLookupOptions) => Promise<readonly SkillCandidateLike[]>
   readonly get: (candidate: SkillCandidateLike, options: SkillLookupOptions) => Promise<SkillDefinitionLike | undefined>
-}
-
-interface SkillRegistryLike {
-  registerProvider?: (create: (control: { signal: AbortSignal; invalidate: () => void }) => SkillProviderLike) => unknown
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 const PROVIDER_NAME = 'dti-role-skills'

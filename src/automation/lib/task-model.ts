@@ -269,7 +269,7 @@ export function validateWire(input?: unknown): Record<string, string> {
 }
 
 /** Base config for a brand-new custom task. */
-export function defaultCustomConfig(settings: TaskSettings = {}): DefaultCustomConfig {
+export function defaultCustomConfig(_settings: TaskSettings = {}): DefaultCustomConfig {
   return {
     origin: 'custom',
     state: 'active',

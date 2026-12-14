@@ -6,7 +6,6 @@
  * empty result so the status endpoint is always answerable.
  */
 
-import { join } from 'node:path'
 import { normalizeRunStatus, type RunStatus } from '../../automation/lib/run-status.js'
 import { canonRuns, type CanonRun, type RunLike } from './run-model.js'
 
@@ -219,13 +218,6 @@ export function runDetail(runs: unknown, key: unknown): CanonRun | undefined {
  * and each read used to split and parse the whole file. The log is append-only,
  * so mtime+size is an exact change signal.
  */
-interface RunHistoryCache {
-  mtimeMs: number
-  size: number
-  rows: RunRow[]
-}
-const RUN_HISTORY_CACHE = new Map<string, RunHistoryCache>()
-
 /**
  * Read every run record from the storage-domain `runs` table.
  *

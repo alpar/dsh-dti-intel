@@ -122,7 +122,7 @@ interface ReportDerived {
 }
 const DERIVED_CACHE = new Map<string, { mtimeMs: number; size: number; value: ReportDerived }>()
 
-export function derivedFor(full: string, name: string, period: string, mtimeMs: number, size: number): ReportDerived | undefined {
+export function derivedFor(full: string, _name: string, period: string, mtimeMs: number, size: number): ReportDerived | undefined {
   const key = full
   const hit = DERIVED_CACHE.get(key)
   if (hit !== undefined && hit.mtimeMs === mtimeMs && hit.size === size) return hit.value
@@ -142,4 +142,3 @@ export function derivedFor(full: string, name: string, period: string, mtimeMs: 
   DERIVED_CACHE.set(key, { mtimeMs, size, value })
   return value
 }
-

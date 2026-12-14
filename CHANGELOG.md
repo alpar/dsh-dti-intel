@@ -2,6 +2,10 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.3] - 2026-12-14
+
+清掉重构遗留的死代码与误提交的运行产物。删除整块无人引用的旧编排模块 `subagent-orchestrator`（连同它的 12 项测试与顶层兼容 shim），以及 `workspace-root.ts`、`jsonDomainExists`、`listReportsAcross`、`cadenceLabel`、`renderTemplateBody` 等零引用导出与 `captureAgent` 整条死链。`tsconfig.json` 打开 `noUnusedLocals` / `noUnusedParameters`，此后未使用的导入与变量会直接构建失败。`.dsh-run-errors` 里两个被误提交的历史运行日志退出 git 跟踪（该目录本就写在 `.gitignore`），`automation/lib/dedup.js` 与 `runner.js` 两个目标已不存在的 shim 一并删除。文档同步：占位符清单补齐 `issue` / `issueNo` / `workspaceRoot` 并清掉已废弃的 `pipelineRoot` 写法，内置模板数改 14，README 测试数与失效的故障排查项更新，`report-format-and-error-pipeline.md` 补上 `REPORT_FORM_RULES` 与期号函数。
+
 ## [1.4.2] - 2026-12-14
 
 子代理不再写死推理档位：`preset/dsh-dti-intel/agent.patch.yml` 删掉 collector-cn、collector-en 与 verifier 三处 `agentOptions.reasoningEffort`，改由宿主按本会话当前模型决定——未声明且路由不变时继承会话已生效的档位，路由变了则回落到目标模型默认档。此前写死的 `low` / `high` 会在换模型后直接失败（`hy4flash-free` 只支持 `high`，`deepseek-v4.1-flash` 不支持 `medium`）。lead 的编排说明补了委派时的分档口径：采集用最低档、核验用中间档或默认档、分析与写作优先质量，且只在工具暴露 `reasoning_effort` 时生效。配置卡的依赖检测结果改渲染在「环境依赖检测」框内，不再挂到整张卡片底部，与保存提示各自独立。

@@ -4,7 +4,6 @@
  * tab calls. Response shapes and status mappings are unchanged from the
  * pre-split handler.
  */
-import type { ResolvedTask } from '../../automation/lib/task-model.js'
 import { getRuntimeConfig } from '../../config/index.js'
 import { ERROR_CODES } from '../contract.js'
 import { badRequest } from '../errors.js'
@@ -144,7 +143,6 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       const svc = await ctx.getTaskService()
       const body = await request.body()
       const templateId = String(body.templateId ?? '')
-      const now = Date.now()
       const template = ctx.listAllTemplates().find(row => row.id === templateId)
       if (template === undefined) {
         request.json(404, { error: ERROR_CODES.templateNotFound, templateId })
@@ -386,7 +384,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           templateVersion: Number(template.version) || 1,
         }))
         const result = await svc.get(patched.id)
-        const RUN_VARS = ['date', 'week', 'month', 'runId', 'pipelineRoot', 'reportRoot']
+        const RUN_VARS = ['date', 'week', 'month', 'runId', 'issue', 'issueNo', 'workspaceRoot', 'reportRoot']
         request.json(200, { result, templateId, unresolved: unresolvedPlaceholders(instruction).filter(k => !RUN_VARS.includes(k)) })
       } catch (error) {
         const code = errorCode(error)
@@ -398,4 +396,3 @@ export function createTasksService(ctx: PageContext): PageHandlers {
     },
   }
 }
-

@@ -5,9 +5,8 @@
  * the three tool families. Everything here is created lazily on `apply()`.
  */
 import { readFileSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { legacyPipelineRoot } from '../paths.js'
 import { loadTemplates } from './lib/template-engine.js'
 import type { Template } from './lib/template-engine.js'
@@ -100,7 +99,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       if (typeof sink === 'function') {
         ;(sink as (...args: unknown[]) => unknown).call(ctx.logger, detail === undefined ? message : message + ' ' + JSON.stringify(detail))
       }
-    } catch {}
+    } catch { /* a broken log sink must not fail the tool call it describes */ }
   }
 
   async function templates(): Promise<Template[]> {
@@ -224,41 +223,6 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   function knownRunRoots(): string[] {
     if (resolved.defaultCwd) return [join(resolved.defaultCwd, 'runs')]
     return []
-  }
-
-  // A scheduler tick runs outside any tool call, so remember the latest
-  // initiating Agent from DTI tool executions; the registry is the fallback.
-  let initiatingAgent: unknown
-  function captureAgent(exec: unknown): void {
-    if (isObjectLike(exec) && exec.agent && typeof exec.agent === 'object') initiatingAgent = exec.agent
-  }
-  function resolveParentAgent(): unknown {
-    if (initiatingAgent !== undefined) return initiatingAgent
-    const agents = serviceOf(ctx, 'agents')
-    if (isObjectLike(agents) && typeof agents.currentInitiator === 'function') {
-      try {
-        const current = (agents.currentInitiator as () => unknown)()
-        if (current !== undefined) return current
-      } catch { /* outside an initiator boundary */ }
-    }
-    if (isObjectLike(agents) && typeof agents.list === 'function') {
-      try {
-        const list = (agents.list as () => unknown)()
-        return Array.isArray(list) ? list[0] : undefined
-      } catch { /* registry unavailable */ }
-    }
-    return undefined
-  }
-  function resolveSubagentProvider(subagents: unknown): unknown {
-    if (resolved.subagentProvider) return resolved.subagentProvider
-    const service = isObjectLike(subagents) ? subagents : undefined
-    const providers = service?.providers
-    if (providers instanceof Map && providers.size > 0) return [...providers.keys()][0]
-    if (providers && typeof providers === 'object') {
-      const key = Object.keys(providers)[0]
-      if (key) return key
-    }
-    throw notConfigured('no subagent provider is registered')
   }
 
   /**
@@ -583,7 +547,6 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       // Startup reconcile has to visit every workspace that owns run records:
       // there is no single directory they all live under any more.
       runRoots: () => knownRunRoots(),
-      captureAgent,
       credentials: ctx.credentials,
       importSchedulerState,
     },

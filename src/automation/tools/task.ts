@@ -35,8 +35,7 @@ export function registerTaskTools(ctx: PluginContext, deps: ToolDeps): void {
         },
       },
     },
-    async execute(args, exec) {
-      deps.captureAgent(exec)
+    async execute(args) {
       const list = await deps.templates()
       const template = list.find(t => t.id === args.id)
       if (!template) throw invalidInput(deps.t('errors.unknownTemplate', { id: args.id }), { id: args.id })
@@ -48,7 +47,7 @@ export function registerTaskTools(ctx: PluginContext, deps: ToolDeps): void {
       const body = template.body.trim()
       // Runtime variables are resolved by prompt-builder per run; only an
       // unknown placeholder blocks creation.
-      const RUN_VARS = ['date', 'week', 'month', 'runId', 'workspaceRoot', 'reportRoot']
+      const RUN_VARS = ['date', 'week', 'month', 'runId', 'issue', 'issueNo', 'workspaceRoot', 'reportRoot']
       const unresolved = unresolvedVars(body).filter(key => !RUN_VARS.includes(key))
       if (unresolved.length > 0) throw invalidInput(deps.t('errors.unresolvedVars', { vars: unresolved.join(',') }), { unresolved })
       // S7b: the local task table replaces the host carrier. `enableTemplate`

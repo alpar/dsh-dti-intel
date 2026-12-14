@@ -34,5 +34,5 @@ interface ReportDerived {
     items: number;
     summary: string;
 }
-export declare function derivedFor(full: string, name: string, period: string, mtimeMs: number, size: number): ReportDerived | undefined;
+export declare function derivedFor(full: string, _name: string, period: string, mtimeMs: number, size: number): ReportDerived | undefined;
 export {};

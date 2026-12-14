@@ -236,7 +236,7 @@ export function unresolvedVars(text: string): string[] {
 
 function pad(n: number): string { return String(n).padStart(2, '0') }
 
-export function defaultVars(template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults {
+export function defaultVars(_template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults {
   const now = new Date()
   const date = args.date || now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate())
   const runId = args.runId || date + '-' + pad(now.getHours()) + pad(now.getMinutes())

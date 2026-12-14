@@ -19,7 +19,6 @@ import {
   describeTrigger,
   listMarkdownTemplates,
   listTemplates,
-  listReports,
   readRunHistory,
   type ReportRow,
   type TemplateRow,
@@ -246,7 +245,7 @@ function convertTriggerFromTiming(timing: unknown, fallbackZone?: string): TaskT
 }
 
 /** Resolve one local task into the row shape the page has always rendered. */
-function toPageTask(svc: TaskService, model: ResolvedTask, workspaceTitle: string): Omit<PageTaskRow, 'lastDelivery' | 'lastDeliveryStatus'> {
+function toPageTask(_svc: TaskService, model: ResolvedTask, workspaceTitle: string): Omit<PageTaskRow, 'lastDelivery' | 'lastDeliveryStatus'> {
   const next = nextFireAt(model.trigger, new Date())
   const status = model.state === 'active' ? 'active' : 'paused'
   return {
@@ -347,7 +346,6 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   })
   const readyRuns = storage.ready
   const syncRunSessionLinks = storage.syncRunSessionLinks
-  const workspaceRoots = storage.workspaceRoots
   const runRoots = storage.runRoots
   const reportRoots = storage.reportRoots
   const syncReportIndex = storage.syncReportIndex

@@ -154,7 +154,7 @@ export declare function normalizeTrigger(input?: unknown): TaskTrigger;
 /** Minimal validation for the wire layer. Returns a field->message map. */
 export declare function validateWire(input?: unknown): Record<string, string>;
 /** Base config for a brand-new custom task. */
-export declare function defaultCustomConfig(settings?: TaskSettings): DefaultCustomConfig;
+export declare function defaultCustomConfig(_settings?: TaskSettings): DefaultCustomConfig;
 /**
  * Resolve a stored task into the shape used by the page and prompt builder.
  * Precedence: base (custom config or builtin definition) -> overrides -> runtime.

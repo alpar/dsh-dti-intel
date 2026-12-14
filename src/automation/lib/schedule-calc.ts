@@ -39,7 +39,6 @@
 import { invalidInput } from './errors.js'
 
 const CADENCES: readonly string[] = ['daily', 'weekly', 'monthly', 'once']
-const DAY_MS = 24 * 60 * 60 * 1000
 const PROBE_MS = 14 * 60 * 60 * 1000
 const FORWARD_DAY_LIMIT = 400
 const BACKWARD_MONTH_LIMIT = 25

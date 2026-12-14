@@ -45,10 +45,6 @@ export interface NormalizeOptions {
   home?: string
 }
 
-export interface DiscoverOptions extends CommonOptions {
-  cwd?: string
-}
-
 interface TestHooks {
   pathTail(value: unknown): string
   firstExisting(candidates: readonly string[], exists: ExistsFn): string
@@ -83,7 +79,7 @@ export function explicitPipelineRoot(env: EnvLike = process.env, home?: string):
  * builds keeps its task table, runs and reports there, so the first read has to
  * find them once and move them into the workspace. New runs never write here.
  */
-export function legacyPipelineRoot(env: EnvLike = process.env, home?: string): string {
+export function legacyPipelineRoot(_env: EnvLike = process.env, home?: string): string {
   return normalize(join(defaultHome(home), '.dsh', 'automation', PIPELINE_DIRNAME))
 }
 

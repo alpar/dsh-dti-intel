@@ -9,7 +9,7 @@
  * Pure functions, no DSH imports.
  */
 
-import { DOMAIN_CATEGORIES, EMOJI_CLASS, REPORT_CATEGORIES } from '../../automation/lib/report-contract.js'
+import { DOMAIN_CATEGORIES, EMOJI_CLASS } from '../../automation/lib/report-contract.js'
 
 export interface NewspaperInput {
   title?: unknown

@@ -9,17 +9,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   EMOJI_CLASS,
-  REPORT_CATEGORIES,
   SECONDARY_PREFIXES,
   TITLE_EMOJI,
-  hasLeadPrefix,
   isSectionLabel,
-  reportKindOf,
   reportPeriodToken,
   splitSectionPrefix,
   stripLeadPrefix,
 } from '../../automation/lib/report-contract.js'
-import { reportTitle, reportItemCount, reportSummary, reportCategory, derivedFor } from './report-derived.js'
+import { reportTitle, reportSummary, reportCategory, derivedFor } from './report-derived.js'
 import { renderNewspaperHtml } from './report-newspaper.js'
 export { reportIssueNo } from './report-issue.js'
 export type { IssueRow } from './report-issue.js'
@@ -159,32 +156,6 @@ export function listReports(reportRoot: string): ReportRow[] {
   })
 }
 
-/**
- * Reports across every workspace that owns some.
- *
- * Runs write into their own workspace, so there is no single directory that
- * holds them all. Duplicates (a copy left behind by an older build) resolve to
- * the newest file for a given key, which is the one the run actually produced.
- * @param roots - workspace roots to scan; missing or unreadable ones are skipped.
- * @returns every report, newest first.
- */
-export function listReportsAcross(roots: readonly string[]): ReportRow[] {
-  const byKey = new Map<string, ReportRow>()
-  for (const root of roots) {
-    if (!root) continue
-    for (const row of listReports(root)) {
-      const previous = byKey.get(row.key)
-      if (previous === undefined) { byKey.set(row.key, row); continue }
-      if (Date.parse(row.createdAt) > Date.parse(previous.createdAt)) byKey.set(row.key, row)
-    }
-  }
-  return [...byKey.values()].sort((a, b) => {
-    const byCreated = Date.parse(b.createdAt) - Date.parse(a.createdAt)
-    if (Number.isFinite(byCreated) && byCreated !== 0) return byCreated
-    return a.key < b.key ? 1 : a.key > b.key ? -1 : 0
-  })
-}
-
 /** The period token of a report key: a date, an ISO week, or a month. */
 export function reportPeriod(key: unknown): string {
   const s = String(key || '')
@@ -233,7 +204,7 @@ function inlineMd(text: unknown): string {
   return escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`(.+?)`/g, '<code>$1</code>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label, href) =>
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_whole, label, href) =>
       '<a href="' + href.replace(/"/g, '&quot;') + '" target="_blank" rel="noreferrer">' + label + '</a>')
 }
 
@@ -484,7 +455,7 @@ export function renderReportHtml(input: ReportHtmlInput = {}): string {
  * detail tests can keep checking their parsing rules; no production path calls
  * it. New report HTML must go through renderReportHtml.
  */
-export function renderLegacyReportHtml({ title, markdown, date, kind }: ReportHtmlInput = {}): string {
+export function renderLegacyReportHtml({ title, markdown, date }: ReportHtmlInput = {}): string {
   const heading = escapeHtml(title || date || '报告')
   // The date and report kind are already in the title and the document's own
   // data line; a third copy above the title only pushed the content down.
