@@ -136,3 +136,41 @@ export declare function reportHeading(content: unknown, options?: {
  * @returns the token, or undefined for a backup / a name with no period.
  */
 export declare function reportPeriodToken(file: unknown): string | undefined;
+/**
+ * The series a report belongs to: its filename with the period token removed.
+ *
+ * `2026-12-11-newspaper.md` and `policy-daily-2026-W50.md` yield `newspaper` and
+ * `policy-daily`. Two reports share a series exactly when the same task would
+ * have written both, so the series is the key an issue number counts along.
+ * Deriving it from the name (rather than from a task id) is what makes the count
+ * survive a reindex: the report index is rebuilt by scanning the workspaces, and
+ * a file on disk carries no task id.
+ * @param file - report filename, with or without a directory.
+ * @returns the series slug, or undefined for a backup / a name with no period.
+ */
+export declare function reportSeries(file: unknown): string | undefined;
+/** One published report, as far as the issue count cares. */
+export interface IssueSource {
+    /** Report filename (with or without a directory). */
+    file: string;
+    /** Period token the report declares, e.g. `2026-12-11` / `2026-W50` / `2026-12`. */
+    date?: string;
+}
+/**
+ * The issue number a report being written right now should carry.
+ *
+ * Counting rule: within one series, every already-published period at or before
+ * the current one counts once, and the new report is one more. Consequences that
+ * are deliberate:
+ * - Re-running the same period is idempotent: the period it is about is already
+ *   counted, so a retry keeps the same number instead of skipping one.
+ * - The count never resets at a year boundary, so `第 038 期` keeps reading as a
+ *   publication count rather than a calendar counter.
+ * - Backups and files without a period token never count.
+ *
+ * @param rows - already-published reports (any order, any workspace).
+ * @param series - series slug from {@link reportSeries}; the report's own.
+ * @param period - the period this report covers, from {@link reportTitlePeriod}.
+ * @returns the 1-based issue number; 1 when nothing in the series was published yet.
+ */
+export declare function issueNoFor(rows: readonly IssueSource[], series: string, period: string): number;

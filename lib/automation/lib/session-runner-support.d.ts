@@ -185,6 +185,18 @@ export declare function lastTurnEnd(session: SessionLike | undefined): TurnEndEv
  */
 export declare function markSchedulerFired(schedulerTable: unknown, taskId: unknown, finishedAt: string): Promise<void>;
 export declare function makeRunId(taskId: unknown): string;
+/**
+ * Reports a workspace already holds, in the shape the issue counter reads.
+ *
+ * Read from the reports directory rather than from the storage-domain index: a
+ * run must be able to count before any page has opened, and the index is itself
+ * built by scanning these files. Any read failure yields an empty list, which
+ * the counter treats as "first issue" instead of failing the run.
+ */
+export declare function publishedReports(workspaceRoot: unknown): Promise<Array<{
+    file: string;
+    date: string;
+}>>;
 export declare function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): Promise<WorkspaceInfo>;
 /** Copy this run's workspace artifacts to the canonical pipeline root. */
 export declare function syncRunArtifacts(workspacePath: string, pipelineRoot: string, runId: string, startedAt: Date): Promise<void>;

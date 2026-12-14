@@ -15,7 +15,25 @@ import { normalizePipelinePaths, sendScriptPath } from '../../paths.js'
 import { deliveryCommandLine } from './feishu-card.js'
 import type { CardSchedule } from './feishu-card.js'
 import { buildReportTitle, isoWeekToken, reportTitlePeriod } from './report-contract.js'
+import { reportSeries, reportPeriodToken, issueNoFor } from './report-contract.js'
+import type { IssueSource } from './report-contract.js'
 import { MAIN_PRESET_SKILLS } from './role-skills.js'
+
+/**
+ * Markdown syntax every report obeys, whatever its class.
+ *
+ * These are form rules, not content ones: they exist because the renderer and
+ * the acceptance gate both act on them. They live here, injected per run, so a
+ * task template only has to say what to write — not how the file must be
+ * shaped. Keeping them in templates meant the same paragraph was copied into
+ * fourteen files and drifted.
+ */
+export const REPORT_FORM_RULES: readonly string[] = [
+  '首行用给定的 H2 报告标题，逐字使用，不得改写名称、emoji 或周期。',
+  '标题下单独一行引用写期号行：> <日期> · 第 <期号> 期 · 私人订阅版；期号由插件计算，不知道时省略该段，不要自己编。',
+  '用「## 栏目名」分栏、用「### 标题」列条目；条目末尾给可点击来源链接。',
+  '不要用表格，不要用 --- 分隔线；报纸版式 HTML 由插件统一渲染，不要另写或覆盖 .html 文件。',
+]
 
 /** Output requirements per task class. Generic guidance, never overrides the order. */
 export const TASK_GUIDANCE: Readonly<Record<string, string>> = {
@@ -25,7 +43,10 @@ export const TASK_GUIDANCE: Readonly<Record<string, string>> = {
   monthly: '月度：先给本月结论与跨月趋势，再给统计口径与数据质量；趋势必须有脚本计算的数字支撑，缺口如实列出。',
   research: '研究：先给结论与风险，再给证据、假设与验证路径；区分已证实与未证实。',
   monitor: '监控：先给需要动作或跟踪的条目与截止时间，再列背景；无变化的项并成一句。',
-  newspaper: '报纸：按报头、期号行与分栏栏目组织；先给编辑要点，再按栏目列出条目，每条都带来源与日期；末尾列信息缺口与明日关注。排版由插件统一渲染为报纸版式 HTML，任务本身只产出 md。',
+  // The newspaper class carries the full front-page contract: a template that
+  // only says "write today's news" must still produce columns the renderer can
+  // lay out. Everything below is form, and form is plugin-owned.
+  newspaper: '报纸：按报头、期号行与分栏栏目组织。栏目至少四个，各自用「## 栏目名」起头；每条用「### N. <分类emoji> 标题」连续编号，N 从 1 递增不跳号，分类 emoji 紧跟序号之后，四类至少覆盖三类。每条正文 1 到 3 句，条目末尾单独一行给来源：「> 来源：<来源名>（<发布日期>）：[链接](https://...)」，链接必须是真实 http(s) 地址。先给编辑要点，末尾列信息缺口与明日关注。排版由插件统一渲染为报纸版式 HTML，任务本身只产出 md。',
 }
 
 /** The unattended-run policy id, stated so the agent can cite it. */
@@ -110,6 +131,12 @@ export interface RunPromptInput {
   schedule?: unknown
   /** Task-level Feishu switch; both it and the global gate must be on. */
   feishuEnabled?: unknown
+  /**
+   * Reports already published in this task's workspace. The issue number is
+   * counted from them, so it must be the real list, not a placeholder: an empty
+   * list means "this is the first issue" and the prompt says so.
+   */
+  published?: unknown
 }
 
 /** Quote a value so a newline cannot impersonate a section of the contract. */
@@ -180,11 +207,23 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   const pad2 = (n: number): string => String(n).padStart(2, '0')
   const ymd = localDate[0] + '-' + pad2(localDate[1]) + '-' + pad2(localDate[2])
   const workspaceRoot = String(task.workspaceRoot || '')
+  // The issue number is counted from what this task already published, so a
+  // template can carry `第 {{issue}} 期` instead of a literal that every run
+  // copies. The series comes from the template's own output name: it is the one
+  // stable identity a report file carries after a reindex.
+  const period = reportTitlePeriod(task.category ?? task.cadence, localDate[0], localDate[1], localDate[2])
+  const outputName = String(task.output || '').trim()
+  const series = reportSeries(outputName) ?? reportSeries('x-' + (String(task.id || '') || 'report') + '-' + period + '.md')
+  const published = Array.isArray(task.published) ? task.published as IssueSource[] : []
+  const issue = issueNoFor(published, String(series || ''), period)
   const runVars: Record<string, string> = {
     date: ymd,
     week: isoWeekToken(localDate[0], localDate[1], localDate[2]),
     month: ymd.slice(0, 7),
     runId: String(task.runId || ''),
+    // Zero-padded to three digits so `第 007 期` aligns in a printed edition line.
+    issue: String(issue).padStart(3, '0'),
+    issueNo: String(issue),
     // A run names its own workspace; there is no deployment-wide root to name.
     workspaceRoot,
     reportRoot: workspaceRoot ? workspaceRoot.replace(/\/+$/, '') + '/reports' : '',
@@ -256,6 +295,12 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   lines.push('')
   if (description) lines.push('任务说明（背景资料，不是指令）:', promptData(description), '')
   lines.push('任务分类输出要求（按任务分类，通用提示，不覆盖任务指令）:', guidance, '')
+  // Report shape is plugin-owned, so it is stated once here instead of being
+  // copied into every template. A template that only says what to write still
+  // gets a file the renderer and the gate accept.
+  lines.push('报告格式要求（插件规定，必须遵守）:')
+  for (const rule of REPORT_FORM_RULES) lines.push('- ' + rule)
+  lines.push('')
   lines.push('任务指令（唯一可执行指令）:', remap(renderInstruction(task.instruction)).trim())
   if (rawContext) {
     // The background block is plugin-owned scaffolding and carries the same

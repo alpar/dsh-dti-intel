@@ -1,3 +1,5 @@
+export { reportIssueNo } from './report-issue.js';
+export type { IssueRow } from './report-issue.js';
 export { reportTitle, reportItemCount, reportSummary, reportCategory } from './report-derived.js';
 /**
  * The period token a report filename declares, or undefined for a backup.
@@ -51,6 +53,8 @@ export interface ReportHtmlInput {
     markdown?: unknown;
     date?: unknown;
     kind?: unknown;
+    /** Issue number for the edition line, counted by the caller from the index. */
+    issue?: unknown;
     /** Kept for callers that still pass a category; the report generator always uses the front page. */
     layout?: unknown;
 }

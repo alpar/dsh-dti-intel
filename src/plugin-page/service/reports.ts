@@ -14,6 +14,7 @@ import {
   listReportsAcross,
   readReport,
   renderReportHtml,
+  reportIssueNo,
   reportDigest,
   reportPeriod,
   resolveReportPath,
@@ -25,7 +26,7 @@ import type { PageContext, PageHandlers, PageRequest } from './context.js'
  * sibling `.html` the local browser will open, and return both. A read-only
  * reports folder must still serve the HTML, so the write is best-effort.
  */
-function renderReportHtmlFile(file: string, date: string): { html: string; htmlFile: string } {
+function renderReportHtmlFile(file: string, date: string, issue: string = ''): { html: string; htmlFile: string } {
   const md = readFileSync(file, 'utf8')
   const digest = reportDigest(md)
   // renderReportHtml is the one generator and always returns a newspaper front
@@ -35,6 +36,10 @@ function renderReportHtmlFile(file: string, date: string): { html: string; htmlF
     title: digest.title,
     markdown: md,
     date: reportPeriod(date) || date,
+    // The edition's issue number is a publication count, so it comes from the
+    // index rather than from the markdown: a writer that copies a stale number
+    // cannot then print it.
+    issue,
   })
   const htmlFile = file.replace(/\.md$/, '.html')
   try {
@@ -109,7 +114,8 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       // may still leave a sibling .html from an older pipeline, but serving it
       // would show a second, drifting style, so the markdown is always rendered
       // here and the stale file is rewritten to match.
-      const { html } = renderReportHtmlFile(file, date)
+      const issue = reportIssueNo(await ctx.reportIndex(), file)
+      const { html } = renderReportHtmlFile(file, date, issue)
       request.html(200, html)
     },
 
@@ -125,7 +131,8 @@ export function createReportsService(ctx: PageContext): PageHandlers {
         request.json(404, { error: ERROR_CODES.reportNotFound, date })
         return
       }
-      const { htmlFile } = renderReportHtmlFile(file, date)
+      const issue = reportIssueNo(await ctx.reportIndex(), file)
+      const { htmlFile } = renderReportHtmlFile(file, date, issue)
       await ctx.openPath(htmlFile)
       request.json(200, { ok: true, path: htmlFile })
     },

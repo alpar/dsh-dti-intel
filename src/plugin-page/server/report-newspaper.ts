@@ -15,6 +15,13 @@ export interface NewspaperInput {
   title?: unknown
   markdown?: unknown
   date?: unknown
+  /**
+   * The issue number the reader should see, counted by the caller from what the
+   * task already published. A writer may have copied a stale number (or none),
+   * so the rendered edition line is corrected from this value rather than trusted
+   * from the markdown.
+   */
+  issue?: unknown
 }
 
 interface NewspaperArticle {
@@ -230,11 +237,38 @@ export const NEWSPAPER_HTML_STYLE = [
   '@media print{body{background:#fff}.paper{max-width:none;padding:0}}',
 ].join('')
 
+/**
+ * Rewrite the issue segment of an edition line to the counted number.
+ *
+ * The writer owns the line's wording (date, subscription label), but not the
+ * issue number: that is a publication count only the caller can compute. A line
+ * with no issue segment gets one appended; a line that is empty becomes the
+ * issue segment alone.
+ */
+const ISSUE_SEGMENT = /第\s*[0-9０-９]+\s*期/
+
+function withIssue(line: string, issue: string): string {
+  if (issue.length === 0) return line
+  // A printed edition line aligns its numbers, so a count is padded to three
+  // digits: 第 004 期, not 第 4 期. A caller that already padded it is unchanged.
+  const padded = /^\d+$/.test(issue) ? issue.padStart(3, '0') : issue
+  const segment = '第 ' + padded + ' 期'
+  if (ISSUE_SEGMENT.test(line)) return line.replace(ISSUE_SEGMENT, segment)
+  const trimmed = line.trim()
+  if (trimmed.length === 0) return segment
+  return trimmed + ' · ' + segment
+}
+
 /** A self-contained newspaper front page for one report. */
-export function renderNewspaperHtml({ title, markdown, date }: NewspaperInput = {}): string {
+export function renderNewspaperHtml({ title, markdown, date, issue }: NewspaperInput = {}): string {
   const doc = parseNewspaper(markdown)
   const masthead = doc.title || escapeHtml(title || date || '新闻报纸')
-  const edition = doc.meta || escapeHtml(date || '')
+  // A caller that knows the issue count owns the number; the markdown only
+  // supplies the rest of the line. Without a count the authored line stands.
+  const counted = String(issue ?? '').trim()
+  const edition = counted.length > 0
+    ? escapeHtml(withIssue(doc.meta || String(date || ''), counted))
+    : (doc.meta || escapeHtml(date || ''))
   const columns = doc.sections.map(section => {
     const intro = section.body.map(paragraph => '<p class="section-note">' + inline(paragraph) + '</p>').join('')
     const stories = section.articles.map(article => {

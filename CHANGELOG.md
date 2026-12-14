@@ -2,6 +2,10 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.1] - 2026-12-14
+
+报纸期号改由服务端按同系列已发布报告数计算：`report-contract.ts` 新增 `reportSeries` 与 `issueNoFor`，`prompt-builder` 的 `runVars` 注入 `issue`，`report-newspaper.ts` 覆盖期号行并补零三位，模板里写死的「第 001 期」不再出现。14 份模板 instruction 内的版式要求与 `{{issue}}` 占位符整段移出，形式约束改由 `prompt-builder` 的 `REPORT_FORM_RULES` 与 newspaper guidance 每轮注入，模板只留内容要求。
+
 ## [1.4.0] - 2026-12-14
 
 配置卡把「推送」页签改名为「环境检测」，依赖检测从单条 feishu-im 扩到三个（新增 `dsh-cost-meter`、`dsh-free-search`），每个缺失的依赖各带自己的安装说明。推送总开关与飞书群 ID 移到「通用」页签末尾，通用页改为分区标题加分隔线。修掉依赖全判缺失的根因：`pluginManager.listBundles()` 少了 `{}` 参数，远程抛 `expected 1 argument(s), got 0` 被 catch 吞成空清单。主页标题旁新增「插件设置」按钮，点击打开本 bundle 详情页并滚到配置卡。

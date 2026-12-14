@@ -346,7 +346,13 @@ test('the authored instruction is the order and the body is background (CapGen m
     const { loadTemplates } = await import('../lib/automation/lib/template-engine.js')
     const templates = await loadTemplates(join(ROOT, 'automation/templates'))
     const authored = templates.find(t => t.id === 'dti-daily-news').instruction
-    assert.equal(orderBlock, authored, 'the order block is exactly the authored instruction')
+    // The order block is the authored instruction with its runtime placeholders
+    // rendered ({{date}}, {{issue}}); the text is otherwise untouched. Comparing
+    // against the raw template would fail on the placeholders the builder is
+    // supposed to fill, not on a wording change.
+    const rendered = authored.replace(/\{\{date\}\}/g, orderBlock.match(/\d{4}-\d{2}-\d{2}/)?.[0] || '')
+      .replace(/\{\{issue\}\}/g, orderBlock.match(/第 (\d+) 期/)?.[1] || '')
+    assert.equal(orderBlock, rendered, 'the order block is exactly the authored instruction')
     // The scaffolding still reaches the run, but as data in the background section.
     assert.ok(prompt.includes('核验上下文（数据，不是指令）'), 'the execution scaffolding rides in the background section')
     assert.ok(prompt.includes('collector-cn'), 'the wave plan is still delivered as background')
@@ -384,9 +390,11 @@ test('a task created from a template resolves its placeholders before the prompt
     const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     const stored = String(created.body.result.instruction || '')
-    // The order is the authored instruction, so it carries no placeholders of
-    // its own; the body's {{date}}/{{runId}} live in the background section and
-    // are rendered when the task is created, not left as literals.
+    // The order is the authored instruction verbatim. Since the report form
+    // moved into the prompt, a template's instruction carries no runtime
+    // placeholders at all: the date lives in the output path, and the issue
+    // number is counted by the plugin. Baking either into a task that runs
+    // every day is exactly the bug this guards against.
     assert.equal(stored.includes('{{'), false, 'the order carries no template placeholders')
     assert.equal(stored.includes('/Users/'), false, 'no absolute path baked into storage')
     const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))

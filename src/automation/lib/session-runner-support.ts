@@ -10,6 +10,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
+import { reportPeriodToken } from './report-contract.js'
 import { notConfigured } from './errors.js'
 import { digestLongMessage, ERROR_DIGEST_TRIGGER } from './error-digest.js'
 
@@ -323,6 +324,30 @@ export function makeRunId(taskId: unknown): string {
     + '-' + pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds())
   const safe = String(taskId || 'task').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 48)
   return 'run-' + safe + '-' + stamp + '-' + randomBytes(2).toString('hex')
+}
+
+/**
+ * Reports a workspace already holds, in the shape the issue counter reads.
+ *
+ * Read from the reports directory rather than from the storage-domain index: a
+ * run must be able to count before any page has opened, and the index is itself
+ * built by scanning these files. Any read failure yields an empty list, which
+ * the counter treats as "first issue" instead of failing the run.
+ */
+export async function publishedReports(workspaceRoot: unknown): Promise<Array<{ file: string; date: string }>> {
+  const root = String(workspaceRoot || '').trim()
+  if (!root) return []
+  const dir = join(root, 'reports')
+  let names: string[] = []
+  try { names = await readdir(dir) } catch { return [] }
+  const rows: Array<{ file: string; date: string }> = []
+  for (const name of names) {
+    if (!name.endsWith('.md')) continue
+    const period = reportPeriodToken(name)
+    if (period === undefined) continue
+    rows.push({ file: name, date: period })
+  }
+  return rows
 }
 
 function workspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): WorkspaceInfo {

@@ -117,3 +117,46 @@ test('a manual trigger is stated as 手动运行', () => {
   const prompt = buildRunPrompt({ instruction: 'x', trigger: 'manual' })
   assert.ok(prompt.includes('触发: 手动运行'))
 })
+// --- Report form is plugin-owned -------------------------------------------
+// The newspaper layout used to be written into every task template: the same
+// paragraph in fourteen files, carrying a {{issue}} placeholder that had to be
+// rendered before a run. Form belongs to the renderer and the prompt, so these
+// tests pin that split.
+
+test('the prompt states the report form rules for every class', async () => {
+  const { REPORT_FORM_RULES } = await import('../lib/automation/lib/prompt-builder.js')
+  assert.ok(REPORT_FORM_RULES.length >= 3, 'form rules are declared once, in code')
+  for (const category of ['daily', 'weekly', 'newspaper', 'research']) {
+    const prompt = buildRunPrompt({ instruction: 'x', category })
+    assert.ok(prompt.includes('报告格式要求（插件规定，必须遵守）:'), category + ' gets the form block')
+    for (const rule of REPORT_FORM_RULES) assert.ok(prompt.includes(rule), category + ' carries every form rule')
+  }
+})
+
+test('the form block sits before the order and does not become part of it', () => {
+  const prompt = buildRunPrompt({ instruction: '只做这件事', category: 'newspaper' })
+  assert.equal(extractInstruction(prompt), '只做这件事', 'the editable order stays the authored instruction alone')
+  assert.ok(prompt.indexOf('报告格式要求') < prompt.indexOf('任务指令（唯一可执行指令）:'), 'form is stated before the order')
+})
+
+test('the newspaper class guidance carries the columns and the issue line', async () => {
+  const { TASK_GUIDANCE } = await import('../lib/automation/lib/prompt-builder.js')
+  const newspaper = TASK_GUIDANCE.newspaper
+  assert.ok(newspaper.includes('栏目至少四个'), 'the renderer needs authored columns')
+  assert.ok(newspaper.includes('### N.'), 'entries are numbered')
+  assert.ok(newspaper.includes('> 来源：'), 'every entry carries a source line')
+  assert.ok(newspaper.includes('期号'), 'the edition line is described')
+})
+
+test('no task template writes the newspaper layout or an issue placeholder', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const dir = join(process.cwd(), 'automation/templates')
+  for (const name of readdirSync(dir).filter(n => n.endsWith('.md'))) {
+    const text = readFileSync(join(dir, name), 'utf8')
+    const instruction = /^instruction:\s*(.*)$/m.exec(text)?.[1] || ''
+    assert.equal(instruction.includes('版式要求'), false, name + ': layout rules belong to the plugin')
+    assert.equal(instruction.includes('{{issue}}'), false, name + ': the issue number is not a template concern')
+    assert.equal(instruction.includes('{{date}}'), false, name + ': the date is not a template concern either')
+  }
+})

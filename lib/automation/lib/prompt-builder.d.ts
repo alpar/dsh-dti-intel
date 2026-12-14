@@ -1,3 +1,13 @@
+/**
+ * Markdown syntax every report obeys, whatever its class.
+ *
+ * These are form rules, not content ones: they exist because the renderer and
+ * the acceptance gate both act on them. They live here, injected per run, so a
+ * task template only has to say what to write — not how the file must be
+ * shaped. Keeping them in templates meant the same paragraph was copied into
+ * fourteen files and drifted.
+ */
+export declare const REPORT_FORM_RULES: readonly string[];
 /** Output requirements per task class. Generic guidance, never overrides the order. */
 export declare const TASK_GUIDANCE: Readonly<Record<string, string>>;
 /** The unattended-run policy id, stated so the agent can cite it. */
@@ -56,6 +66,12 @@ export interface RunPromptInput {
     schedule?: unknown;
     /** Task-level Feishu switch; both it and the global gate must be on. */
     feishuEnabled?: unknown;
+    /**
+     * Reports already published in this task's workspace. The issue number is
+     * counted from them, so it must be the real list, not a placeholder: an empty
+     * list means "this is the first issue" and the prompt says so.
+     */
+    published?: unknown;
 }
 /** Quote a value so a newline cannot impersonate a section of the contract. */
 export declare function promptData(value: unknown): string;

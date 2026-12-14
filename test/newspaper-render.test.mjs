@@ -107,3 +107,91 @@ test('every report category opens as a newspaper front page', () => {
   assert.equal(reportCategory('2026-12-12-newspaper.md'), 'newspaper')
   assert.equal(reportCategory('2026-12-12-digital-twin-intel.md'), 'daily')
 })
+
+// --- Issue numbers -----------------------------------------------------------
+// The edition line's 第 N 期 is a publication count, not a date. It is counted
+// from the reports a task already published, so these tests pin the rules that
+// used to produce a constant 第 001 期.
+
+test('the series of a report is its filename without the period token', async () => {
+  const { reportSeries } = await import('../lib/automation/lib/report-contract.js')
+  assert.equal(reportSeries('2026-12-12-newspaper.md'), 'newspaper')
+  assert.equal(reportSeries('policy-daily-2026-W50.md'), 'policy-daily')
+  assert.equal(reportSeries('2026-12-health-deepdive.md'), 'health-deepdive')
+  assert.equal(reportSeries('2026-12-12-newspaper.bak-20261213.md'), undefined, 'a backup is not a report')
+  assert.equal(reportSeries('notes.md'), undefined, 'a name with no period belongs to no series')
+})
+
+test('the issue number counts this series and nothing else', async () => {
+  const { issueNoFor } = await import('../lib/automation/lib/report-contract.js')
+  const rows = [
+    { file: '2026-12-10-newspaper.md', date: '2026-12-10' },
+    { file: '2026-12-11-newspaper.md', date: '2026-12-11' },
+    { file: '2026-12-11-tech-news.md', date: '2026-12-11' },
+  ]
+  assert.equal(issueNoFor(rows, 'newspaper', '2026-12-12'), 3, 'two published issues make the next one 3')
+  assert.equal(issueNoFor(rows, 'tech-news', '2026-12-12'), 2, 'a different series counts on its own')
+  assert.equal(issueNoFor([], 'newspaper', '2026-12-12'), 1, 'the first issue is 1')
+})
+
+test('re-running the same period keeps its issue number instead of skipping one', async () => {
+  const { issueNoFor } = await import('../lib/automation/lib/report-contract.js')
+  const rows = [
+    { file: '2026-12-10-newspaper.md', date: '2026-12-10' },
+    { file: '2026-12-11-newspaper.md', date: '2026-12-11' },
+  ]
+  assert.equal(issueNoFor(rows, 'newspaper', '2026-12-11'), 2, 'a retry of the last period stays 2')
+  assert.equal(issueNoFor(rows, 'newspaper', '2026-12-12'), 3)
+})
+
+test('the count does not reset at a year boundary', async () => {
+  const { issueNoFor } = await import('../lib/automation/lib/report-contract.js')
+  const rows = [
+    { file: '2026-12-31-newspaper.md', date: '2026-12-31' },
+    { file: '2027-01-01-newspaper.md', date: '2027-01-01' },
+  ]
+  assert.equal(issueNoFor(rows, 'newspaper', '2027-01-02'), 3, 'issues accumulate across the year boundary')
+})
+
+test('the rendered edition line takes the counted issue, not the authored one', () => {
+  const html = renderNewspaperHtml({ markdown: SAMPLE, issue: '037' })
+  assert.ok(html.includes('<div class="edition">2026-12-12 · 第 037 期 · 私人订阅版</div>'), 'the stale 001 is replaced')
+  assert.equal(html.includes('第 001 期'), false)
+})
+
+test('a line without an issue segment gets one, and an empty line becomes it', () => {
+  const dated = '## 📰 报纸\n> 2026-12-12 · 私人订阅版\n### 1. 🤖 条目\n正文。'
+  const withNumber = renderNewspaperHtml({ markdown: dated, issue: '012' })
+  assert.ok(withNumber.includes('第 012 期'), 'the issue is appended to the authored line')
+
+  const bare = renderNewspaperHtml({ markdown: '## 📰 报纸\n### 1. 🤖 条目\n正文。', issue: '005' })
+  assert.ok(bare.includes('<div class="edition">第 005 期</div>'), 'a report with no line still prints one')
+})
+
+test('without a counted issue the authored line is left alone', () => {
+  const html = renderNewspaperHtml({ markdown: SAMPLE })
+  assert.ok(html.includes('第 001 期'), 'an unknown count must not invent a number')
+})
+
+test('a report written with no layout instructions still renders as a newspaper', () => {
+  // The form rules live in the prompt now, so a template may say only "write
+  // today's news". This is what such a run produces, with no edition line and
+  // no authored column headings — the renderer must still build the front page.
+  const bare = [
+    '## 📰 每日新闻报纸 2026-12-13',
+    '### 1. 🏭 数字孪生条目',
+    '正文一。',
+    '> 来源：[官方](https://example.com/a)（2026-12-12）',
+    '### 2. 🤖 物理 AI 条目',
+    '正文二。',
+    '> 来源：[博客](https://example.com/b)（2026-12-12）',
+  ].join('\n')
+  const html = renderNewspaperHtml({ markdown: bare, date: '2026-12-13', issue: '009' })
+  assert.ok(html.includes('<article class="paper">'), 'the front page is built without authored layout')
+  // With no authored line the renderer builds one from the date plus the count,
+  // so the front page still shows an edition even when the writer wrote none.
+  assert.ok(html.includes('<div class="edition">2026-12-13 · 第 009 期</div>'), 'an edition line is generated when the writer wrote none')
+  assert.ok(html.includes('href="https://example.com/a"'), 'sources stay clickable')
+  assert.ok(html.includes('<section class="paper-col">'), 'items are grouped into columns by category emoji')
+  assert.equal(html.includes('<table'), false, 'no table is invented')
+})

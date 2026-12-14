@@ -21,6 +21,8 @@ import {
 } from '../../automation/lib/report-contract.js'
 import { reportTitle, reportItemCount, reportSummary, reportCategory, derivedFor } from './report-derived.js'
 import { renderNewspaperHtml } from './report-newspaper.js'
+export { reportIssueNo } from './report-issue.js'
+export type { IssueRow } from './report-issue.js'
 // Re-exported so the server barrel keeps its existing surface.
 export { reportTitle, reportItemCount, reportSummary, reportCategory } from './report-derived.js'
 
@@ -87,6 +89,8 @@ export interface ReportHtmlInput {
   markdown?: unknown
   date?: unknown
   kind?: unknown
+  /** Issue number for the edition line, counted by the caller from the index. */
+  issue?: unknown
   /** Kept for callers that still pass a category; the report generator always uses the front page. */
   layout?: unknown
 }

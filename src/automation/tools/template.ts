@@ -74,7 +74,7 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
       // scaffolding in the background section. Rendering the body as the order
       // made the preview a wall of run metadata instead of the task itself.
       // The vars are only for this sample render — nothing is stored.
-      const RUN_VARS = ['date', 'week', 'month', 'runId', 'workspaceRoot', 'reportRoot']
+      const RUN_VARS = ['date', 'week', 'month', 'runId', 'issue', 'issueNo', 'workspaceRoot', 'reportRoot']
       const unresolvedList = unresolvedVars(template.body).filter(key => !RUN_VARS.includes(key))
       const vars = defaultVars(template, args as TemplateArgs, { workspaceRoot: String((args as { workspaceRoot?: unknown }).workspaceRoot || process.cwd()) })
       const sampleAt = Date.parse(String(vars.date) + 'T' + String(template.time || '08:00') + ':00+08:00')
@@ -98,6 +98,10 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
         timeoutMinutes: 60,
         idleMinutes: 5,
         pushEnabled: getRuntimeConfig().pushEnabled,
+        // A preview has no run history of its own: it shows issue 1, which is
+        // what a first run would print. The real number comes from the workspace
+        // at run time (see session-runner's publishedReports).
+        published: [],
       })
       deps.log('info', deps.t('logs.templateRendered'), { id: template.id, unresolved: unresolvedList.length })
       return { id: template.id, title: template.title, prompt, unresolved: unresolvedList }

@@ -12,6 +12,13 @@ export interface NewspaperInput {
     title?: unknown;
     markdown?: unknown;
     date?: unknown;
+    /**
+     * The issue number the reader should see, counted by the caller from what the
+     * task already published. A writer may have copied a stale number (or none),
+     * so the rendered edition line is corrected from this value rather than trusted
+     * from the markdown.
+     */
+    issue?: unknown;
 }
 interface NewspaperArticle {
     title: string;
@@ -40,5 +47,5 @@ export declare function parseNewspaper(markdown: unknown): NewspaperDoc;
  */
 export declare const NEWSPAPER_HTML_STYLE: string;
 /** A self-contained newspaper front page for one report. */
-export declare function renderNewspaperHtml({ title, markdown, date }?: NewspaperInput): string;
+export declare function renderNewspaperHtml({ title, markdown, date, issue }?: NewspaperInput): string;
 export {};

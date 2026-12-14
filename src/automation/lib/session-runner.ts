@@ -30,6 +30,7 @@ import {
   markSchedulerFired,
   messageOf,
   pushRunError,
+  publishedReports,
   runWorkspaceFor,
   serviceOf,
   sessionControllerOf,
@@ -195,6 +196,7 @@ function checkExpectedArtifact(errors: RunErrorEntry[], workspaceRoot: string, s
     if (!fresh) pushRunError(errors, { phase: 'storage', severity: 'warn', code: 'NO_ARTIFACT', message: '本轮标记成功，但未产生任何报告文件。' })
   } catch { /* ignore */ }
 }
+
 
 export async function runTaskInNewSession(
   ctx: DshContext,
@@ -459,6 +461,10 @@ export async function runTaskInNewSession(
         idleMinutes: taskEffectiveLimits?.idleTimeoutMinutes || taskLimits?.idleTimeoutMinutes || 5,
         pushEnabled: (runtime as { pushEnabled?: boolean }).pushEnabled,
         feishuEnabled: taskNotifications.feishu === true,
+        // The issue number in the edition line is counted from what this task
+        // already published, so the prompt carries the real list instead of a
+        // placeholder the agent would copy verbatim.
+        published: await publishedReports(outputRoot),
         // The delivery command in the prompt names the schedule and its zone;
         // the send script cannot read the task table itself.
         schedule: taskTrigger,
