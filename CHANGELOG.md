@@ -2,6 +2,10 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.2] - 2026-12-14
+
+子代理不再写死推理档位：`preset/dsh-dti-intel/agent.patch.yml` 删掉 collector-cn、collector-en 与 verifier 三处 `agentOptions.reasoningEffort`，改由宿主按本会话当前模型决定——未声明且路由不变时继承会话已生效的档位，路由变了则回落到目标模型默认档。此前写死的 `low` / `high` 会在换模型后直接失败（`hy4flash-free` 只支持 `high`，`deepseek-v4.1-flash` 不支持 `medium`）。lead 的编排说明补了委派时的分档口径：采集用最低档、核验用中间档或默认档、分析与写作优先质量，且只在工具暴露 `reasoning_effort` 时生效。配置卡的依赖检测结果改渲染在「环境依赖检测」框内，不再挂到整张卡片底部，与保存提示各自独立。
+
 ## [1.4.1] - 2026-12-14
 
 报纸期号改由服务端按同系列已发布报告数计算：`report-contract.ts` 新增 `reportSeries` 与 `issueNoFor`，`prompt-builder` 的 `runVars` 注入 `issue`，`report-newspaper.ts` 覆盖期号行并补零三位，模板里写死的「第 001 期」不再出现。14 份模板 instruction 内的版式要求与 `{{issue}}` 占位符整段移出，形式约束改由 `prompt-builder` 的 `REPORT_FORM_RULES` 与 newspaper guidance 每轮注入，模板只留内容要求。

@@ -428,7 +428,7 @@ test('near review ignores one-token dedup noise and weak token overlap', async (
   assert.equal(data.items.every(item => item.verdict === 'keep'), true)
 })
 
-test('the verifier preset uses high reasoning and points at the multi-batch contract', async () => {
+test('the verifier preset pins no reasoning effort and points at the multi-batch contract', async () => {
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   const blocks = patch.split(/^    - id: preset-/m).slice(1)
   const byId = new Map(blocks.map(block => [block.split('\n')[0].trim(), block]))
@@ -436,5 +436,15 @@ test('the verifier preset uses high reasoning and points at the multi-batch cont
   assert.ok(verifier)
   assert.ok(verifier.includes('--candidates'), 'verifier must use the multi-batch CLI')
   assert.ok(verifier.includes('verification_decisions.json'), 'verifier must write decisions, not merge scripts')
-  assert.match(patch, /tool-subagent-verifier[\s\S]{0,700}reasoningEffort: high/, 'verifier must not inherit the host max default')
+  // 子代理 effort 必须交给宿主按父会话模型能力继承/回落。写死档位会在换模型后直接
+  // 报错（medium 之于 deepseek-v4.1-flash、low 之于只支持 high 的 hy4flash-free），
+  // 所以这里断言三个绑定了 effort 的角色都不再出现字面值。
+  for (const id of ['tool-subagent-collector-cn', 'tool-subagent-collector-en', 'tool-subagent-verifier']) {
+    assert.doesNotMatch(
+      patch,
+      // 匹配 YAML 键（`reasoningEffort:`）而非注释里出现的同名单词。
+      new RegExp(`${id}[\\s\\S]{0,700}reasoningEffort\\s*:`),
+      `${id} must not pin reasoningEffort; inherit it from the session model instead`,
+    )
+  }
 })

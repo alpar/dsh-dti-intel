@@ -76,6 +76,16 @@ test('each dependency carries its own install guide, never a shared one', async 
   assert.ok(panel.includes('settled && !ready'), 'the guide shows only for a missing plugin')
 })
 
+test('the recheck result renders inside the environment card, not the card footer', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  assert.ok(source.includes('envMessage'), 'the recheck result needs its own state')
+  const envPanel = source.slice(source.indexOf("panel('env'"), source.indexOf("panel('general'"))
+  assert.ok(envPanel.includes('envMessage.text'), 'the result must render inside the environment card')
+  const recheck = source.slice(source.indexOf('const onRecheck'), source.indexOf('const limitField'))
+  assert.ok(recheck.includes('setEnvMessage'), 'recheck must write the env result')
+  assert.equal(recheck.includes('setMessage('), false, 'recheck must not write the card-level message')
+})
+
 test('the push gate and chat id moved to the end of the general tab', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   const envPanel = source.slice(source.indexOf("panel('env'"), source.indexOf("panel('general'"))

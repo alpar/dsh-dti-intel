@@ -229,6 +229,9 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     const state = props.useDtiCard(snapshot => snapshot);
     const cfg = state.config || DEFAULTS;
     const [message, setMessage] = React.useState({ text: '', tone: 'plain' });
+    // The dependency check owns its own result line: it belongs inside the
+    // Environment-check card, not at the card's bottom with the save hints.
+    const [envMessage, setEnvMessage] = React.useState({ text: '', tone: 'plain' });
     const [tab, setTab] = React.useState('general');
     const [pluginState, setPluginState] = React.useState({ status: 'loading', installed: {} });
     const [pushOn, setPushOn] = React.useState(cfg.pushEnabled !== false);
@@ -353,6 +356,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       scheduleSave('notify', { inAppNotify: value }, 300);
     };
     const onRecheck = async () => {
+      setEnvMessage({ text: '', tone: 'plain' });
       setPluginState(current => ({ ...current, status: 'loading' }));
       try {
         const result = await props.checkPlugin();
@@ -360,14 +364,14 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
         setPluginState({ status: 'ready', installed });
         const missing = DEPENDENCIES.filter(entry => installed[entry.pkg] !== true).map(entry => entry.pkg);
         if (missing.length === 0) {
-          setMessage({ text: ct('recheckAllOk'), tone: 'ok' });
+          setEnvMessage({ text: ct('recheckAllOk'), tone: 'ok' });
         } else {
           const sep = currentLocale === 'zh' ? '、' : ', ';
-          setMessage({ text: ct('recheckMissingList', { list: missing.join(sep) }), tone: 'error' });
+          setEnvMessage({ text: ct('recheckMissingList', { list: missing.join(sep) }), tone: 'error' });
         }
       } catch (error) {
         setPluginState({ status: 'ready', installed: {} });
-        setMessage({ text: ct('recheckFailed', { message: String((error && error.message) || error) }), tone: 'error' });
+        setEnvMessage({ text: ct('recheckFailed', { message: String((error && error.message) || error) }), tone: 'error' });
       }
     };
     const limitField = (key, label) => h('label', { className: 'dti-field' },
@@ -436,6 +440,9 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
                   !settled ? ct('pluginChecking')
                     : (ready ? ct('depDetected') : ct('depMissing'))));
             })),
+          envMessage.text
+            ? h('div', { className: 'dti-message', 'data-tone': envMessage.tone }, envMessage.text)
+            : null,
           h('div', { className: 'dti-conn-actions' },
             h('button', { className: 'dti-btn', type: 'button', disabled: pluginState.status === 'loading', onClick: onRecheck }, ct('pluginRecheck')))),
       ]),

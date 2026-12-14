@@ -600,6 +600,16 @@
                 - 发布权与凭据只在 lead，子 Agent 不得接触。
                 - 无人值守：不调用 ask_user_question；失败按降级矩阵处理。
 
+                # SUBAGENT EFFORT
+                子代理的 reasoning effort 由宿主按本会话当前模型决定，不要在配置里写死档位：未声明 effort 且路由不变时继承本会话已生效的 effort，路由变了则回落到目标模型自己的默认档。这保证换模型不会因档位不兼容直接失败。
+
+                委派时按下面的口径选 effort（仅当工具暴露 reasoning_effort 参数、即子代理工具开启了 modelSelection 时可用；没暴露时不要凭空构造该参数，省略即是正确做法）：
+                - 采集（collector-cn / collector-en）：机械提取与落盘，用该模型支持的最低档，省 token 且不损质量。
+                - 核验（verifier）：需要判断与比对，用该模型支持的中间档或默认档；不要为了省钱降到最低档，核验放水比多花 token 更糟。
+                - 分析（analyst）与写作（daily-writer / research-writer）：用该模型默认档或更高档，推理与成稿质量优先。
+                - 只用当前模型确实支持的档位。调用前若不确定某模型支持哪些档，先用 list_subagent_models（可用时）或 resolveModelInfo 查，不要猜；写错档位会让整个子代理直接失败。
+                - 显式指定 effort 必须同时给 provider 与 model；只给 effort 会被拒。
+
                 # DESLOP 验收口径
                 writer 会回传 `tools/scan_ai_flavor.py` 的扫描结果。评分 ≥ 35 时退回 writer 改语感，重跑通过后再发布；评分 < 35 直接进入发布。扫描结果只是语感参考项：事实、来源、统计闭合有问题时照样拒稿，不许用「语感已过」抵掉事实缺陷。
 
@@ -657,10 +667,13 @@
               toolName: subagent_dti_collector_cn
               agentPreset: dti-collector-cn
               maxDepth: 1
-              # 采集是机械提取，不需要 max 档推理；宿主默认给子代理的是 max，
-              # 实测单条思考可达 16k 字，且会随历史每轮重发。
-              agentOptions:
-                reasoningEffort: low
+              # 不要写死 agentOptions.reasoningEffort。宿主子代理的 effort 规则
+              # （dsh-subagent child-agent.ts resolveChildAgentOptions）是：未声明
+              # effort 且路由未变时继承父会话已生效的 effort；路由变了则清空、由
+              # 目标模型自取默认值。两条分支都必然是当前模型支持的档位。
+              # 写死档位会在换模型后直接报错（如 medium 之于 deepseek-v4.1-flash，
+              # low 之于只支持 high 的 hy4flash-free）。要压采集的思考量，改父会话
+              # 模型或让模型侧默认档生效，不要在这里绑字面值。
           - id: tool-subagent-collector-en
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
@@ -668,10 +681,7 @@
               toolName: subagent_dti_collector_en
               agentPreset: dti-collector-en
               maxDepth: 1
-              # 采集是机械提取，不需要 max 档推理；宿主默认给子代理的是 max，
-              # 实测单条思考可达 16k 字，且会随历史每轮重发。
-              agentOptions:
-                reasoningEffort: low
+              # 同上：不写死 effort，由宿主按父会话模型能力继承或回落默认档。
           - id: tool-subagent-verifier
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
@@ -679,11 +689,9 @@
               toolName: subagent_dti_verifier
               agentPreset: dti-verifier
               maxDepth: 1
-              # 核验以规则判定为主，不需要 max 档推理；宿主默认给子代理的是 max。
-              # 绑定模型 auto/deepseek-v4.1-flash 只接受 low/high/max，medium 会直接报错，
-              # 故用 high（比 low 更强的判定，仍低于 max 的高消耗）。
-              agentOptions:
-                reasoningEffort: high
+              # 同上：不写死 effort。曾经这里固定 high，换到只支持 high 的
+              # hy4flash-free 时看似可用，但任何不支持 high 的模型都会失败；
+              # 继承父会话档位才是随会话模型自动降级的做法。
           - id: tool-subagent-analyst
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
