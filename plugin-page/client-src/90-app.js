@@ -1,7 +1,54 @@
+  // The bundle's npm name; pluginNavigation.openBundle matches it exactly.
+  const DTI_PACKAGE_NAME = '@alpar/dsh-dti-intel';
+
+  /**
+   * Open this bundle's page in the host's Plugins manager, then scroll its
+   * config card into view. Uses the host's public `pluginNavigation.openBundle`
+   * and falls back to selecting the Plugins panel. Both are probed at click
+   * time, not at apply time, so a late-loaded service is still found.
+   */
+  function openDtiPluginSettings(ctx) {
+    let opened = false;
+    try {
+      const nav = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
+      if (nav && typeof nav.openBundle === 'function') { nav.openBundle(DTI_PACKAGE_NAME); opened = true; }
+    } catch {}
+    if (!opened) {
+      try {
+        const layout = ctx && typeof ctx.get === 'function' ? ctx.get('layout') : undefined;
+        if (layout && typeof layout.selectPanel === 'function') { layout.selectPanel('plugins'); opened = true; }
+      } catch {}
+    }
+    if (opened) scrollDtiConfigCardIntoView();
+    return opened;
+  }
+
+  /** Wait for the bundle page to render, then bring its config card into view. */
+  function scrollDtiConfigCardIntoView() {
+    if (typeof document === 'undefined') return;
+    const selector = '[data-plugin-detail="' + DTI_PACKAGE_NAME + '"] .dti-config-card';
+    let tries = 0;
+    const tick = () => {
+      if (typeof document === 'undefined') return;
+      let card = null;
+      try { card = document.querySelector(selector); } catch { card = null; }
+      if (card === null) {
+        if (tries < 60) { tries += 1; setTimeout(tick, 50); }
+        return;
+      }
+      if (typeof card.scrollIntoView === 'function') {
+        try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+        catch { try { card.scrollIntoView(); } catch {} }
+      }
+    };
+    tick();
+  }
+
   function DtiDailyPage(props) {
     ensureStyle();
     // Injected by the host slot; opens a finished run's own session. Optional.
     const openSession = props && typeof props.openSession === 'function' ? props.openSession : null;
+    const openPluginSettings = props && typeof props.openPluginSettings === 'function' ? props.openPluginSettings : null;
     const [tab, setTab] = React.useState('board');
     const [version, setVersion] = React.useState(0);
     const [openDate, setOpenDate] = React.useState('');
@@ -139,7 +186,18 @@
     return h('div', { className: 'dti-page dti-root' + (openDate ? ' dti-page-narrow' : '') },
       h('div', { className: 'dti-page-head' },
         h('div', { className: 'dti-page-titles' },
-          h('h1', { className: 'dti-page-title' }, t('title')),
+          h('div', { className: 'dti-page-titlerow' },
+            h('h1', { className: 'dti-page-title' }, t('title')),
+            openPluginSettings
+              ? h('button', {
+                  type: 'button',
+                  className: 'dti-plugin-settings',
+                  title: t('pluginSettingsHint'),
+                  onClick: () => { openPluginSettings(); },
+                },
+                  h('span', { className: 'dti-plugin-settings-icon', 'aria-hidden': 'true' }, '\u2699'),
+                  t('pluginSettings'))
+              : null),
           h('div', { className: 'dti-page-sub' }, t('subtitle'))),
         h('div', { className: 'dti-page-nav' },
           h(SegmentedControl, {
@@ -219,6 +277,9 @@
           } catch {}
           return false
         },
+        // Jump to this bundle's page in the Plugins manager and reveal its
+        // config card; see openDtiPluginSettings for the service probing.
+        openPluginSettings: () => openDtiPluginSettings(ctx),
       }),
     }, DtiDailyPage));
 

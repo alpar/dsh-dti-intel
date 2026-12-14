@@ -428,7 +428,7 @@ test('near review ignores one-token dedup noise and weak token overlap', async (
   assert.equal(data.items.every(item => item.verdict === 'keep'), true)
 })
 
-test('the verifier preset uses medium reasoning and points at the multi-batch contract', async () => {
+test('the verifier preset uses high reasoning and points at the multi-batch contract', async () => {
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   const blocks = patch.split(/^    - id: preset-/m).slice(1)
   const byId = new Map(blocks.map(block => [block.split('\n')[0].trim(), block]))
@@ -436,5 +436,5 @@ test('the verifier preset uses medium reasoning and points at the multi-batch co
   assert.ok(verifier)
   assert.ok(verifier.includes('--candidates'), 'verifier must use the multi-batch CLI')
   assert.ok(verifier.includes('verification_decisions.json'), 'verifier must write decisions, not merge scripts')
-  assert.match(patch, /tool-subagent-verifier[\s\S]{0,700}reasoningEffort: medium/, 'verifier must not inherit the host max default')
+  assert.match(patch, /tool-subagent-verifier[\s\S]{0,700}reasoningEffort: high/, 'verifier must not inherit the host max default')
 })

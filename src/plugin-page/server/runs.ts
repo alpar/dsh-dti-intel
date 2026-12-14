@@ -64,6 +64,12 @@ export interface RoleCostRow {
   input: number
   output: number
   cacheRead: number
+  /** Amount already converted into dsh-cost-meter's configured display currency. */
+  displayCost?: number
+  /** Display currency metadata copied from dsh-cost-meter's own config. */
+  currency?: string
+  symbol?: string
+  decimals?: number
 }
 
 export interface RunRow {
@@ -248,6 +254,81 @@ export function readRunHistory(
 /** The slice of dsh-cost-meter's service this page needs. */
 interface CostMeterLike {
   getSessionListCosts?: (query: { sessionIds: string[]; period: 'today' | 'total' }) => Promise<unknown>
+  getLocalState?: () => Promise<unknown> | unknown
+  getState?: () => Promise<unknown> | unknown
+}
+
+/** dsh-cost-meter's display currency, copied from its own config. */
+interface MoneyMeta {
+  currency: string
+  symbol: string
+  decimals: number
+  rate: number
+  fxRates: Record<string, number>
+}
+
+const DEFAULT_MONEY: MoneyMeta = { currency: 'USD', symbol: '$', decimals: 2, rate: 1, fxRates: {} }
+const MONEY_TTL_MS = 60_000
+const moneyCache = new WeakMap<object, { at: number; meta: MoneyMeta }>()
+
+function moneyMetaFromState(state: unknown): MoneyMeta | null {
+  if (state === null || typeof state !== 'object') return null
+  const config = (state as { config?: unknown }).config
+  if (config === null || typeof config !== 'object') return null
+  const cfg = config as Record<string, unknown>
+  const currency = typeof cfg.currency === 'string' && /^[A-Z]{3}$/.test(cfg.currency) ? cfg.currency : 'USD'
+  const symbol = typeof cfg.symbol === 'string' && cfg.symbol.length > 0 ? cfg.symbol : (currency === 'CNY' ? '¥' : '$')
+  const decimals = Number.isFinite(Number(cfg.decimals)) ? Math.max(0, Math.min(10, Math.floor(Number(cfg.decimals)))) : 2
+  const rate = Number(cfg.exchangeRate)
+  const fxRates: Record<string, number> = {}
+  if (cfg.fxRates !== null && typeof cfg.fxRates === 'object') {
+    for (const [key, value] of Object.entries(cfg.fxRates as Record<string, unknown>)) {
+      const n = Number(value)
+      if (Number.isFinite(n) && n > 0) fxRates[key] = n
+    }
+  }
+  return { currency, symbol, decimals, rate: Number.isFinite(rate) && rate > 0 ? rate : 1, fxRates }
+}
+
+/**
+ * Resolve dsh-cost-meter's display currency from its own config. The plugin
+ * owns pricing, currency and rounding, so ask it rather than assume USD. The
+ * result is cached briefly per service instance: the setting rarely changes and
+ * getState/getLocalState is far heavier than the cost join itself.
+ */
+async function resolveMoneyMeta(meter: unknown): Promise<MoneyMeta> {
+  if (meter === null || typeof meter !== 'object') return DEFAULT_MONEY
+  const cached = moneyCache.get(meter as object)
+  if (cached !== undefined && Date.now() - cached.at < MONEY_TTL_MS) return cached.meta
+  const service = meter as CostMeterLike
+  for (const name of ['getLocalState', 'getState'] as const) {
+    const read = service[name]
+    if (typeof read !== 'function') continue
+    try {
+      const meta = moneyMetaFromState(await read.call(service))
+      if (meta !== null) {
+        moneyCache.set(meter as object, { at: Date.now(), meta })
+        return meta
+      }
+    } catch { /* fall through to the next reader, then USD */ }
+  }
+  return DEFAULT_MONEY
+}
+
+/**
+ * Amount in the display currency. Frozen per-call values (costCny/costEur) win
+ * when present; otherwise the USD book value is converted with the configured
+ * rate. Mirrors dsh-cost-meter's own displayCostOf.
+ */
+function displayAmountOf(
+  row: { cost: number; costCny?: number; costEur?: number },
+  money: MoneyMeta,
+): number {
+  const frozen = money.currency === 'CNY' ? row.costCny : money.currency === 'EUR' ? row.costEur : undefined
+  if (frozen !== undefined && Number.isFinite(frozen) && !(frozen === 0 && row.cost > 0)) return frozen
+  if (money.currency === 'USD') return row.cost
+  const rate = Number(money.fxRates[money.currency] ?? money.rate)
+  return row.cost * (Number.isFinite(rate) && rate > 0 ? rate : 1)
 }
 
 function costId(value: unknown): string {
@@ -274,6 +355,7 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[] }
   try { meter = ctx.getCostMeter() } catch { return runs }
   const query = (meter as CostMeterLike | undefined)?.getSessionListCosts
   if (typeof query !== 'function') return runs
+  const money = await resolveMoneyMeta(meter)
   const byId = new Map<string, RoleCostRow>()
   for (let offset = 0; offset < ids.length; offset += 100) {
     const chunk = ids.slice(offset, offset + 100)
@@ -285,6 +367,7 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[] }
         if (row.found !== true) continue
         const cost = finiteOrZero(row.cost || row.apiCost)
         const cny = Number(row.costCny)
+        const eur = Number(row.costEur)
         byId.set(costId(row.id), {
           cost,
           ...(Number.isFinite(cny) && cny >= 0 ? { costCny: cny } : {}),
@@ -292,6 +375,14 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[] }
           input: finiteOrZero(row.input),
           output: finiteOrZero(row.output),
           cacheRead: finiteOrZero(row.cacheRead),
+          displayCost: displayAmountOf({
+            cost,
+            costCny: Number.isFinite(cny) ? cny : undefined,
+            costEur: Number.isFinite(eur) ? eur : undefined,
+          }, money),
+          currency: money.currency,
+          symbol: money.symbol,
+          decimals: money.decimals,
         })
       }
     } catch { /* cost is an enhancement: a failed join must not empty the list */ }
@@ -479,4 +570,3 @@ export function summarize(reports: readonly SummaryReport[], runs: unknown, task
     totalErrors: rows.reduce((sum, run) => sum + (Number(run.errorCount) || 0), 0),
   }
 }
-

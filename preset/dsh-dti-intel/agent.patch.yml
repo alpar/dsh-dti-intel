@@ -680,9 +680,10 @@
               agentPreset: dti-verifier
               maxDepth: 1
               # 核验以规则判定为主，不需要 max 档推理；宿主默认给子代理的是 max。
-              # 先用 medium 观察误判率，稳定后再评估 low。
+              # 绑定模型 auto/deepseek-v4.1-flash 只接受 low/high/max，medium 会直接报错，
+              # 故用 high（比 low 更强的判定，仍低于 max 的高消耗）。
               agentOptions:
-                reasoningEffort: medium
+                reasoningEffort: high
           - id: tool-subagent-analyst
             name: '@deepseek-ai/dsh-tool-subagent'
             config:

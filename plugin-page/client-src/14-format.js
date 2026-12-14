@@ -118,6 +118,21 @@
     return '¥' + n.toFixed(2);
   }
 
+  /**
+   * Money in whichever currency dsh-cost-meter is configured for: its symbol
+   * and decimals come from that plugin's own config, so the page matches it
+   * instead of hardcoding $. Trailing zeros are trimmed; very small amounts
+   * keep two extra decimals so sub-cent differences stay visible.
+   */
+  function formatMoney(value, symbol, decimals) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    const sign = typeof symbol === 'string' && symbol.length > 0 ? symbol : '$';
+    const fixed = Number.isFinite(Number(decimals)) ? Math.max(0, Math.min(10, Math.floor(Number(decimals)))) : 2;
+    const digits = n > 0 && n < Math.pow(10, -fixed) ? fixed + 2 : fixed;
+    return sign + n.toFixed(digits).replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1');
+  }
+
   /** Token counts are read at a glance, so keep them short: 7.4M / 23.6M. */
   function formatTokens(value) {
     const n = Number(value);

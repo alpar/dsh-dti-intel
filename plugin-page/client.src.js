@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       panel: 'DTi 新闻情报站',
       title: 'DTi 新闻情报站',
       subtitle: '多领域情报 · 日报 · 周期研究',
+      pluginSettings: '插件设置', pluginSettingsHint: '打开此插件的配置页',
       
       loading: '加载中…',
       loadFailed: '读取失败：{message}',
@@ -92,7 +93,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       roleCostsTitle: '角色耗时', roleCostsHint: '按活跃时长排序 · 活跃占比 = 活跃 / 墙钟',
       roleColumn: '角色', showRoleDetails: '展开角色耗时', hideRoleDetails: '收起角色耗时',
       roleCount: '角色 {count}', slowestRole: '最慢 {role} {time}', notMeasured: '—',
-      costSummary: '费用 {usd} · {cny}', costSummaryUsd: '费用 {usd}',
+      costSummary: '费用 {amount}', costSummaryUsd: '费用 {usd}',
       wallClock: '墙钟', activeTime: '活跃', activeRatio: '活跃占比', costColumn: '费用', tokenColumn: 'Token', turnsColumn: '回合',
       costTotal: '本轮合计', costCalls: '{count} 次调用', costSource: '数据来自 dsh-cost-meter 账本',
       costPerSession: '费用按会话归集，主会话与子角色不重复计',
@@ -159,6 +160,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       panel: 'DTi Intelligence',
       title: 'DTi Intelligence',
       subtitle: 'Multi-domain intelligence · daily · periodic',
+      pluginSettings: 'Plugin settings', pluginSettingsHint: 'Open this plugin\'s settings',
       
       loading: 'Loading…',
       loadFailed: 'Failed to load: {message}',
@@ -193,7 +195,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       roleCostsTitle: 'Role time', roleCostsHint: 'Sorted by active time · Active ratio = active / wall clock',
       roleColumn: 'Role', showRoleDetails: 'Show role time', hideRoleDetails: 'Hide role time',
       roleCount: 'Roles {count}', slowestRole: 'Slowest {role} {time}', notMeasured: '—',
-      costSummary: 'Cost {usd} · {cny}', costSummaryUsd: 'Cost {usd}',
+      costSummary: 'Cost {amount}', costSummaryUsd: 'Cost {usd}',
       wallClock: 'Wall clock', activeTime: 'Active', activeRatio: 'Active ratio', costColumn: 'Cost', tokenColumn: 'Token', turnsColumn: 'Turns',
       costTotal: 'Run total', costCalls: '{count} calls', costSource: 'From the dsh-cost-meter ledger',
       costPerSession: 'Cost is per session; the lead and sub-roles are not double counted',
@@ -417,14 +419,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin; overscroll-behavior: contain; }
     .dti-page-inner { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
-      padding: 18px clamp(20px, 3vw, 36px) 72px; display: flex; flex-direction: column; gap: 18px; }
+      padding: 1px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; }
     /* Report detail keeps its scrollbar on the reading column. */
     .dti-page-narrow .dti-page-scroll { width: min(1080px, 100%); margin: 0 auto; }
     .dti-page-head { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
       padding: 20px clamp(20px, 3vw, 36px) 0;
       display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
+    .dti-page-titlerow { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
+    .dti-plugin-settings { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 24px;
+      padding: 0 10px; border: 0.5px solid var(--dti-border); border-radius: 999px; background: transparent;
+      color: var(--dti-text-dim); font-size: 12px; line-height: 1; cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
+    .dti-plugin-settings:hover { color: var(--dti-text); border-color: var(--dti-text-dim); background: var(--dti-hover); }
+    .dti-plugin-settings:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
+    .dti-plugin-settings-icon { font-size: 12px; line-height: 1; }
     .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
     .dti-page-nav { display: flex; justify-content: center; min-width: 0; }
     .dti-page-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }
@@ -1600,6 +1609,21 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const n = Number(value);
     if (!Number.isFinite(n)) return '';
     return '¥' + n.toFixed(2);
+  }
+
+  /**
+   * Money in whichever currency dsh-cost-meter is configured for: its symbol
+   * and decimals come from that plugin's own config, so the page matches it
+   * instead of hardcoding $. Trailing zeros are trimmed; very small amounts
+   * keep two extra decimals so sub-cent differences stay visible.
+   */
+  function formatMoney(value, symbol, decimals) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    const sign = typeof symbol === 'string' && symbol.length > 0 ? symbol : '$';
+    const fixed = Number.isFinite(Number(decimals)) ? Math.max(0, Math.min(10, Math.floor(Number(decimals)))) : 2;
+    const digits = n > 0 && n < Math.pow(10, -fixed) ? fixed + 2 : fixed;
+    return sign + n.toFixed(digits).replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1');
   }
 
   /** Token counts are read at a glance, so keep them short: 7.4M / 23.6M. */
@@ -4452,14 +4476,33 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return cost && Number.isFinite(Number(cost.cost)) ? cost : null;
   }
 
+  /**
+   * The server pairs each cost row with the amount in dsh-cost-meter's own
+   * display currency (displayCost) plus that plugin's symbol and decimals, so
+   * the page shows whatever currency cost-meter is set to. Rows written before
+   * that pairing fall back to the USD book value.
+   */
+  function roleMoneyOf(cost) {
+    const amount = Number(cost && cost.displayCost);
+    const symbol = cost && typeof cost.symbol === 'string' && cost.symbol.length > 0 ? cost.symbol : '$';
+    const decimals = cost && Number.isFinite(Number(cost.decimals)) ? Number(cost.decimals) : 2;
+    return { amount, symbol, decimals, measured: Number.isFinite(amount) };
+  }
+
+  function roleCostText(cost) {
+    if (cost === null || cost === undefined) return t('notMeasured');
+    const money = roleMoneyOf(cost);
+    return money.measured ? formatMoney(money.amount, money.symbol, money.decimals) : formatUsd(Number(cost.cost));
+  }
+
   function roleCostTotals(metrics) {
     const costs = metrics.map(roleCostOf).filter(Boolean);
-    const usd = costs.reduce((sum, cost) => sum + Number(cost.cost || 0), 0);
     const calls = costs.reduce((sum, cost) => sum + Number(cost.calls || 0), 0);
-    const cny = costs.length > 0 && costs.every(cost => Number.isFinite(Number(cost.costCny)))
-      ? costs.reduce((sum, cost) => sum + Number(cost.costCny || 0), 0)
-      : null;
-    return { usd, cny, calls, measured: costs.length > 0 };
+    const usd = costs.reduce((sum, cost) => sum + Number(cost.cost || 0), 0);
+    const measured = costs.filter(cost => Number.isFinite(Number(cost.displayCost)));
+    const amount = measured.reduce((sum, cost) => sum + Number(cost.displayCost || 0), 0);
+    const money = measured.length > 0 ? roleMoneyOf(measured[0]) : { symbol: '$', decimals: 2 };
+    return { amount, symbol: money.symbol, decimals: money.decimals, hasAmount: measured.length > 0, usd, calls, measured: costs.length > 0 };
   }
 
   function roleShort(role) {
@@ -4547,14 +4590,16 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h('span', { className: 'dti-role-ratio-bar' }, h('i', { 'data-tone': tone || undefined, style: { width: ratio + '%' } })),
           h('b', {}, ratio + '%'))),
         h('td', {}, h('span', { className: 'dti-role-cost', 'data-hottest': hottest ? 'true' : 'false' },
-          cost === null ? t('notMeasured') : formatUsd(cost.cost))),
+          roleCostText(cost))),
         h('td', {}, cost === null ? t('notMeasured') : formatTokens(Number(cost.input || 0) + Number(cost.output || 0) + Number(cost.cacheRead || 0))),
         h('td', {}, String(Number(metric.steps) || 0)),
         h('td', { className: 'dti-role-opt' }, String(Number(metric.toolCalls) || 0)),
         h('td', { className: 'dti-role-opt' }, String(Number(metric.turns) || 0)));
     });
     const totalText = totals.measured
-      ? t('costTotal') + ' ' + formatUsd(totals.usd) + (totals.cny === null ? '' : ' · ' + formatCny(totals.cny))
+      ? t('costTotal') + ' ' + (totals.hasAmount
+        ? formatMoney(totals.amount, totals.symbol, totals.decimals)
+        : formatUsd(totals.usd))
         + ' · ' + t('costCalls', { count: totals.calls })
       : '';
     return h('div', { className: 'dti-run-roles' },
@@ -4602,9 +4647,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       .filter(metric => metric.role !== 'main')
       .sort((left, right) => Number(right.activeMs) - Number(left.activeMs))[0];
     const costText = roleTotals.measured
-      ? (roleTotals.cny === null
-        ? t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) })
-        : t('costSummary', { usd: formatUsd(roleTotals.usd), cny: formatCny(roleTotals.cny) }))
+      ? (roleTotals.hasAmount
+        ? t('costSummary', { amount: formatMoney(roleTotals.amount, roleTotals.symbol, roleTotals.decimals) })
+        : t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) }))
       : '';
     const roleToggleText = t('roleCount', { count: roleMetrics.length })
       + (slowestRole ? ' · ' + t('slowestRole', { role: roleShort(slowestRole.role), time: formatDuration(slowestRole.activeMs) }) : '');
@@ -5068,10 +5113,57 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               }, '+ ' + t('addTemplate')))))));
   }
 
+  // The bundle's npm name; pluginNavigation.openBundle matches it exactly.
+  const DTI_PACKAGE_NAME = '@alpar/dsh-dti-intel';
+
+  /**
+   * Open this bundle's page in the host's Plugins manager, then scroll its
+   * config card into view. Uses the host's public `pluginNavigation.openBundle`
+   * and falls back to selecting the Plugins panel. Both are probed at click
+   * time, not at apply time, so a late-loaded service is still found.
+   */
+  function openDtiPluginSettings(ctx) {
+    let opened = false;
+    try {
+      const nav = ctx && typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : undefined;
+      if (nav && typeof nav.openBundle === 'function') { nav.openBundle(DTI_PACKAGE_NAME); opened = true; }
+    } catch {}
+    if (!opened) {
+      try {
+        const layout = ctx && typeof ctx.get === 'function' ? ctx.get('layout') : undefined;
+        if (layout && typeof layout.selectPanel === 'function') { layout.selectPanel('plugins'); opened = true; }
+      } catch {}
+    }
+    if (opened) scrollDtiConfigCardIntoView();
+    return opened;
+  }
+
+  /** Wait for the bundle page to render, then bring its config card into view. */
+  function scrollDtiConfigCardIntoView() {
+    if (typeof document === 'undefined') return;
+    const selector = '[data-plugin-detail="' + DTI_PACKAGE_NAME + '"] .dti-config-card';
+    let tries = 0;
+    const tick = () => {
+      if (typeof document === 'undefined') return;
+      let card = null;
+      try { card = document.querySelector(selector); } catch { card = null; }
+      if (card === null) {
+        if (tries < 60) { tries += 1; setTimeout(tick, 50); }
+        return;
+      }
+      if (typeof card.scrollIntoView === 'function') {
+        try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+        catch { try { card.scrollIntoView(); } catch {} }
+      }
+    };
+    tick();
+  }
+
   function DtiDailyPage(props) {
     ensureStyle();
     // Injected by the host slot; opens a finished run's own session. Optional.
     const openSession = props && typeof props.openSession === 'function' ? props.openSession : null;
+    const openPluginSettings = props && typeof props.openPluginSettings === 'function' ? props.openPluginSettings : null;
     const [tab, setTab] = React.useState('board');
     const [version, setVersion] = React.useState(0);
     const [openDate, setOpenDate] = React.useState('');
@@ -5209,7 +5301,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return h('div', { className: 'dti-page dti-root' + (openDate ? ' dti-page-narrow' : '') },
       h('div', { className: 'dti-page-head' },
         h('div', { className: 'dti-page-titles' },
-          h('h1', { className: 'dti-page-title' }, t('title')),
+          h('div', { className: 'dti-page-titlerow' },
+            h('h1', { className: 'dti-page-title' }, t('title')),
+            openPluginSettings
+              ? h('button', {
+                  type: 'button',
+                  className: 'dti-plugin-settings',
+                  title: t('pluginSettingsHint'),
+                  onClick: () => { openPluginSettings(); },
+                },
+                  h('span', { className: 'dti-plugin-settings-icon', 'aria-hidden': 'true' }, '\u2699'),
+                  t('pluginSettings'))
+              : null),
           h('div', { className: 'dti-page-sub' }, t('subtitle'))),
         h('div', { className: 'dti-page-nav' },
           h(SegmentedControl, {
@@ -5289,6 +5392,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           } catch {}
           return false
         },
+        // Jump to this bundle's page in the Plugins manager and reveal its
+        // config card; see openDtiPluginSettings for the service probing.
+        openPluginSettings: () => openDtiPluginSettings(ctx),
       }),
     }, DtiDailyPage));
 

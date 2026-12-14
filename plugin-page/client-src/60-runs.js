@@ -69,14 +69,33 @@
     return cost && Number.isFinite(Number(cost.cost)) ? cost : null;
   }
 
+  /**
+   * The server pairs each cost row with the amount in dsh-cost-meter's own
+   * display currency (displayCost) plus that plugin's symbol and decimals, so
+   * the page shows whatever currency cost-meter is set to. Rows written before
+   * that pairing fall back to the USD book value.
+   */
+  function roleMoneyOf(cost) {
+    const amount = Number(cost && cost.displayCost);
+    const symbol = cost && typeof cost.symbol === 'string' && cost.symbol.length > 0 ? cost.symbol : '$';
+    const decimals = cost && Number.isFinite(Number(cost.decimals)) ? Number(cost.decimals) : 2;
+    return { amount, symbol, decimals, measured: Number.isFinite(amount) };
+  }
+
+  function roleCostText(cost) {
+    if (cost === null || cost === undefined) return t('notMeasured');
+    const money = roleMoneyOf(cost);
+    return money.measured ? formatMoney(money.amount, money.symbol, money.decimals) : formatUsd(Number(cost.cost));
+  }
+
   function roleCostTotals(metrics) {
     const costs = metrics.map(roleCostOf).filter(Boolean);
-    const usd = costs.reduce((sum, cost) => sum + Number(cost.cost || 0), 0);
     const calls = costs.reduce((sum, cost) => sum + Number(cost.calls || 0), 0);
-    const cny = costs.length > 0 && costs.every(cost => Number.isFinite(Number(cost.costCny)))
-      ? costs.reduce((sum, cost) => sum + Number(cost.costCny || 0), 0)
-      : null;
-    return { usd, cny, calls, measured: costs.length > 0 };
+    const usd = costs.reduce((sum, cost) => sum + Number(cost.cost || 0), 0);
+    const measured = costs.filter(cost => Number.isFinite(Number(cost.displayCost)));
+    const amount = measured.reduce((sum, cost) => sum + Number(cost.displayCost || 0), 0);
+    const money = measured.length > 0 ? roleMoneyOf(measured[0]) : { symbol: '$', decimals: 2 };
+    return { amount, symbol: money.symbol, decimals: money.decimals, hasAmount: measured.length > 0, usd, calls, measured: costs.length > 0 };
   }
 
   function roleShort(role) {
@@ -164,14 +183,16 @@
           h('span', { className: 'dti-role-ratio-bar' }, h('i', { 'data-tone': tone || undefined, style: { width: ratio + '%' } })),
           h('b', {}, ratio + '%'))),
         h('td', {}, h('span', { className: 'dti-role-cost', 'data-hottest': hottest ? 'true' : 'false' },
-          cost === null ? t('notMeasured') : formatUsd(cost.cost))),
+          roleCostText(cost))),
         h('td', {}, cost === null ? t('notMeasured') : formatTokens(Number(cost.input || 0) + Number(cost.output || 0) + Number(cost.cacheRead || 0))),
         h('td', {}, String(Number(metric.steps) || 0)),
         h('td', { className: 'dti-role-opt' }, String(Number(metric.toolCalls) || 0)),
         h('td', { className: 'dti-role-opt' }, String(Number(metric.turns) || 0)));
     });
     const totalText = totals.measured
-      ? t('costTotal') + ' ' + formatUsd(totals.usd) + (totals.cny === null ? '' : ' · ' + formatCny(totals.cny))
+      ? t('costTotal') + ' ' + (totals.hasAmount
+        ? formatMoney(totals.amount, totals.symbol, totals.decimals)
+        : formatUsd(totals.usd))
         + ' · ' + t('costCalls', { count: totals.calls })
       : '';
     return h('div', { className: 'dti-run-roles' },
@@ -219,9 +240,9 @@
       .filter(metric => metric.role !== 'main')
       .sort((left, right) => Number(right.activeMs) - Number(left.activeMs))[0];
     const costText = roleTotals.measured
-      ? (roleTotals.cny === null
-        ? t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) })
-        : t('costSummary', { usd: formatUsd(roleTotals.usd), cny: formatCny(roleTotals.cny) }))
+      ? (roleTotals.hasAmount
+        ? t('costSummary', { amount: formatMoney(roleTotals.amount, roleTotals.symbol, roleTotals.decimals) })
+        : t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) }))
       : '';
     const roleToggleText = t('roleCount', { count: roleMetrics.length })
       + (slowestRole ? ' · ' + t('slowestRole', { role: roleShort(slowestRole.role), time: formatDuration(slowestRole.activeMs) }) : '');

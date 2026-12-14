@@ -4,9 +4,10 @@ DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai
 
 ## First run
 
-1. Open "Plugins" → **DTi Intelligence**; the config card is **below this article**.
-2. Fill in the Feishu App ID and secret if needed. The secret is written only to DSH credentials and never echoed back.
-3. Save, start a new session, and pick the **Intelligence Expert** preset.
+1. Open "Plugins" → **DTi Intelligence**; the config card is **below this article**. You can also click "Plugin settings" next to the title on the DTI page, which opens this page and scrolls to the config card.
+2. The card has three tabs: General (default workspace, per-run limits, notifications, the push gate and the Feishu chat id), Environment check (the push, cost and search dependency plugins), and Components (the rows this plugin loads).
+3. The Feishu App ID and secret are not here; dsh-plugin-feishu-im owns them (`~/.dsh/feishu-im/state.json`). DTi stores only the chat id, and a blank value follows the feishu-im default chat.
+4. Start a new session and pick the **Intelligence Expert** preset.
 
 Install and troubleshooting: [README quick start](../README.md#install).
 
@@ -44,6 +45,16 @@ The only push channel supported today is Feishu. No push happens during quiet ho
 ## Config and rollback
 
 Field bounds live in `config/plugin-config.schema.json` (machine readable); field labels live in the locale files next to it. Secrets are write-only.
+
+Environment check matches three dependencies by exact package name; each missing row carries its own install guide:
+
+| Dependency | Role | Note |
+|---|---|---|
+| `dsh-plugin-feishu-im` | Feishu push | DTi's delivery script resolves this package only, not `@xmanrui/dsh-im` |
+| `dsh-cost-meter` | Run cost | The run page reads role costs from its ledger |
+| `dsh-free-search` | Web search | The collection stage's search channel |
+
+The check reads the **current profile's** plugin inventory: a package installed in another profile does not show as detected. It calls the host's `pluginManager.listBundles`, which must be given a `{}` argument; a bare call throws and reads as an empty inventory.
 
 ~~~bash
 # uninstall

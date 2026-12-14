@@ -4,9 +4,10 @@ DTi 新闻情报站（DTi）是运行在 [DeepSeek Harness](https://github.com/d
 
 ## 第一次使用
 
-1. 打开「插件」→ **DTi 新闻情报站**；配置卡就在**本文下方**。
-2. 按需填写飞书 App ID 与密钥（可以留空）；密钥只写入 DSH credentials，不回显。
-3. 保存后新建会话，在预设里选择 **情报专家**（Intelligence Expert）。
+1. 打开「插件」→ **DTi 新闻情报站**；配置卡就在**本文下方**。也可以从 DTI 页面点标题旁的「⚙ 插件设置」，直接打开本页并滚到配置卡。
+2. 配置卡分三个页签：「通用」放默认工作区、单次运行上限、通知，以及推送总开关与飞书群 ID；「环境检测」检测推送、费用、检索三个依赖插件；「包含的组件」列出本插件加载的行。
+3. 飞书 App ID 与密钥不在这里，由 dsh-plugin-feishu-im 自己管理（`~/.dsh/feishu-im/state.json`）。DTi 只存群 ID，留空则用 feishu-im 的默认群。
+4. 新建会话，在预设里选择 **情报专家**（Intelligence Expert）。
 
 安装与报错排查见 [README 快速上手](../README.md#安装)。
 
@@ -44,6 +45,16 @@ DTi 新闻情报站（DTi）是运行在 [DeepSeek Harness](https://github.com/d
 ## 配置与回滚
 
 配置字段的范围约束写在 `config/plugin-config.schema.json`，机器可读；页面字段说明见同目录 locale。密钥只写不读。
+
+「环境检测」按包名精确检测三个依赖，缺失的那一行各带自己的安装说明：
+
+| 依赖 | 负责 | 说明 |
+|---|---|---|
+| `dsh-plugin-feishu-im` | 飞书推送 | DTi 的投递脚本只认这个包，不使用 `@xmanrui/dsh-im` |
+| `dsh-cost-meter` | 运行费用 | 运行页的角色费用读取它的账本 |
+| `dsh-free-search` | 联网检索 | 采集阶段的搜索通道 |
+
+依赖检测读的是**当前 profile** 的插件清单：装在别的 profile 里不会显示为已检测到。检测走宿主 `pluginManager.listBundles`，调用必须带 `{}` 参数，否则远程会抛参数错误并被读成空清单。
 
 ~~~bash
 # 卸载

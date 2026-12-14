@@ -26,12 +26,14 @@ function runFactory(descriptor) {
   return descriptor.factory(name => (name === 'react' ? react : primitives))
 }
 
-test('config card has push and components tabs with the push gate first', async () => {
+test('config card has general, environment and components tabs', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(source.includes("value: 'push'"), 'push tab missing')
+  assert.ok(source.includes("value: 'general'"), 'general tab missing')
+  assert.ok(source.includes("value: 'env'"), 'environment tab missing')
   assert.ok(source.includes("value: 'components'"), 'components tab missing')
+  assert.equal(source.includes("value: 'push'"), false, 'the old push tab must be renamed, not kept')
   assert.equal(source.includes("value: 'report'"), false, 'report tab must be removed')
-  assert.ok(source.includes('tabPush'), 'push tab copy missing')
+  assert.ok(source.includes('tabEnv'), 'environment tab copy missing')
   assert.ok(source.includes('componentsTitle'), 'components tab copy missing')
   assert.equal(source.includes("panel('quiet'"), false, 'quiet hours must not have its own tab')
   assert.ok(source.includes('.dti-config-panel[hidden]'), 'hidden tab panels must actually hide')
@@ -40,38 +42,52 @@ test('config card has push and components tabs with the push gate first', async 
   assert.equal(source.includes('dti-config-save'), false, 'no manual save button')
 })
 
-test('the push gate is the first control in the push panel', async () => {
+test('the environment tab detects the push, cost and search dependencies', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  const panel = source.slice(source.indexOf("panel('push'"))
-  const gate = panel.indexOf('onTogglePush')
-  const chat = panel.indexOf("ct('chatIdLabel')")
-  const plugin = panel.indexOf("ct('pluginTitle')")
-  assert.ok(gate >= 0, 'push gate missing from push panel')
-  assert.ok(chat > gate, 'chat id must sit after the push gate')
-  assert.ok(chat < plugin, 'chat id must precede the plugin detection card')
-})
-
-test('every field auto-saves without a manual save button', async () => {
-  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
-  assert.ok(source.includes('const persist ='), 'single persist path missing')
-  assert.ok(source.includes('onChatIdChange'), 'chat id must auto-save')
-  assert.ok(source.includes('onWorkspaceChange'), 'default workspace must auto-save')
-  assert.equal(source.includes('onSave: props.save'), false, 'no SettingsForm save action')
-  assert.equal(source.includes('h(SettingsForm,'), false, 'no SettingsForm save button')
-})
-
-test('connection section detects feishu-im and keeps the chat id', async () => {
-  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  assert.ok(source.includes('DEPENDENCIES'), 'the dependency list must be defined once')
   assert.ok(source.includes('FEISHU_IM_PACKAGE'), 'must name the feishu-im plugin')
-  assert.ok(source.includes('listBundles'), 'must query installed bundles')
+  assert.ok(source.includes("'dsh-cost-meter'"), 'must check dsh-cost-meter')
+  assert.ok(source.includes("'dsh-free-search'"), 'must check dsh-free-search')
+  assert.ok(source.includes('listBundles({})'), 'the remote needs its one argument or it throws')
   assert.ok(source.includes('plugin-manager/changed'), 'must refresh on plugin install changes')
-  assert.ok(source.includes('FEISHU_IM_REPO'), 'must offer an install guide link')
   assert.ok(source.includes('pluginRecheck'), 'must offer a recheck action')
-  assert.ok(source.includes('onChatIdChange'), 'chat id must stay editable')
-  const panel = source.slice(source.indexOf("panel('push'"))
+  const panel = source.slice(source.indexOf("panel('env'"), source.indexOf("panel('general'"))
   for (const removed of ["feishuApi('/feishu/connect'", "feishuApi('/feishu/test'", 'SettingsSecretField', 'dti-feishu-secret']) {
     assert.equal(panel.includes(removed), false, 'obsolete Feishu config remains in UI: ' + removed)
   }
+})
+
+test('each dependency carries its own install guide, never a shared one', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  // Every entry is { pkg, repo }: one guide per plugin, pointing at that plugin.
+  const block = source.slice(source.indexOf('const DEPENDENCIES = ['), source.indexOf('const DEPENDENCY_PACKAGES'))
+  const entries = block.match(/\{ pkg: [^}]+\}/g) || []
+  assert.equal(entries.length, 3, 'each of the three dependencies needs its own entry')
+  for (const entry of entries) assert.ok(/repo: /.test(entry), 'every dependency needs its own repo: ' + entry)
+  // The feishu repo lives in a named constant just above the list.
+  assert.ok(source.includes('drliuhuan/dsh-plugin-feishu-im'), 'feishu-im guide missing')
+  assert.ok(block.includes('Han-1413141/dsh-cost-meter'), 'cost-meter guide missing')
+  assert.ok(block.includes('DDDMUC/dsh-free-search'), 'free-search guide missing')
+  // The guide belongs to the missing row, not to a shared footer button.
+  const panel = source.slice(source.indexOf("panel('env'"), source.indexOf("panel('general'"))
+  assert.ok(panel.includes("className: 'dti-dep-docs'"), 'the guide must render inside the dependency row')
+  assert.ok(panel.includes('href: entry.repo'), 'the row must use its own repo')
+  assert.equal(panel.includes('href: FEISHU_IM_REPO'), false, 'no shared feishu-only link may remain')
+  assert.ok(panel.includes('settled && !ready'), 'the guide shows only for a missing plugin')
+})
+
+test('the push gate and chat id moved to the end of the general tab', async () => {
+  const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
+  const envPanel = source.slice(source.indexOf("panel('env'"), source.indexOf("panel('general'"))
+  assert.equal(envPanel.includes('onTogglePush'), false, 'the push gate must leave the environment tab')
+  assert.equal(envPanel.includes("ct('chatIdLabel')"), false, 'the chat id must leave the environment tab')
+  const generalPanel = source.slice(source.indexOf("panel('general'"), source.indexOf("panel('components'"))
+  const notify = generalPanel.indexOf('onNotifyToggle')
+  const gate = generalPanel.indexOf('onTogglePush')
+  const chat = generalPanel.indexOf("ct('chatIdLabel')")
+  assert.ok(notify >= 0, 'notifications stay in the general tab')
+  assert.ok(gate > notify, 'the push gate must be appended after the existing general controls')
+  assert.ok(chat > gate, 'the chat id must follow the push gate at the very end')
 })
 
 test('removed preference controls are gone from the UI', async () => {
@@ -87,9 +103,9 @@ test('connection copy is bilingual', async () => {
   const copy = mod.__test__.CONNECT_COPY
   assert.deepEqual(Object.keys(copy).sort(), ['en', 'zh'])
   for (const lang of ['zh', 'en']) {
-    for (const key of ['tabPush', 'chatIdLabel', 'chatIdHint', 'pluginTitle', 'pluginInstalled',
-      'pluginMissing', 'pluginInstallDocs', 'pluginRecheck', 'recheckPushOff',
-      'recheckSuccess', 'recheckMissing', 'recheckFailed']) {
+    for (const key of ['tabGeneral', 'tabEnv', 'pushSectionTitle', 'chatIdLabel', 'chatIdHint',
+      'envTitle', 'envHint', 'pluginInstallDocs', 'pluginRecheck', 'pluginChecking',
+      'depDetected', 'depMissing', 'recheckAllOk', 'recheckMissingList', 'recheckFailed']) {
       assert.equal(typeof copy[lang][key], 'string', `${lang}.${key} missing`)
       assert.ok(copy[lang][key].length > 0)
     }

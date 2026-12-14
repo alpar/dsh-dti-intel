@@ -29,6 +29,7 @@
       panel: 'DTi 新闻情报站',
       title: 'DTi 新闻情报站',
       subtitle: '多领域情报 · 日报 · 周期研究',
+      pluginSettings: '插件设置', pluginSettingsHint: '打开此插件的配置页',
       
       loading: '加载中…',
       loadFailed: '读取失败：{message}',
@@ -76,7 +77,7 @@
       roleCostsTitle: '角色耗时', roleCostsHint: '按活跃时长排序 · 活跃占比 = 活跃 / 墙钟',
       roleColumn: '角色', showRoleDetails: '展开角色耗时', hideRoleDetails: '收起角色耗时',
       roleCount: '角色 {count}', slowestRole: '最慢 {role} {time}', notMeasured: '—',
-      costSummary: '费用 {usd} · {cny}', costSummaryUsd: '费用 {usd}',
+      costSummary: '费用 {amount}', costSummaryUsd: '费用 {usd}',
       wallClock: '墙钟', activeTime: '活跃', activeRatio: '活跃占比', costColumn: '费用', tokenColumn: 'Token', turnsColumn: '回合',
       costTotal: '本轮合计', costCalls: '{count} 次调用', costSource: '数据来自 dsh-cost-meter 账本',
       costPerSession: '费用按会话归集，主会话与子角色不重复计',
@@ -143,6 +144,7 @@
       panel: 'DTi Intelligence',
       title: 'DTi Intelligence',
       subtitle: 'Multi-domain intelligence · daily · periodic',
+      pluginSettings: 'Plugin settings', pluginSettingsHint: 'Open this plugin\'s settings',
       
       loading: 'Loading…',
       loadFailed: 'Failed to load: {message}',
@@ -177,7 +179,7 @@
       roleCostsTitle: 'Role time', roleCostsHint: 'Sorted by active time · Active ratio = active / wall clock',
       roleColumn: 'Role', showRoleDetails: 'Show role time', hideRoleDetails: 'Hide role time',
       roleCount: 'Roles {count}', slowestRole: 'Slowest {role} {time}', notMeasured: '—',
-      costSummary: 'Cost {usd} · {cny}', costSummaryUsd: 'Cost {usd}',
+      costSummary: 'Cost {amount}', costSummaryUsd: 'Cost {usd}',
       wallClock: 'Wall clock', activeTime: 'Active', activeRatio: 'Active ratio', costColumn: 'Cost', tokenColumn: 'Token', turnsColumn: 'Turns',
       costTotal: 'Run total', costCalls: '{count} calls', costSource: 'From the dsh-cost-meter ledger',
       costPerSession: 'Cost is per session; the lead and sub-roles are not double counted',

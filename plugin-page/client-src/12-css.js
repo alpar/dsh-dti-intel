@@ -111,14 +111,21 @@
     .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin; overscroll-behavior: contain; }
     .dti-page-inner { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
-      padding: 18px clamp(20px, 3vw, 36px) 72px; display: flex; flex-direction: column; gap: 18px; }
+      padding: 1px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; }
     /* Report detail keeps its scrollbar on the reading column. */
     .dti-page-narrow .dti-page-scroll { width: min(1080px, 100%); margin: 0 auto; }
     .dti-page-head { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
       padding: 20px clamp(20px, 3vw, 36px) 0;
       display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; flex: none; }
     .dti-page-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 760px; }
+    .dti-page-titlerow { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .dti-page-title { font-size: 18px; font-weight: 700; color: var(--dti-text); margin: 0; }
+    .dti-plugin-settings { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 24px;
+      padding: 0 10px; border: 0.5px solid var(--dti-border); border-radius: 999px; background: transparent;
+      color: var(--dti-text-dim); font-size: 12px; line-height: 1; cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
+    .dti-plugin-settings:hover { color: var(--dti-text); border-color: var(--dti-text-dim); background: var(--dti-hover); }
+    .dti-plugin-settings:focus-visible { outline: 2px solid var(--dti-focus); outline-offset: 2px; }
+    .dti-plugin-settings-icon { font-size: 12px; line-height: 1; }
     .dti-page-sub { font-size: 12.5px; line-height: 19px; color: var(--dti-text-dim); max-width: 760px; }
     .dti-page-nav { display: flex; justify-content: center; min-width: 0; }
     .dti-page-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; }

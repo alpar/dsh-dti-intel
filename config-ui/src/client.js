@@ -13,6 +13,15 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
   // The Feishu IM plugin that actually delivers pushes via its app mode.
   const FEISHU_IM_PACKAGE = 'dsh-plugin-feishu-im';
   const FEISHU_IM_REPO = 'https://github.com/drliuhuan/dsh-plugin-feishu-im#readme';
+  // Everything the runtime leans on at task time: push, cost metering and web
+  // search. Each entry carries its own docs link so a missing plugin points at
+  // that plugin's page, never at another plugin's.
+  const DEPENDENCIES = [
+    { pkg: FEISHU_IM_PACKAGE, repo: FEISHU_IM_REPO },
+    { pkg: 'dsh-cost-meter', repo: 'https://github.com/Han-1413141/dsh-cost-meter#readme' },
+    { pkg: 'dsh-free-search', repo: 'https://github.com/DDDMUC/dsh-free-search#readme' },
+  ];
+  const DEPENDENCY_PACKAGES = DEPENDENCIES.map(entry => entry.pkg);
 
   const DEFAULTS = {
     pushEnabled: true, feishuHomeChatId: '', defaultWorkspace: '',
@@ -21,14 +30,14 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
 
   // The client bundle cannot import automation/lib/i18n.js (fixed factory), so
   // the lookup lives here too. test/i18n.test.mjs asserts both copies agree.
-  const LOCALE_TABLES = {"zh":{"meta":{"locale":"zh","name":"简体中文","title":"DTi 新闻情报站","description":"通用情报站：多角色编排，产出日报与周期性研究报告。","detail":"plugin-page/README.zh.md"},"card":{"title":"DTi 新闻情报站","unavailable":"dti-config 配置命名空间不可用","saving":"保存中…","saved":"配置已保存","saveFailed":"保存失败：{message}","readOnly":"当前为只读模式，无法修改配置","discard":"放弃修改","pluginUnavailable":"该插件当前未加载，暂时无法配置。","readOnlyNote":"本部署的设置为只读。","saveFailedRetry":"没有保存成功，请再试一次。","heading":"DTi 推送配置","headingHint":"推送总开关作为所有任务推送的前置开关：关闭后任何任务都不推送飞书。","tabsLabel":"配置分区","tabPush":"推送","componentsTitle":"包含的组件","componentsHint":"组件清单由 DSH 绘制，显示在下方。"},"fields":{"pushEnabled":{"label":"启用推送","hint":"总开关；关闭后所有任务都不推送飞书"},"feishuHomeChatId":{"label":"飞书群 ID","hint":"oc_ 开头的 chat_id；留空用 feishu-im 插件默认群"}},"tools":{"templateList":"列出插件内置的自动化模板。","templatePreview":"用给定变量渲染一个模板，返回最终任务提示词。","taskCreate":"基于模板创建定时任务，写入本地任务表并由 DTI 调度器执行。","taskList":"列出本地任务表中的定时任务；休眠的模板不会出现在列表里。","secretStatus":"查询飞书 App Secret 是否已配置，只返回配置状态、可写性和掩码。","secretSet":"只写方式写入飞书 App Secret，绝不返回明文。","secretClear":"删除已存储的飞书 App Secret。"},"errors":{"unknownTemplate":"未知模板：{id}","unresolvedVars":"模板变量未解析：{vars}","invalidSecret":"密钥格式非法：长度需 8–256 且不含空白字符","emptyRef":"凭据引用名为空","missingTemplateMeta":"模板 {file} 缺少 id/title/cadence/agentPreset","unsupportedCadence":"不支持的调度周期：{cadence}","upstreamFailed":"{label} 调用失败：{message}"},"params":{"templateId":"模板 id，取自 dti_template_list。","date":"运行日期 YYYY-MM-DD。","runId":"运行 id。","week":"ISO 周标签。","month":"月份 YYYY-MM。","pipelineRoot":"流水线根目录覆盖值。","firstDate":"首次运行日期 YYYY-MM-DD。","firstRunId":"首次运行的运行 id。","cwd":"创建会话使用的工作目录。","active":"true 只看启用任务；false 只看停用任务。","ref":"凭据引用名，默认 FEISHU_APP_SECRET。","secretValue":"明文密钥，写入一次且永不回显。"},"logs":{"taskCreated":"已创建定时任务","taskListed":"已列出定时任务","templateRendered":"已渲染模板","secretWritten":"密钥已写入","secretCleared":"密钥已清除","toolFailed":"工具执行失败"}},"en":{"meta":{"locale":"en","name":"English","title":"DTi Intelligence","description":"A general intelligence station: multi-role orchestration for daily and periodic research reports.","detail":"plugin-page/README.en.md"},"card":{"title":"DTi Intelligence","unavailable":"dti-config namespace is unavailable","saving":"Saving…","saved":"Settings saved","saveFailed":"Save failed: {message}","readOnly":"Read-only mode; settings cannot be changed","discard":"Discard changes","pluginUnavailable":"This plugin is not loaded, so it cannot be configured yet.","readOnlyNote":"Settings are read-only in this deployment.","saveFailedRetry":"The save did not go through; please try again.","heading":"DTi Push Settings","headingHint":"The push gate is the master switch for every task: when off, no task pushes to Feishu.","tabsLabel":"Settings sections","tabPush":"Push","componentsTitle":"Components","componentsHint":"The component list is drawn by DSH and appears below."},"fields":{"pushEnabled":{"label":"Enable push","hint":"Master switch; when off, no task pushes to Feishu"},"feishuHomeChatId":{"label":"Feishu chat ID","hint":"chat_id starting with oc_; blank uses the feishu-im default chat"}},"tools":{"templateList":"List the automation templates bundled with this plugin.","templatePreview":"Render one bundled automation template with variables and return the exact task prompt.","taskCreate":"Create a scheduled automation task from a bundled template, stored in the local task table and run by the DTI scheduler.","taskList":"List tasks in the local task table; hibernated templates do not appear.","secretStatus":"Report whether the Feishu app secret is configured; returns only configured, writable and a mask.","secretSet":"Write-only setter for the Feishu app secret. Never returns the plaintext; only a fixed mask.","secretClear":"Remove the stored Feishu app secret. Returns only configured=false."},"errors":{"unknownTemplate":"unknown template: {id}","unresolvedVars":"unresolved template variables: {vars}","invalidSecret":"invalid secret: length must be 8-256 and contain no whitespace","emptyRef":"credential reference name is empty","missingTemplateMeta":"template {file} is missing id/title/cadence/agentPreset","unsupportedCadence":"unsupported cadence: {cadence}","upstreamFailed":"{label} failed: {message}"},"params":{"templateId":"Template id from dti_template_list.","date":"Run date YYYY-MM-DD.","runId":"Run id.","week":"ISO week label.","month":"Month label YYYY-MM.","pipelineRoot":"Pipeline root override.","firstDate":"First run date YYYY-MM-DD.","firstRunId":"Run id for the first occurrence.","cwd":"Workspace directory for created sessions.","active":"Only active tasks when true; only inactive when false.","ref":"Credential reference name; defaults to FEISHU_APP_SECRET.","secretValue":"Plaintext secret; written once and never returned."},"logs":{"taskCreated":"scheduled task created","taskListed":"scheduled tasks listed","templateRendered":"template rendered","secretWritten":"secret written","secretCleared":"secret cleared","toolFailed":"tool failed"}}};
+  const LOCALE_TABLES = {"zh":{"meta":{"locale":"zh","name":"简体中文","title":"DTi 新闻情报站","description":"通用情报站：多角色编排，产出日报与周期性研究报告。","detail":"plugin-page/README.zh.md"},"card":{"title":"DTi 新闻情报站","unavailable":"dti-config 配置命名空间不可用","saving":"保存中…","saved":"配置已保存","saveFailed":"保存失败：{message}","readOnly":"当前为只读模式，无法修改配置","discard":"放弃修改","pluginUnavailable":"该插件当前未加载，暂时无法配置。","readOnlyNote":"本部署的设置为只读。","saveFailedRetry":"没有保存成功，请再试一次。","heading":"DTi 配置","headingHint":"推送、单次运行上限与依赖检测集中在这里。","tabsLabel":"配置分区","tabPush":"推送","componentsTitle":"包含的组件","componentsHint":"组件清单由 DSH 绘制，显示在下方。"},"fields":{"pushEnabled":{"label":"启用推送","hint":"总开关；关闭后所有任务都不推送飞书"},"feishuHomeChatId":{"label":"飞书群 ID","hint":"oc_ 开头的 chat_id；留空用 feishu-im 插件默认群"}},"tools":{"templateList":"列出插件内置的自动化模板。","templatePreview":"用给定变量渲染一个模板，返回最终任务提示词。","taskCreate":"基于模板创建定时任务，写入本地任务表并由 DTI 调度器执行。","taskList":"列出本地任务表中的定时任务；休眠的模板不会出现在列表里。","secretStatus":"查询飞书 App Secret 是否已配置，只返回配置状态、可写性和掩码。","secretSet":"只写方式写入飞书 App Secret，绝不返回明文。","secretClear":"删除已存储的飞书 App Secret。"},"errors":{"unknownTemplate":"未知模板：{id}","unresolvedVars":"模板变量未解析：{vars}","invalidSecret":"密钥格式非法：长度需 8–256 且不含空白字符","emptyRef":"凭据引用名为空","missingTemplateMeta":"模板 {file} 缺少 id/title/cadence/agentPreset","unsupportedCadence":"不支持的调度周期：{cadence}","upstreamFailed":"{label} 调用失败：{message}"},"params":{"templateId":"模板 id，取自 dti_template_list。","date":"运行日期 YYYY-MM-DD。","runId":"运行 id。","week":"ISO 周标签。","month":"月份 YYYY-MM。","pipelineRoot":"流水线根目录覆盖值。","firstDate":"首次运行日期 YYYY-MM-DD。","firstRunId":"首次运行的运行 id。","cwd":"创建会话使用的工作目录。","active":"true 只看启用任务；false 只看停用任务。","ref":"凭据引用名，默认 FEISHU_APP_SECRET。","secretValue":"明文密钥，写入一次且永不回显。"},"logs":{"taskCreated":"已创建定时任务","taskListed":"已列出定时任务","templateRendered":"已渲染模板","secretWritten":"密钥已写入","secretCleared":"密钥已清除","toolFailed":"工具执行失败"}},"en":{"meta":{"locale":"en","name":"English","title":"DTi Intelligence","description":"A general intelligence station: multi-role orchestration for daily and periodic research reports.","detail":"plugin-page/README.en.md"},"card":{"title":"DTi Intelligence","unavailable":"dti-config namespace is unavailable","saving":"Saving…","saved":"Settings saved","saveFailed":"Save failed: {message}","readOnly":"Read-only mode; settings cannot be changed","discard":"Discard changes","pluginUnavailable":"This plugin is not loaded, so it cannot be configured yet.","readOnlyNote":"Settings are read-only in this deployment.","saveFailedRetry":"The save did not go through; please try again.","heading":"DTi Settings","headingHint":"Push, per-run limits and dependency checks live here.","tabsLabel":"Settings sections","tabPush":"Push","componentsTitle":"Components","componentsHint":"The component list is drawn by DSH and appears below."},"fields":{"pushEnabled":{"label":"Enable push","hint":"Master switch; when off, no task pushes to Feishu"},"feishuHomeChatId":{"label":"Feishu chat ID","hint":"chat_id starting with oc_; blank uses the feishu-im default chat"}},"tools":{"templateList":"List the automation templates bundled with this plugin.","templatePreview":"Render one bundled automation template with variables and return the exact task prompt.","taskCreate":"Create a scheduled automation task from a bundled template, stored in the local task table and run by the DTI scheduler.","taskList":"List tasks in the local task table; hibernated templates do not appear.","secretStatus":"Report whether the Feishu app secret is configured; returns only configured, writable and a mask.","secretSet":"Write-only setter for the Feishu app secret. Never returns the plaintext; only a fixed mask.","secretClear":"Remove the stored Feishu app secret. Returns only configured=false."},"errors":{"unknownTemplate":"unknown template: {id}","unresolvedVars":"unresolved template variables: {vars}","invalidSecret":"invalid secret: length must be 8-256 and contain no whitespace","emptyRef":"credential reference name is empty","missingTemplateMeta":"template {file} is missing id/title/cadence/agentPreset","unsupportedCadence":"unsupported cadence: {cadence}","upstreamFailed":"{label} failed: {message}"},"params":{"templateId":"Template id from dti_template_list.","date":"Run date YYYY-MM-DD.","runId":"Run id.","week":"ISO week label.","month":"Month label YYYY-MM.","pipelineRoot":"Pipeline root override.","firstDate":"First run date YYYY-MM-DD.","firstRunId":"Run id for the first occurrence.","cwd":"Workspace directory for created sessions.","active":"Only active tasks when true; only inactive when false.","ref":"Credential reference name; defaults to FEISHU_APP_SECRET.","secretValue":"Plaintext secret; written once and never returned."},"logs":{"taskCreated":"scheduled task created","taskListed":"scheduled tasks listed","templateRendered":"template rendered","secretWritten":"secret written","secretCleared":"secret cleared","toolFailed":"tool failed"}}};
 
   // Connection tab copy lives apart from the schema-driven field labels: these
   // strings describe the plugin-detection workflow, not a config field.
   const CONNECT_COPY = {
     zh: {
-      tabPush: '推送',
       tabGeneral: '通用',
+      tabEnv: '环境检测',
       autoSaveHint: '修改后自动保存',
       limitsTitle: '单次运行上限',
       runTimeoutMin: '最长运行时间（分钟）',
@@ -38,22 +47,21 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       notifyTitle: '通知',
       notifyInAppLabel: '写入应用内通知',
       notifyInAppHint: '运行结束、失败或超时后，在应用内通知里留一条记录。',
+      pushSectionTitle: '推送',
       defaultWorkspaceLabel: '默认工作区',
       defaultWorkspaceHint: '任务模板创建任务时使用；留空则跟随默认工作区。',
       workspaceFollowDefault: '跟随默认工作区',
       chatIdLabel: '飞书群 ID', chatIdHint: '飞书推送发送到的群，oc_ 开头。留空则用 feishu-im 插件默认绑定的群。',
-      pluginTitle: '飞书推送依赖', pluginInstalled: '已检测到 dsh-plugin-feishu-im', pluginMissing: '未检测到 dsh-plugin-feishu-im',
-      pluginInstalledHint: '飞书 IM 插件已安装，推送通过它发送。群 ID 在 feishu-im 插件里绑定。',
-      pluginMissingHint: '飞书推送依赖 dsh-plugin-feishu-im 插件。请先安装并重启 DSH，再回来查看状态。',
+      envTitle: '环境依赖检测', envHint: '以下插件分别负责推送、费用计量与联网检索；缺失时对应功能会降级或失败。',
       pluginInstallDocs: '查看安装说明', pluginRecheck: '重新检测', pluginChecking: '检测中…',
-      recheckPushOff: '启用推送配置关闭，此次检测不推送',
-      recheckSuccess: '推送依赖检测成功，已检测到 dsh-plugin-feishu-im',
-      recheckMissing: '未检测到 dsh-plugin-feishu-im，推送会失败',
+      depDetected: '已检测到', depMissing: '未检测到',
+      recheckAllOk: '依赖检测完成，所需插件均已就绪',
+      recheckMissingList: '未检测到：{list}',
       recheckFailed: '检测失败：{message}',
     },
     en: {
-      tabPush: 'Push',
       tabGeneral: 'General',
+      tabEnv: 'Environment check',
       autoSaveHint: 'Changes save automatically',
       limitsTitle: 'Per-run limits',
       runTimeoutMin: 'Max run time (minutes)',
@@ -63,17 +71,16 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       notifyTitle: 'Notifications',
       notifyInAppLabel: 'Write in-app notifications',
       notifyInAppHint: 'After a run ends, fails or times out, leave a record in the in-app notice center.',
+      pushSectionTitle: 'Push',
       defaultWorkspaceLabel: 'Default workspace',
       defaultWorkspaceHint: 'Used when a task is created from a template; blank follows the default workspace.',
       workspaceFollowDefault: 'Follow the default workspace',
       chatIdLabel: 'Feishu chat ID', chatIdHint: 'The chat that receives Feishu pushes, starting with oc_. Leave blank to use the feishu-im plugin default chat.',
-      pluginTitle: 'Feishu push dependency', pluginInstalled: 'dsh-plugin-feishu-im detected', pluginMissing: 'dsh-plugin-feishu-im not detected',
-      pluginInstalledHint: 'The Feishu IM plugin is installed. Push is delivered through it; the chat is bound in the feishu-im plugin.',
-      pluginMissingHint: 'Feishu push depends on dsh-plugin-feishu-im. Install it and restart DSH, then check again.',
+      envTitle: 'Dependency check', envHint: 'These plugins power push, cost metering and web search; when one is missing its feature degrades or fails.',
       pluginInstallDocs: 'Installation guide', pluginRecheck: 'Recheck', pluginChecking: 'Checking…',
-      recheckPushOff: 'Push is disabled in settings, so this check will not push',
-      recheckSuccess: 'Push dependency check succeeded: dsh-plugin-feishu-im detected',
-      recheckMissing: 'dsh-plugin-feishu-im not detected; push will fail',
+      depDetected: 'Detected', depMissing: 'Not detected',
+      recheckAllOk: 'Dependency check passed: all required plugins are present',
+      recheckMissingList: 'Not detected: {list}',
       recheckFailed: 'Check failed: {message}',
     },
   };
@@ -146,7 +153,21 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       border-radius: 999px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary);
       font-size: 11px; line-height: 16px; }
     .dti-conn-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .dti-section-head { margin: 10px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 500; line-height: 18px; }
+    .dti-block { display: flex; flex-direction: column; gap: 8px; }
+    .dti-block + .dti-block { padding-top: 14px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+    .dti-section-head { margin: 0; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; line-height: 20px; }
+    .dti-dep-list { display: flex; flex-direction: column; gap: 6px; }
+    .dti-dep-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dti-dep-name { color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 18px;
+      font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+    .dti-dep-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: auto;
+      border-radius: 999px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary);
+      font-size: 11px; line-height: 16px; }
+    .dti-dep-badge[data-on="true"] { color: var(--dsw-alias-state-success-primary); }
+    .dti-dep-badge[data-on="false"] { color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warning-primary)); }
+    .dti-dep-docs { flex: none; margin-left: 8px; color: var(--dsw-alias-state-business-primary);
+      font-size: 11.5px; line-height: 17px; text-decoration: none; white-space: nowrap; }
+    .dti-dep-docs:hover { text-decoration: underline; }
   `;
 
   function ensureStyle() {
@@ -209,7 +230,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     const cfg = state.config || DEFAULTS;
     const [message, setMessage] = React.useState({ text: '', tone: 'plain' });
     const [tab, setTab] = React.useState('general');
-    const [pluginState, setPluginState] = React.useState({ status: 'loading', installed: false });
+    const [pluginState, setPluginState] = React.useState({ status: 'loading', installed: {} });
     const [pushOn, setPushOn] = React.useState(cfg.pushEnabled !== false);
     const [chatId, setChatId] = React.useState(cfg.feishuHomeChatId || '');
     const [defaultWorkspace, setDefaultWorkspace] = React.useState(cfg.defaultWorkspace || '');
@@ -251,10 +272,10 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     const checkPlugin = async () => {
       setPluginState(current => ({ ...current, status: 'loading' }));
       try {
-        const installed = await props.checkPlugin();
-        setPluginState({ status: 'ready', installed: installed === true });
+        const result = await props.checkPlugin();
+        setPluginState({ status: 'ready', installed: result && typeof result === 'object' ? result : {} });
       } catch {
-        setPluginState({ status: 'ready', installed: false });
+        setPluginState({ status: 'ready', installed: {} });
       }
     };
     React.useEffect(() => { void checkPlugin(); }, [props.checkPlugin]);
@@ -332,20 +353,20 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       scheduleSave('notify', { inAppNotify: value }, 300);
     };
     const onRecheck = async () => {
-      const wasOff = !pushOn;
       setPluginState(current => ({ ...current, status: 'loading' }));
       try {
-        const installed = await props.checkPlugin();
-        setPluginState({ status: 'ready', installed: installed === true });
-        if (wasOff) {
-          setMessage({ text: ct('recheckPushOff'), tone: 'plain' });
-          return;
+        const result = await props.checkPlugin();
+        const installed = result && typeof result === 'object' ? result : {};
+        setPluginState({ status: 'ready', installed });
+        const missing = DEPENDENCIES.filter(entry => installed[entry.pkg] !== true).map(entry => entry.pkg);
+        if (missing.length === 0) {
+          setMessage({ text: ct('recheckAllOk'), tone: 'ok' });
+        } else {
+          const sep = currentLocale === 'zh' ? '、' : ', ';
+          setMessage({ text: ct('recheckMissingList', { list: missing.join(sep) }), tone: 'error' });
         }
-        setMessage(installed === true
-          ? { text: ct('recheckSuccess'), tone: 'ok' }
-          : { text: ct('recheckMissing'), tone: 'error' });
       } catch (error) {
-        setPluginState({ status: 'ready', installed: false });
+        setPluginState({ status: 'ready', installed: {} });
         setMessage({ text: ct('recheckFailed', { message: String((error && error.message) || error) }), tone: 'error' });
       }
     };
@@ -362,7 +383,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     const withCount = (label, count) => Number.isInteger(count) ? label + ' ' + count : label;
     const tabOptions = [
       { value: 'general', label: ct('tabGeneral') },
-      { value: 'push', label: ct('tabPush') },
+      { value: 'env', label: ct('tabEnv') },
       { value: 'components', label: withCount(t('card.componentsTitle'), rowCount) },
     ];
     const panel = (value, children) => h('section', {
@@ -387,51 +408,67 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
         onChange: next => { setTab(next); if (next === 'components') void reloadRowCount(); },
       }),
 
-      panel('push', [
-        switchRow(t('fields.pushEnabled.label'), t('fields.pushEnabled.hint'), pushOn, disabled, onTogglePush),
-        h('div', { className: 'dti-grid' },
-          field(ct('chatIdLabel'), h('input', {
-            id: 'dti-conn-chatId', className: 'dti-input', type: 'text',
-            value: chatId, disabled,
-            onChange: event => onChatIdChange(event.target.value),
-          }), ct('chatIdHint'), 'dti-conn-chatId')),
+      panel('env', [
         h('div', { className: 'dti-conn-card' },
           h('div', { className: 'dti-conn-head' },
-            h('span', { className: 'dti-dot', 'data-on': pluginState.installed ? 'true' : 'false' }),
-            h('span', { className: 'dti-conn-title' }, ct('pluginTitle')),
-            h('span', { className: 'dti-conn-badge' },
-              pluginState.status === 'loading' ? ct('pluginChecking')
-                : (pluginState.installed ? ct('pluginInstalled') : ct('pluginMissing')))),
-          h('p', { className: 'dti-field-hint' },
-            pluginState.status === 'loading' ? ct('pluginChecking')
-              : (pluginState.installed ? ct('pluginInstalledHint') : ct('pluginMissingHint'))),
+            h('span', { className: 'dti-conn-title' }, ct('envTitle'))),
+          h('p', { className: 'dti-field-hint' }, ct('envHint')),
+          h('div', { className: 'dti-dep-list' },
+            DEPENDENCIES.map(entry => {
+              const pkg = entry.pkg;
+              const ready = pluginState.installed && pluginState.installed[pkg] === true;
+              const settled = pluginState.status !== 'loading';
+              return h('div', { className: 'dti-dep-row', key: pkg },
+                h('span', { className: 'dti-dot', 'data-on': ready ? 'true' : 'false' }),
+                h('span', { className: 'dti-dep-name' }, pkg),
+                // A missing plugin offers its own install guide; a present one
+                // has nothing to install, so the link stays out of the row.
+                settled && !ready
+                  ? h('a', {
+                      className: 'dti-dep-docs',
+                      href: entry.repo,
+                      target: '_blank',
+                      rel: 'noopener noreferrer',
+                      title: ct('pluginInstallDocs'),
+                    }, ct('pluginInstallDocs'))
+                  : null,
+                h('span', { className: 'dti-dep-badge', 'data-on': ready ? 'true' : 'false' },
+                  !settled ? ct('pluginChecking')
+                    : (ready ? ct('depDetected') : ct('depMissing'))));
+            })),
           h('div', { className: 'dti-conn-actions' },
-            h('button', { className: 'dti-btn', type: 'button', disabled: pluginState.status === 'loading', onClick: onRecheck }, ct('pluginRecheck')),
-            h('a', {
-              className: 'dti-btn',
-              href: FEISHU_IM_REPO,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            }, ct('pluginInstallDocs')))),
+            h('button', { className: 'dti-btn', type: 'button', disabled: pluginState.status === 'loading', onClick: onRecheck }, ct('pluginRecheck')))),
       ]),
       panel('general', [
-        field(ct('defaultWorkspaceLabel'),
+        h('div', { className: 'dti-block' },
+          h('div', { className: 'dti-section-head' }, ct('defaultWorkspaceLabel')),
           h('select', {
             className: 'dti-input', value: defaultWorkspace, disabled,
+            'aria-label': ct('defaultWorkspaceLabel'),
             onChange: event => onWorkspaceChange(event.target.value),
           },
             h('option', { value: '' }, ct('workspaceFollowDefault')),
             workspaces.map(row => h('option', { key: String(row.id), value: String(row.id) },
               row.title || row.path || String(row.id)))),
-          ct('defaultWorkspaceHint')),
-        h('div', { className: 'dti-field-label' }, ct('limitsTitle')),
-        h('div', { className: 'dti-grid' },
-          limitField('runTimeoutMinutes', ct('runTimeoutMin')),
-          limitField('idleTimeoutMinutes', ct('idleTimeoutMin')),
-          limitField('maxSteps', ct('maxStepsLabel')),
-          limitField('maxToolCalls', ct('maxToolCallsLabel'))),
-        h('div', { className: 'dti-field-label' }, ct('notifyTitle')),
-        switchRow(ct('notifyInAppLabel'), ct('notifyInAppHint'), inAppNotify, disabled, onNotifyToggle),
+          h('p', { className: 'dti-field-hint' }, ct('defaultWorkspaceHint'))),
+        h('div', { className: 'dti-block' },
+          h('div', { className: 'dti-section-head' }, ct('limitsTitle')),
+          h('div', { className: 'dti-grid' },
+            limitField('runTimeoutMinutes', ct('runTimeoutMin')),
+            limitField('idleTimeoutMinutes', ct('idleTimeoutMin')),
+            limitField('maxSteps', ct('maxStepsLabel')),
+            limitField('maxToolCalls', ct('maxToolCallsLabel')))),
+        h('div', { className: 'dti-block' },
+          h('div', { className: 'dti-section-head' }, ct('notifyTitle')),
+          switchRow(ct('notifyInAppLabel'), ct('notifyInAppHint'), inAppNotify, disabled, onNotifyToggle)),
+        h('div', { className: 'dti-block' },
+          h('div', { className: 'dti-section-head' }, ct('pushSectionTitle')),
+          switchRow(t('fields.pushEnabled.label'), t('fields.pushEnabled.hint'), pushOn, disabled, onTogglePush),
+          field(ct('chatIdLabel'), h('input', {
+            id: 'dti-conn-chatId', className: 'dti-input', type: 'text',
+            value: chatId, disabled,
+            onChange: event => onChatIdChange(event.target.value),
+          }), ct('chatIdHint'), 'dti-conn-chatId')),
       ]),
       panel('components', [
         h('span', { className: 'dti-sr-only' }, t('card.componentsHint')),
@@ -479,20 +516,25 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
 
     const checkPlugin = async () => {
       const pm = ctx.remote && ctx.remote.pluginManager;
-      if (!pm || typeof pm.listBundles !== 'function') return false;
+      if (!pm || typeof pm.listBundles !== 'function') return {};
       try {
-        const answer = await pm.listBundles();
+        // The remote enforces exactly one argument; a bare listBundles() throws
+        // "expected 1 argument(s), got 0" and would read as "nothing installed".
+        const answer = await pm.listBundles({});
         const bundles = answer && answer.ok === true ? (answer.value || []) : [];
-        return bundles.some(b => b && b.name === FEISHU_IM_PACKAGE);
+        const names = new Set(bundles.map(b => b && b.name).filter(Boolean));
+        const installed = {};
+        for (const pkg of DEPENDENCY_PACKAGES) installed[pkg] = names.has(pkg);
+        return installed;
       } catch {
-        return false;
+        return {};
       }
     };
     const readBundleRowCount = async () => {
       const pm = ctx.remote && ctx.remote.pluginManager;
       if (!pm || typeof pm.listBundles !== 'function') return null;
       try {
-        const answer = await pm.listBundles();
+        const answer = await pm.listBundles({});
         const bundles = answer && answer.ok === true ? (answer.value || []) : [];
         const bundle = bundles.find(b => b && b.name === BUNDLE_NAME);
         return bundle && Array.isArray(bundle.rows) ? bundle.rows.length : null;

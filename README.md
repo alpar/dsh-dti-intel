@@ -172,12 +172,15 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 
 中文详情页见 `plugin-page/README.zh.md`，英文见 `plugin-page/README.en.md`，由 locale 的 `meta.detail` 按宿主语言选择。
 机器可读 schema 见 `config/plugin-config.schema.json`。
+
+配置卡分「通用 / 环境检测 / 包含的组件」三个页签。环境检测按包名检测三个依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）、`dsh-free-search`（检索）；缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
+
 当前仅支持飞书通道；钉钉、企业微信、Slack、自定义 webhook、邮件未接入。
 
 ## 质量检查
 
 ~~~bash
-npm test           # 717 项测试
+npm test           # 719 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
@@ -187,7 +190,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.3.2。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.4.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

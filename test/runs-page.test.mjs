@@ -479,6 +479,59 @@ test('/runs exposes roleMetrics and joins cost from the cost-meter service', asy
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('role cost follows dsh-cost-meter config currency: CNY uses the frozen costCny', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-cny-'))
+  try {
+    const runs = memoryRunTable([{
+      runId: 'run-cny', taskId: 'a', title: '日报', status: 'success',
+      startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', sessionId: 'session-root',
+      roleMetrics: [{ role: 'main', sessionId: 'session-root', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', wallMs: 60000, activeMs: 60000, events: 1, steps: 1, toolCalls: 1, turns: 1 }],
+    }])
+    const h = handlerFor(dir, {
+      getCostMeter: () => ({
+        getState: async () => ({ config: { currency: 'CNY', symbol: '¥', decimals: 4, exchangeRate: 6.68, fxRates: { CNY: 6.68, USD: 1 } } }),
+        getSessionListCosts: async ({ sessionIds }) => sessionIds.map(id => ({
+          id, found: true, cost: 0.1, costCny: 0.7, calls: 1, input: 10, output: 5, cacheRead: 0,
+        })),
+      }),
+    }, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-cny')
+    const cost = row.roleMetrics[0].cost
+    assert.equal(cost.currency, 'CNY')
+    assert.equal(cost.symbol, '¥')
+    assert.equal(cost.decimals, 4)
+    assert.equal(cost.displayCost, 0.7, 'CNY display uses the frozen costCny, not the USD book value')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('role cost converts the USD book value for a display currency with no frozen amount', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-gbp-'))
+  try {
+    const runs = memoryRunTable([{
+      runId: 'run-gbp', taskId: 'a', title: '日报', status: 'success',
+      startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', sessionId: 'session-root',
+      roleMetrics: [{ role: 'main', sessionId: 'session-root', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', wallMs: 60000, activeMs: 60000, events: 1, steps: 1, toolCalls: 1, turns: 1 }],
+    }])
+    const h = handlerFor(dir, {
+      getCostMeter: () => ({
+        getState: async () => ({ config: { currency: 'GBP', symbol: '£', decimals: 2, exchangeRate: 0.8, fxRates: { GBP: 0.8, USD: 1 } } }),
+        getSessionListCosts: async ({ sessionIds }) => sessionIds.map(id => ({
+          id, found: true, cost: 0.5, calls: 1, input: 10, output: 5, cacheRead: 0,
+        })),
+      }),
+    }, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-gbp')
+    const cost = row.roleMetrics[0].cost
+    assert.equal(cost.currency, 'GBP')
+    assert.equal(cost.symbol, '£')
+    assert.equal(cost.displayCost, 0.4, 'no frozen GBP amount, so USD cost is converted by fxRates.GBP')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('/runs still lists a run when no cost-meter is mounted', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-runs-nocost-'))
   try {

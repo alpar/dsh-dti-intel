@@ -50,6 +50,12 @@ export interface RoleCostRow {
     input: number;
     output: number;
     cacheRead: number;
+    /** Amount already converted into dsh-cost-meter's configured display currency. */
+    displayCost?: number;
+    /** Display currency metadata copied from dsh-cost-meter's own config. */
+    currency?: string;
+    symbol?: string;
+    decimals?: number;
 }
 export interface RunRow {
     runId: string;
