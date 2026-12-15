@@ -39,7 +39,7 @@ export interface NotificationSettings {
     feishu: boolean;
     [key: string]: unknown;
 }
-export type TriggerCadence = 'daily' | 'weekly' | 'monthly';
+export type TriggerCadence = 'daily' | 'weekly' | 'monthly' | 'once';
 /** Trigger shape accepted by the host schedule and the template loader. */
 export interface TaskTrigger {
     cadence: TriggerCadence;
@@ -47,6 +47,8 @@ export interface TaskTrigger {
     timeZone: string;
     weekdays?: number[];
     dayOfMonth?: number | 'last';
+    /** `once` only: the calendar day it fires on, `YYYY-MM-DD`. */
+    date?: string;
 }
 /** Settings card values may shift the inherited limit defaults. */
 export type TaskSettings = Record<string, unknown>;

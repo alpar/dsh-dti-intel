@@ -1,4 +1,5 @@
 /** Minimal shape of the scheduler's persisted state, shared by both surfaces. */
+export { bindReportIndex, publishedReports } from './run-published.js';
 export interface SchedulerStateLike {
     [key: string]: unknown;
     lastFiredAt?: Record<string, unknown>;
@@ -185,21 +186,7 @@ export declare function lastTurnEnd(session: SessionLike | undefined): TurnEndEv
  */
 export declare function markSchedulerFired(schedulerTable: unknown, taskId: unknown, finishedAt: string): Promise<void>;
 export declare function makeRunId(taskId: unknown): string;
-/**
- * Reports a workspace already holds, in the shape the issue counter reads.
- *
- * Read from the reports directory rather than from the storage-domain index: a
- * run must be able to count before any page has opened, and the index is itself
- * built by scanning these files. Any read failure yields an empty list, which
- * the counter treats as "first issue" instead of failing the run.
- */
-export declare function publishedReports(workspaceRoot: unknown): Promise<Array<{
-    file: string;
-    date: string;
-}>>;
 export declare function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): Promise<WorkspaceInfo>;
-/** Copy this run's workspace artifacts to the canonical pipeline root. */
-export declare function syncRunArtifacts(workspacePath: string, pipelineRoot: string, runId: string, startedAt: Date): Promise<void>;
 export declare function sessionControllerOf(ctx: DshContext): SessionControllerLike;
 /** MM-DD + task name + a stable 8-hex run hash. */
 export declare function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runId: string): string;
@@ -233,4 +220,3 @@ export declare function dedupeErrors(errors: readonly RunErrorEntry[]): RunError
 export declare function writeLiveRun(runRoot: unknown, record: Record<string, unknown>): Promise<void>;
 /** Write the terminal run row plus its final wave/agent rows. */
 export declare function writeTerminalRun(runRoot: unknown, record: SessionRunRecord): Promise<void>;
-export {};

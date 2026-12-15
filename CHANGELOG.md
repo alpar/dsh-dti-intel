@@ -2,6 +2,50 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.11] - 2026-12-15
+
+服务端不再返回整句，只回契约码。`tasks.ts` 的 7 处与 `feishu.ts` 的 2 处此前把 `errorMessage(error)` 或中文字面量发给前端，客户端再塞进 `t('loadFailed', {message})` 的模板里——这违反「服务端只返回结构化字段」的约定，且英文原句无法翻译。现在统一回 `{error: <code>}`，客户端新增 `errorText()` 按词条翻译，未知码回落到通用失败文案，不会露出原始枚举。实测：对自定义任务调 sync，修复前 422 加 `INVALID_ORIGIN` 加英文句子，修复后 409 加 `invalid_request`，响应体只有 `error` 一个字段。
+
+`tasks.fromTemplate` 从 181 行降到 79 行：字段派生逻辑抽到 `server/template-fields.ts`（`titleFor` / `instructionFor` / `descriptionFor` / `categoryFor` / `timingKindOf` / `resolveWorkspace`），每一条优先级规则现在可单独测试，新增 9 条测试覆盖。
+
+顺带修掉客户端 `constants.js` 里 `extractInstruction` 的同一处截断 bug——它是服务端修复的副本，此前仍是 `indexOf` 版本，表单回写会把含「执行要求:」的指令截短。
+
+## [1.4.10] - 2026-12-15
+
+对照 CapGen 审计业务代码，修掉七处实际缺陷。
+
+**运行链路**：超时看门狗此前只 abort 了 prompt 准入用的 signal，`whenIdle()` 仍会永久挂起——挂死的任务会一直占用 `taskRunState.active`，此后该任务再也无法触发。现在让 `whenIdle()` 与 abort 竞速，超时即脱离等待。超时终态从通用的 `failed` 改为 `timed_out`（该状态此前定义了但全仓无写入点，看板与 insights 的超时桶永远是空的）。`run-reconcile` 的产物校验改为复用 `inspectArtifact`，此前它只判 mtime，重启恢复会把空报告判为成功，而实时路径判为失败。
+
+**报告**：`extractInstruction` 用 `indexOf('执行要求:')` 找分段边界，指令正文含该短语时会被静默截断并在表单回写——改为按行首匹配。`reportSeries` 会把 `--legacy-pipeline` 副本后缀算进系列名，同一期报纸因此有两个期号——副本现归入原系列。`reportKindOf` 只认 `2026-W50-` 前缀，`policy-daily-2026-W50.md` 这种周期在后的命名被判成日报，连带门禁误杀周报——改为扫描全名。
+
+**服务层**：`INVALID_ORIGIN` 不在错误码表里也无任何映射，会以 422 加原始枚举直透客户端。新增 `statusForServiceError` / `codeForServiceError` 收口，`tasks.ts` 五处手写三元式改用它；实测该错误现返回 409 加 `invalid_request`。同时删掉 `syncRunArtifacts`（生产零调用，且与「运行产物留在工作区」的约定矛盾）及其 `synced` 字段。
+
+## [1.4.9] - 2026-12-15
+
+按单一职责继续拆前端分片，修掉三处「为凑行数硬切」和「一文件多职责」。`styles-base.js` 与 `styles-panels.js` 原是同一个 CSS 模板字符串被切成两半（`const CSS = \`` 在 base 开头、闭合在 panels 结尾），切断的是语法单元而非职责边界；现按真实区块拆成 `styles-tokens.js`（令牌与页面框架）、`styles-components.js`（组件样式）、`styles-panels.js`（面板、骨架、表单），三者都是完整字符串，由 `styles.js` 组合成 `CSS`。911 条 CSS 规则逐条比对无变化。
+
+`api.js` 混了 HTTP 层与 localStorage 离线快照，拆出 `snapshots.js`。`atoms.js` 混了通用原子与 10 个骨架屏组件，拆出 `skeletons.js`。`usePersistedFlag` 是被 `app.js` 与 `board.js` 共用的通用 hook，原放在 43 行的 `board-stats.js` 里，移到 `format.js`。
+
+分片数 17 → 21，全部为语义命名，顺序由 `manifest.js` 决定。产物 `client.src.js` 经逐行比对，除拆分引入的声明行与函数换位外无逻辑改动；页面实测样式注入 93974 字节、令牌正常解析、控制台零错误。
+
+## [1.4.8] - 2026-12-15
+
+前端分片不再用数字前缀命名。`plugin-page/client-src/` 的 17 个分片改成语义名（`prelude.js`、`constants.js`、`styles-base.js`、`styles-panels.js`、`format.js`、`api.js`、`atoms.js`、`board.js`、`board-stats.js`、`heatmap.js`、`trigger.js`、`tasks.js`、`task-config.js`、`tasks-view.js`、`runs.js`、`task-create.js`、`app.js`），加载顺序改由 `manifest.js` 的显式清单决定。此前顺序靠文件名排序，加一个分片就得给后面所有文件重编号，`12-css`/`13-css` 这种同职责拆分也只能靠数字区分。现在构建会校验清单与磁盘一致：分片漏进清单或清单列了不存在的文件都直接失败，不会静默漏编译。重构后 `client.src.js` 与改前逐字节一致。
+
+## [1.4.7] - 2026-12-15
+
+对照 CapGen 源码审计后修掉六处运行期缺陷。调度器不再 `await` 整轮运行：此前一个长任务会把 `state.ticking` 占满整轮，同批其他任务与后续所有 tick 全部跳过、永久漏跑；现在登记即返回，租约保留到运行收口。运行器补上 wall-clock 与 idle 双看门狗（`run-watchdog.ts`），此前超时只写进提示词、没有任何 timer，任务挂死时租约过期会重发，两个 session 同时写同一个 `reports/`。`once` 触发器不再被降级成 `daily`（`task-model.ts` 的 `normalizeTrigger`），一次性任务不会再变成每天跑。产物校验从「有没有新文件」升级为内容判定（`run-artifact.ts`），空白文件判为失败而非绿色成功。期号改从持久化报告索引统计（`run-published.ts`），不再扫工作区目录——两处口径不同会让同一份报告出现两个期号。
+
+报告索引键补上 workspace 维度，两个工作区各持同名报告时不再互相覆盖；旧格式的重复行由 prune 按存储键清理。任务写入收口：`create` 走与 `patch` 相同的字段白名单，未知字段不再落库；`patch` 改为从活表读当前行，页面与调度器两个 store 实例不会再互相回滚写入。
+
+文件行数规则从硬性 600 行改为按单一职责判断：>900 行必须拆，>600 行且导出 >12 个需审视，职责单一的 600+ 行模块允许保留（详见 CONTRIBUTING 与 `docs/engineering-lessons-2026-12-09.md`）。
+
+## [1.4.6] - 2026-12-15
+
+从模板添加任务时，模板配置页选的工作区不再被丢弃：添加按钮不传 workspace，服务端此前只读请求体，读不到就退回插件默认值，导致每次添加都落到默认工作区。现在按「请求体 → 模板行已存值 → 插件默认值」取值。
+
+「同步模板」改为保留真实修改：此前它只保留工作区、其余 overrides 全清，一次误点就会把改过的标题和指令还原成模板默认。现在对齐 CapGen 的 `migrateBuiltinRecord`——只清掉与模板默认相同的项（让模板更新能透传），用户真改过的内容保留。「恢复默认」仍是回到模板原样，但工作区选择同样保留。
+
 ## [1.4.5] - 2026-12-15
 
 触发器卡片里的选择值不再有 150px 上限（`13-css.js` 的 `.dti-trig-value` 只保留 `white-space: nowrap`），星期、时区这类长标签改为按内容自动撑开。此前选满多天时会拼成「周一、周二、周三、周四、周六、周日」并被截断成省略号。第二行顺序改为时间在前、时区靠右。新建任务弹框与任务配置页共用 `48-trigger.js` 与这条样式，两处一起生效。

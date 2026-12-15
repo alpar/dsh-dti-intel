@@ -42,3 +42,14 @@ export declare const ERROR_CODES: {
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 /** Default HTTP status for each error code. Callers may override when a code maps contextually. */
 export declare const ERROR_STATUS: Readonly<Record<string, number>>;
+/**
+ * Status for an error raised by the task service.
+ *
+ * The service speaks in its own codes (`NOT_FOUND`, `INVALID_ORIGIN`, ...) that
+ * are not part of the page contract. Mapping them here — instead of a ternary
+ * at each call site — keeps an unmapped code from leaking to the client, which
+ * is what happened with `INVALID_ORIGIN`: it reached the browser untranslated.
+ */
+export declare function statusForServiceError(code: string | undefined): number;
+/** The contract code a client should see for a service error. */
+export declare function codeForServiceError(code: string | undefined): string;

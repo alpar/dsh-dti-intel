@@ -39,7 +39,7 @@
 - `stats()` 永远返回 `{ total: 0, lastTitle: '', lastRunId: '' }`
 - 看板「去重库」卡片永远显示 0
 
-删掉的链路：`automation/lib/dedup.ts` → `service/system.ts` 的 `system.dedup` → `route.ts` 的 `/dedup/stats` → `40-board.js` 的第六张统计卡 → `10-constants.js` 的两组词条。
+删掉的链路：`automation/lib/dedup.ts` → `service/system.ts` 的 `system.dedup` → `route.ts` 的 `/dedup/stats` → `board.js` 的第六张统计卡 → `constants.js` 的两组词条。
 
 ### `service/runs.ts` 的 `runs.append`
 

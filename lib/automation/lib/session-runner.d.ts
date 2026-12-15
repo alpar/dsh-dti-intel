@@ -13,4 +13,8 @@ export declare const taskRunState: TaskRunState;
 export declare function bindSchedulerState(state: unknown): void;
 /** Whether a task currently owns a live run in this process. */
 export declare function isTaskRunning(taskId: unknown): boolean;
+/**
+ * Create and drive one run. Returns the same record shape as the wave runner.
+ * `trigger` is `scheduled` for scheduler runs and `manual` for page actions.
+ */
 export declare function runTaskInNewSession(ctx: DshContext, task: TaskRecord, options?: RunTaskOptions): Promise<SessionRunRecord>;

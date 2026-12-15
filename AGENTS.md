@@ -14,7 +14,7 @@
 
 - **改完必须看渲染产物。** 用 `dsh --profile dti-web` 起独立实例，`playwright-core` + 系统 Chrome 截图；测试全绿不代表页面能看。
 - **hook 不能写在提前 `return null` 之后。** 会让整页黑屏，有测试守。
-- **界面文案一律走词条。** 客户端除 `10-constants.js` 外不得有中文字面量（有测试守）；服务端只返回结构化字段，不返回整句。
+- **界面文案一律走词条。** 客户端除 `constants.js` 外不得有中文字面量（有测试守）；服务端只返回结构化字段，不返回整句。
 - **分页只有一套：游标。** 服务端 `server/paging.ts`，客户端 `usePagedList` + `Pager`。任务列表例外（全量后前端分页）。
 - **文件派生数据按 `mtime + size` 缓存。** 报告列表、运行历史都这么做的，不要加按时间的缓存。
 - **运行记录只有一条路径：`runTaskInNewSession` + domain 表。** 没有第二套 runner，没有 `runs.jsonl`/`waves.jsonl`/`scheduler.json` 文件写入。曾经并存过一套「没有 sessionController 时走 subagent launcher」的 fallback，它把记录写进文件，而页面读 domain——手动触发的任务因此在列表里看不见。真实宿主一定有 `sessionController`，那条路永远走不到。要新增执行路径之前先想清楚：记录写不到 domain 的运行，等于没发生。
@@ -42,20 +42,20 @@ npm run rubric         # 质量评分
 | `src/automation/` | 任务表、调度器、运行器、模板引擎、守卫 |
 | `src/plugin-page/server/` | 纯函数：报告、运行、分页、缓存 |
 | `src/plugin-page/service/` | 页面接口的业务逻辑 |
-| `plugin-page/client-src/*.js` | 前端分片，按文件名顺序拼接；每个 ≤600 行 |
+| `plugin-page/client-src/*.js` | 前端分片，顺序由 `manifest.js` 决定（不靠文件名排序）；单分片 ≤900 行，>600 行审视职责 |
 | `config-ui/` | 插件设置卡（另一套界面） |
 | `preset/` | agent 预设与人设 |
 | `docs/` | 计划、复盘、评审 |
 
 ## 改前端时
 
-- 分片按文件名排序拼接，共享同一个闭包；新增文件注意加载顺序（如 `48-trigger.js` 在 `50-*` 之前）。
+- 分片共享同一个闭包，加载顺序写在 `client-src/manifest.js`：新增分片要加进清单，漏加构建直接失败。文件名不再带数字前缀。
 - 宿主组件优先：`Button`、`Switch`、`Tag`、`Menu`、图标都用 `@deepseek-ai/dsh-client-ui-primitives`。`Modal` 除外——它在插件页 iframe 里会变成整屏白板，保留自写外壳。
-- 映射集中在 `30-atoms.js` 的 `UiButton` / `Pill`，不要在调用点散着写 variant。
+- 映射集中在 `atoms.js` 的 `UiButton` / `Pill`，不要在调用点散着写 variant。
 
 ## 改后端时
 
-- 单文件 ≤600 行；超了按职责拆（参考 `occurrence.ts`、`report-derived.ts`、`paging.ts`）。
+- 单文件 ≤900 行；>600 行时审视是否混了多个职责。拆分判据是单一职责（一个模块一个变更理由），不是行数——别为凑行数删注释或硬切（参考 `occurrence.ts`、`report-derived.ts`、`run-watchdog.ts`）。
 - 运行状态语义：先证明回合终态，再核验产物；`NO_ARTIFACT` 必须告警。
 - 调度：`owner-lease` 单写者、调度点 claim-first、占点前过就绪门。
 
