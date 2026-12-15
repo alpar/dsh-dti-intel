@@ -13,8 +13,7 @@
  * workspace, and the board reads that same workspace. A restart therefore only
  * has to settle the record, not move files.
  */
-import { readdir, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { inspectArtifact } from './run-artifact.js'
 
 /** Statuses that mean "not finished yet"; everything else is terminal. */
 const NON_TERMINAL: ReadonlySet<string> = new Set(['running', 'starting', 'queued', 'pending'])
@@ -55,31 +54,6 @@ export interface StaleRunReconcileResult {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-/** Categories whose runs are expected to leave a report behind. */
-const REPORTING_CATEGORIES: ReadonlySet<string> = new Set(['daily', 'weekly', 'monthly'])
-
-/**
- * Did this run leave a report? Checked after the artifact sync, so a report
- * copied in by the sync counts. Mirrors the live path's `checkExpectedArtifact`:
- * a green run with no report is a silent failure, not a success.
- */
-async function hasFreshReport(reportRoot: string, startedMs: number): Promise<boolean> {
-  const root = String(reportRoot || '').trim()
-  if (!root) return false
-  try {
-    const names = await readdir(root)
-    const floor = (Number.isFinite(startedMs) ? startedMs : 0) - 1000
-    for (const name of names) {
-      if (!name.endsWith('.md')) continue
-      try {
-        const info = await stat(join(root, name))
-        if (info.mtimeMs >= floor) return true
-      } catch { /* skip one unreadable file */ }
-    }
-  } catch { return false }
-  return false
 }
 
 /** Mark one row's role and wave slices with the settled status. */
@@ -167,10 +141,16 @@ export async function reconcileStaleRuns(options: StaleRunReconcileOptions): Pro
 
     // A recovered "succeeded" is still only a claim about the turn. For a
     // report-producing category the report has to be there too.
-    if (finalStatus === 'succeeded' && REPORTING_CATEGORIES.has(String(row.category || ''))) {
-      // The report lives in the workspace the run itself used.
-      const fresh = await hasFreshReport(join(String(row.workspacePath || '').trim(), 'reports'), startedAtMs)
-      if (!fresh) {
+    if (finalStatus === 'succeeded') {
+      // Same checker the live path uses: a recovery pass that judged only mtime
+      // called an empty file a success while the live path called it a failure.
+      const workspacePath = String(row.workspacePath || '').trim()
+      const verdict = inspectArtifact(workspacePath, startedAtMs, String(row.category || ''))
+      // A recovery pass that cannot see the workspace is not proof of a report:
+      // the live path warns too when it cannot confirm the deliverable.
+      const missing = verdict.kind === 'missing' || verdict.kind === 'empty'
+        || (verdict.kind === 'skipped' && verdict.reason === 'no-report-root')
+      if (missing) {
         errors.push({
           phase: 'storage',
           severity: 'warning',

@@ -181,7 +181,10 @@ export const EMOJI_CLASS = '[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}\\
  */
 export function reportKindOf(file: unknown): ReportKind {
   const name = String(file || '').toLowerCase()
-  if (/^\d{4}-w\d{2}-|week|周报|weekly/.test(name)) return 'weekly'
+  // Scan the whole name, not just a leading `2026-W50-`: a period-last file
+  // (`policy-daily-2026-W50.md`) was read as `daily`, and the gate then failed
+  // a weekly report for having too few entries.
+  if (/\d{4}-w\d{2}|week|周报|weekly/.test(name)) return 'weekly'
   if (/month|月报|deepdive|monthly/.test(name)) return 'monthly'
   if (/research|研究|brief/.test(name)) return 'research'
   return 'daily'
@@ -312,6 +315,10 @@ export function reportSeries(file: unknown): string | undefined {
   if (period === undefined) return undefined
   const slug = base
     .slice(0, -'.md'.length)
+    // A copy carries a `--label` suffix (consolidation writes one when the same
+    // period already exists). It is a copy, not a new series: keeping the suffix
+    // gave the same edition two different issue numbers.
+    .replace(/--[a-z0-9-]+$/i, '')
     .replace(period, '')
     .replace(/^-+|-+$/g, '')
     .replace(/-{2,}/g, '-')

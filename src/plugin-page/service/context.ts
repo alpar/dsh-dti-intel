@@ -8,6 +8,7 @@ import type { IncomingMessage } from 'node:http'
 
 import { createTaskStore, type TaskStore } from '../../automation/lib/task-store.js'
 import { createPageStorage } from './page-storage.js'
+import { bindReportIndex } from '../../automation/lib/session-runner-support.js'
 import { taskSettingsFromRuntime } from '../../config/index.js'
 import { createTaskService, type TaskService } from '../../automation/lib/task-service.js'
 import { normalizeRunStatus } from '../../automation/lib/run-status.js'
@@ -350,6 +351,10 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const reportRoots = storage.reportRoots
   const syncReportIndex = storage.syncReportIndex
   const reportIndex = storage.reportIndex
+  // The run path counts editions from the same persisted index the board reads.
+  // Scanning the workspace there instead gave one report two issue numbers once
+  // a task changed workspace. Headless callers get no reader and keep the scan.
+  bindReportIndex(reportIndex)
 
   // The local task table is the single source of truth (S7).
   let taskServicePromise: Promise<TaskService> | undefined

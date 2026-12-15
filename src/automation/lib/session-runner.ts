@@ -12,9 +12,10 @@
  * state machine and its four public exports.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
 import { buildRunPrompt } from './prompt-builder.js'
+import { createRunWatchdog, minutesFromLimits } from './run-watchdog.js'
+import { inspectArtifact } from './run-artifact.js'
+import { reconcileRecordedErrors } from './run-error-reconcile.js'
 import { normalizePipelinePaths } from '../../paths.js'
 import { outcomeOf } from './run-status.js'
 import { markAutomationSession, unmarkAutomationSession } from './automation-sessions.js'
@@ -45,7 +46,6 @@ import type {
   DshContext,
   RunErrorEntry,
   RunTaskOptions,
-  SessionControllerLike,
   SessionRunRecord,
   TaskRecord,
   TaskRunState,
@@ -114,90 +114,6 @@ function normalizeSessionId(value: unknown): string {
  * Create and drive one run. Returns the same record shape as the wave runner.
  * `trigger` is `scheduled` for scheduler runs and `manual` for page actions.
  */
-/** Read failures recorded by subagent roles under <workspace>/.dsh-run-errors and merge them. */
-async function reconcileRecordedErrors(
-  errors: RunErrorEntry[],
-  workspacePath: string,
-  mainSessionId: string,
-  sinceMs: number,
-  controller: SessionControllerLike | undefined,
-): Promise<void> {
-  if (!workspacePath) return
-  const dir = join(workspacePath, '.dsh-run-errors')
-  if (!existsSync(dir)) return
-  const norm = (value: unknown): string => String(value ?? '').replace(/^session-/, '')
-  let allowed: Set<string> | undefined
-  try {
-    if (controller && typeof controller.list === 'function') {
-      const res = await controller.list({})
-      const boxed = res && typeof res === 'object' && 'value' in (res as Record<string, unknown>)
-      const value = boxed ? (res as { value?: unknown }).value : res
-      const rows = Array.isArray(value) ? value : []
-      if (rows.length > 0) {
-        const parents = new Map<string, string>()
-        for (const row of rows) {
-          if (!isObjectLike(row)) continue
-          const r = row as Record<string, unknown>
-          const id = norm(r.sessionId ?? r.id)
-          if (id) parents.set(id, norm(r.parentSessionId))
-        }
-        if (parents.size > 0) {
-          allowed = new Set([norm(mainSessionId)])
-          let grew = true
-          while (grew) {
-            grew = false
-            for (const [id, parent] of parents) {
-              if (!allowed.has(id) && parent && allowed.has(parent)) { allowed.add(id); grew = true }
-            }
-          }
-        }
-      }
-    }
-  } catch { allowed = undefined }
-  let names: string[] = []
-  try { names = readdirSync(dir) } catch { return }
-  for (const name of names) {
-    if (!name.endsWith('.jsonl')) continue
-    const full = join(dir, name)
-    const fileId = norm(name.slice(0, -'.jsonl'.length))
-    try {
-      if (allowed) { if (!allowed.has(fileId)) continue }
-      else if (statSync(full).mtimeMs < sinceMs - 1000) continue
-    } catch { continue }
-    let text = ''
-    try { text = readFileSync(full, 'utf8') } catch { continue }
-    for (const line of text.split('\n')) {
-      if (!line.trim()) continue
-      let row: Record<string, unknown>
-      try { row = JSON.parse(line) as Record<string, unknown> } catch { continue }
-      pushRunError(errors, {
-        message: row.message,
-        code: row.code,
-        phase: typeof row.phase === 'string' ? row.phase : 'tool',
-        severity: row.severity === 'warn' ? 'warn' : 'error',
-        ...(typeof row.tool === 'string' ? { tool: row.tool } : {}),
-        ...(typeof row.callId === 'string' ? { callId: row.callId } : {}),
-      })
-    }
-    try { unlinkSync(full) } catch { /* keep going */ }
-  }
-}
-
-/** Warn when a report-producing run finished green but wrote no report. */
-function checkExpectedArtifact(errors: RunErrorEntry[], workspaceRoot: string, startedAtMs: number, category: string): void {
-  if (!['daily', 'weekly', 'monthly'].includes(String(category || ''))) return
-  const reportRoot = workspaceRoot ? join(workspaceRoot, 'reports') : ''
-  if (!reportRoot || !existsSync(reportRoot)) return
-  try {
-    const fresh = readdirSync(reportRoot).some(name => {
-      if (!name.endsWith('.md')) return false
-      try { return statSync(join(reportRoot, name)).mtimeMs >= startedAtMs - 1000 } catch { return false }
-    })
-    if (!fresh) pushRunError(errors, { phase: 'storage', severity: 'warn', code: 'NO_ARTIFACT', message: '本轮标记成功，但未产生任何报告文件。' })
-  } catch { /* ignore */ }
-}
-
-
 export async function runTaskInNewSession(
   ctx: DshContext,
   task: TaskRecord,
@@ -233,10 +149,29 @@ export async function runTaskInNewSession(
     if (abortSignal.aborted) lifetime.abort(abortSignal.reason)
     else abortSignal.addEventListener('abort', () => lifetime.abort(abortSignal.reason), { once: true })
   }
+  // A hung tool would leave `whenIdle()` pending forever; the scheduler would
+  // then re-fire on a stale lease and two sessions would share reports/. See
+  // run-watchdog.ts.
+  const limitBlocks = [task.effectiveLimits, task.limits]
+  // Resolves when the watchdog fires. `whenIdle()` never rejects on its own, so
+  // without this race a hung tool kept the run alive forever: the lease stayed
+  // in `taskRunState.active` and that task could never fire again.
+  let wakeOnAbort: () => void = () => {}
+  const aborted = new Promise<void>(resolve => { wakeOnAbort = resolve })
+  const watchdog = createRunWatchdog({
+    runTimeoutMinutes: minutesFromLimits(limitBlocks, 'runTimeoutMinutes', 60),
+    idleTimeoutMinutes: minutesFromLimits(limitBlocks, 'idleTimeoutMinutes', 5),
+    onTimeout: reason => {
+      try { lifetime.abort(new Error(reason)) } catch { /* already aborted */ }
+      try { wakeOnAbort() } catch { /* already resolved */ }
+    },
+  })
 
   try {
     let sessionId = ''
     let failure = ''
+    /** Set when the watchdog ended the run: it overrides the turn-derived status. */
+    let forcedStatus = ''
     let stopSessionEvents: unknown
     let agent: AgentLike | undefined
     // Collect each distinct error so the Runs page can expand a run into a
@@ -481,18 +416,23 @@ export async function runTaskInNewSession(
           content: [{ type: 'text', text: prompt }],
           clientTimeZone: taskTrigger?.timeZone || task.timeZone || 'Asia/Shanghai',
         }, lifetime.signal)
-        await (agent.whenIdle as () => Promise<unknown>)()
+        watchdog.armIdle()
+        await Promise.race([(agent.whenIdle as () => Promise<unknown>)(), aborted])
         const subagents = serviceOf(ctx, 'subagents')
         if (isObjectLike(subagents) && typeof subagents.waitForTreeWork === 'function') {
           // Keep the receiver: waitForTreeWork reads `this.manager`; a detached
           // function call throws "Cannot read properties of undefined
           // (reading 'manager')" even though the service is healthy.
           const waitForTreeWork = subagents.waitForTreeWork as (subject: unknown) => Promise<boolean>
-          while (await waitForTreeWork.call(subagents, agent)) await (agent.whenIdle as () => Promise<unknown>)()
+          while (await waitForTreeWork.call(subagents, agent)) {
+            watchdog.armIdle()
+            await Promise.race([(agent.whenIdle as () => Promise<unknown>)(), aborted])
+          }
         }
         const sessions = serviceOf(ctx, 'sessions')
         try { await (sessions as { flush?: (subject: unknown) => unknown } | undefined)?.flush?.(agent.session) } catch { /* optional persistence flush */ }
       } finally {
+        watchdog.clear()
         if (typeof stopSessionEvents === 'function') stopSessionEvents()
         // The run is over: its sessions are no longer unattended.
         for (const id of trackedSessionIds) unmarkAutomationSession(id)
@@ -500,6 +440,19 @@ export async function runTaskInNewSession(
     } catch (error) {
       failure = messageOf(error)
       addError(failure, codeOf(error))
+    }
+    watchdog.clear()
+    watchdog.clear()
+    const timedOut = watchdog.reason()
+    if (timedOut !== '') {
+      // The watchdog fired, so the abort surfaced as an ordinary error. Record
+      // it as a timeout: `timed_out` is a distinct bucket the board and the
+      // insights page both read, and a generic `failed` hid it there.
+      failure = timedOut === 'idle_timeout'
+        ? '运行空闲超时，长时间无进展，已中止'
+        : '运行超时，已中止'
+      addError(failure, timedOut === 'idle_timeout' ? 'IDLE_TIMEOUT' : 'RUN_TIMEOUT')
+      forcedStatus = timedOut === 'run_timeout' ? 'timed_out' : 'failed'
     }
 
     const finishedAt = new Date()
@@ -510,7 +463,10 @@ export async function runTaskInNewSession(
     const turnReason = turnEnd?.data?.reason
     let status = 'failed'
     let message = failure
-    if (failure) {
+    if (forcedStatus !== '') {
+      // The watchdog, not the turn, decided how this run ended.
+      status = forcedStatus
+    } else if (failure) {
       status = 'failed'
     } else if (turnEnd) {
       status = outcomeOf({ kind: turnReason?.kind === undefined ? undefined : String(turnReason.kind), hasTurnBoundary: true, timeout: turnReason?.timeout === true })
@@ -526,7 +482,16 @@ export async function runTaskInNewSession(
     try {
       await reconcileRecordedErrors(errors, workspace.path, sessionId, startedAt.getTime(), sessionController)
     } catch { /* diagnostics must never fail the run */ }
-    checkExpectedArtifact(errors, workspace.path, startedAt.getTime(), String(task.category || ''))
+    const artifact = inspectArtifact(workspace.path, startedAt.getTime(), String(task.category || ''))
+    if (artifact.kind === 'missing') {
+      // Not a green run: the deliverable never appeared. A warn let a blank
+      // report show as success on the board.
+      addError('本轮标记成功，但未产生任何报告文件。', 'NO_ARTIFACT')
+      if (status === 'succeeded') status = 'failed'
+    } else if (artifact.kind === 'empty') {
+      addError('报告文件存在但内容为空：' + artifact.file, 'EMPTY_ARTIFACT')
+      if (status === 'succeeded') status = 'failed'
+    }
     const errorList = dedupeErrors(errors)
     const roleMetrics = [...roleSessions.values()]
       .filter(metric => metric.events > 0)

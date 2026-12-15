@@ -372,8 +372,15 @@ export function extractInstruction(prompt: unknown): string {
   const text = String(prompt || '')
   if (!text.includes(ORDER_HEADER)) return text.trim()
   const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length)
-  let cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
-  const contextAt = afterHeader.indexOf(CONTEXT_HEADER)
+  // The next section starts at a header that begins a line. Searching for the
+  // bare phrase cut the order short whenever the user's own text contained
+  // "执行要求:", which the form then wrote back — silent data loss.
+  const boundary = (header: string): number => {
+    const at = afterHeader.indexOf('\n' + header)
+    return at < 0 ? -1 : at
+  }
+  let cut = boundary(REQUIREMENTS_HEADER)
+  const contextAt = boundary(CONTEXT_HEADER)
   if (contextAt >= 0 && (cut < 0 || contextAt < cut)) cut = contextAt
   return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim()
 }

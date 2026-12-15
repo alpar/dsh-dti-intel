@@ -149,12 +149,17 @@ export function createPageStorage(options: StorageOptions): PageStorage {
       if (!existsSync(dir)) continue
       readable.add(root)
       for (const row of listReports(dir)) {
-        scanned.add(root + '\u0000' + row.key)
-        const existing = reportTable.get(row.key) as ReportIndexRow | undefined
+        // Keyed by workspace + filename: two workspaces can both hold
+        // `2026-12-11-newspaper.md`, and a filename-only key let the later scan
+        // overwrite the earlier row — one report vanished and the survivor
+        // pointed at the wrong file.
+        const indexKey = root + '\u0000' + row.key
+        scanned.add(indexKey)
+        const existing = reportTable.get(indexKey) as ReportIndexRow | undefined
         // Only rewrite when the body changed; the index is read far more often
         // than it is written.
         if (existing !== undefined && existing.createdAt === row.createdAt && existing.bytes === row.bytes) continue
-        await reportTable.put(row.key, {
+        await reportTable.put(indexKey, {
           key: row.key,
           date: row.date,
           title: row.title,
@@ -174,7 +179,10 @@ export function createPageStorage(options: StorageOptions): PageStorage {
       const row = value as ReportIndexRow
       const root = String(row?.workspacePath || '')
       if (!readable.has(root)) continue
-      if (scanned.has(root + '\u0000' + String(row?.key || key))) continue
+      // Compare the stored key, not the row's `key` field: rows written before
+      // the workspace+filename key change are stored under the bare filename,
+      // so they would match `scanned` and linger as duplicates forever.
+      if (scanned.has(String(key))) continue
       await reportTable.delete(key)
     }
   }

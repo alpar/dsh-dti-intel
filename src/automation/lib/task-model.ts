@@ -61,7 +61,7 @@ export interface NotificationSettings {
   [key: string]: unknown
 }
 
-export type TriggerCadence = 'daily' | 'weekly' | 'monthly'
+export type TriggerCadence = 'daily' | 'weekly' | 'monthly' | 'once'
 
 /** Trigger shape accepted by the host schedule and the template loader. */
 export interface TaskTrigger {
@@ -70,6 +70,8 @@ export interface TaskTrigger {
   timeZone: string
   weekdays?: number[]
   dayOfMonth?: number | 'last'
+  /** `once` only: the calendar day it fires on, `YYYY-MM-DD`. */
+  date?: string
 }
 
 
@@ -222,11 +224,12 @@ export function limitsAreDefault(limits?: unknown, settings: TaskSettings = {}):
 export function normalizeTrigger(input?: unknown): TaskTrigger {
   const t: Record<string, unknown> = isRecord(input) ? input : {}
   const cadenceValue = t.cadence
-  const cadence: TriggerCadence = typeof cadenceValue === 'string'
-    && CATEGORIES.includes(cadenceValue)
-    && (cadenceValue === 'daily' || cadenceValue === 'weekly' || cadenceValue === 'monthly')
+  // `once` is a real cadence here: `schedule-calc` derives its next fire from
+  // `date`, so demoting it to `daily` turned a one-shot task into a daily one.
+  const cadence: TriggerCadence = cadenceValue === 'daily' || cadenceValue === 'weekly'
+    || cadenceValue === 'monthly' || cadenceValue === 'once'
     ? cadenceValue
-    : (cadenceValue === 'weekly' || cadenceValue === 'monthly' ? cadenceValue : 'daily')
+    : 'daily'
   const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t.time || '')) ? String(t.time) : '08:00'
   const timeZone = typeof t.timeZone === 'string' && t.timeZone.length > 0 ? t.timeZone : 'Asia/Shanghai'
   const out: TaskTrigger = { cadence, time, timeZone }
@@ -238,6 +241,12 @@ export function normalizeTrigger(input?: unknown): TaskTrigger {
     const dom = t.dayOfMonth
     out.dayOfMonth = dom === 'last' ? 'last'
       : (Number.isFinite(Number(dom)) ? clamp(dom, 1, 31, 1) : 1)
+  }
+  if (cadence === 'once') {
+    // A one-shot trigger without a valid day has nothing to fire on; keep the
+    // field only when it parses, so the caller can tell "unset" from "today".
+    const date = String(t.date || '')
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) out.date = date
   }
   return out
 }

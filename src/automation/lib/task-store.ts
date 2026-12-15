@@ -225,7 +225,11 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   async function patch(id: unknown, patcher: (row: TaskRow) => TaskRow): Promise<TaskRow | undefined> {
     return serialize(async () => {
       const rows = await load()
-      const current = rows.get(String(id))
+      // Read the live row, not the cached one. The page and the scheduler each
+      // hold a store over the same host table; basing the write on a stale
+      // cached row silently rolled back whatever the other instance wrote.
+      const live = tableOf().get(String(id))
+      const current = live !== undefined ? repairTask(live) : rows.get(String(id))
       if (current === undefined) return undefined
       const next = repairTask(patcher(clone(current)))
       next.id = String(id)

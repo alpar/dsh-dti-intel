@@ -5,10 +5,13 @@
  * pre-split handler.
  */
 import { getRuntimeConfig } from '../../config/index.js'
-import { ERROR_CODES } from '../contract.js'
+import { ERROR_CODES, codeForServiceError, statusForServiceError } from '../contract.js'
 import { badRequest } from '../errors.js'
 import { extractInstruction } from '../prompt.js'
 import { templateTiming, unresolvedPlaceholders } from '../server/index.js'
+import {
+  categoryFor, descriptionFor, instructionFor, resolveWorkspace, timingKindOf, titleFor,
+} from '../server/template-fields.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
 function errorCode(error: unknown): string | undefined {
@@ -107,8 +110,8 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         request.json(200, { result })
       } catch (error) {
         const code = errorCode(error)
-        const status = code === 'NOT_FOUND' ? 404 : (code === 'INVALID_INPUT' ? 400 : 422)
-        request.json(status, { error: code || ERROR_CODES.saveFailed, message: errorMessage(error) })
+        const status = statusForServiceError(code)
+        request.json(status, { error: code || ERROR_CODES.saveFailed })
       }
     },
 
@@ -133,7 +136,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       } catch (error) {
         const code = errorCode(error)
         const status = code === 'INVALID_INPUT' ? 400 : 422
-        request.json(status, { error: code || ERROR_CODES.createFailed, message: errorMessage(error) })
+        request.json(status, { error: code || ERROR_CODES.createFailed })
       }
     },
 
@@ -188,7 +191,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           origin: paused.origin, state: paused.state,
         })
       } catch (error) {
-        request.json(422, { error: errorCode(error) || ERROR_CODES.copyFailed, message: errorMessage(error) })
+        request.json(422, { error: errorCode(error) || ERROR_CODES.copyFailed })
       }
     },
 
@@ -205,9 +208,8 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           origin: copied.origin, state: copied.state,
         })
       } catch (error) {
-        request.json(errorCode(error) === 'NOT_FOUND' ? 404 : 422, {
-          error: errorCode(error) || ERROR_CODES.copyFailed,
-          message: errorMessage(error),
+        request.json(statusForServiceError(errorCode(error)), {
+          error: codeForServiceError(errorCode(error)),
         })
       }
     },
@@ -222,9 +224,8 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         const task = await svc.hibernate(id)
         request.json(200, { id: task.id, title: task.title, state: task.state })
       } catch (error) {
-        request.json(errorCode(error) === 'NOT_FOUND' ? 404 : 422, {
-          error: errorCode(error) || ERROR_CODES.hibernateFailed,
-          message: errorMessage(error),
+        request.json(statusForServiceError(errorCode(error)), {
+          error: codeForServiceError(errorCode(error)),
         })
       }
     },
@@ -239,9 +240,8 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         const task = await svc.syncTemplate(id)
         request.json(200, { id: task.id, title: task.title, state: task.state })
       } catch (error) {
-        request.json(errorCode(error) === 'NOT_FOUND' ? 404 : 422, {
-          error: errorCode(error) || ERROR_CODES.syncFailed,
-          message: errorMessage(error),
+        request.json(statusForServiceError(errorCode(error)), {
+          error: codeForServiceError(errorCode(error)),
         })
       }
     },
@@ -299,8 +299,8 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         request.json(400, { error: ERROR_CODES.unknownAction, action })
       } catch (error) {
         const code = errorCode(error)
-        const status = code === 'NOT_FOUND' ? 404 : (code === 'UPSTREAM' ? 503 : 422)
-        request.json(status, { error: code || ERROR_CODES.actionFailed, message: errorMessage(error) })
+        const status = statusForServiceError(code)
+        request.json(status, { error: code || ERROR_CODES.actionFailed })
       }
     },
 
@@ -325,23 +325,14 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       // The template card is an entry point, not a submit button. The detail
       // screen may override title/description/instruction/category/trigger;
       // keep the template body as the immutable execution context.
-      const rawTitle = String(body.title ?? '').trim() || template.title
-
-      // CapGen model: the instruction is the authored order, and the body is
-      // plugin-owned execution scaffolding carried on the definition. The user
-      // may override the order here; the scaffolding stays inherited, so a
-      // template fix reaches this task without a re-add.
-      const instruction = String(body.instruction ?? '').trim()
-        || template.instruction
-        || String(template.prompt || '').trim()
-        || String(template.summary || template.title || '').trim()
-      // The class follows the rule actually derived: a JSON weekly template
-      // must not fall back to the daily guidance just because it has no
-      // `cadence` field.
-      const timingKind = timing.kind === 'cron' ? 'monthly' : String(timing.kind || '')
-      // `template.category` is a display label in markdown frontmatter, not
-      // the DTI category code; the cadence is the only safe code source here.
-      const category = String(body.category ?? '').trim() || template.cadence || timingKind || 'daily'
+      // Field precedence lives in server/template-fields.ts: the browser's edit
+      // wins, everything absent falls back to the template. The instruction is
+      // the authored order; the body stays plugin-owned scaffolding on the
+      // definition, so a template fix reaches this task without a re-add.
+      const rawTitle = titleFor(template, body)
+      const instruction = instructionFor(template, body)
+      const timingKind = timingKindOf(timing)
+      const category = categoryFor(template, body, timingKind)
       // The add flow may carry the schedule the user edited while the template
       // was dormant, in either shape: a `trigger` object (DTI's own model) or a
       // `timing` block (the shape the config screen builds). Without this the
@@ -355,16 +346,15 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         const svc = await ctx.getTaskService()
         const created = await svc.enableTemplate(templateId)
         const trigger = overrideTrigger || ctx.triggerFromTiming(timing, template.timeZone)
-        const description = body.description !== undefined
-          ? String(body.description).trim().slice(0, 500)
-          : (template.summary ? String(template.summary).slice(0, 500) : '')
-        // The template form may leave the workspace blank: fall back to the
-        // plugin's configured default workspace so templates land in one place.
-        const requestedWorkspace = body.workspace !== undefined ? String(body.workspace).trim() : ''
-        const effectiveWorkspace = requestedWorkspace || getRuntimeConfig().defaultWorkspace || ''
-        const effectiveTitle = body.workspaceTitle !== undefined
-          ? String(body.workspaceTitle).trim()
-          : (effectiveWorkspace ? ctx.getWorkspaceTitle(effectiveWorkspace) : '')
+        const description = descriptionFor(template, body)
+        const { workspace: effectiveWorkspace, workspaceTitle: effectiveTitle } = resolveWorkspace({
+          requested: body.workspace !== undefined ? String(body.workspace) : '',
+          stored: String(created.workspace || ''),
+          fallback: getRuntimeConfig().defaultWorkspace || '',
+          requestedTitle: body.workspaceTitle !== undefined ? String(body.workspaceTitle) : '',
+          storedTitle: String(created.workspaceTitle || ''),
+          titleOf: id => ctx.getWorkspaceTitle(id),
+        })
         const notifications = body.notifications && typeof body.notifications === 'object' ? body.notifications : undefined
         const patched = await svc.patch(created.id, {
           title: rawTitle,
@@ -388,9 +378,8 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         request.json(200, { result, templateId, unresolved: unresolvedPlaceholders(instruction).filter(k => !RUN_VARS.includes(k)) })
       } catch (error) {
         const code = errorCode(error)
-        request.json(code === 'NOT_FOUND' ? 404 : 422, {
-          error: code || ERROR_CODES.templateCreateFailed,
-          message: errorMessage(error),
+        request.json(statusForServiceError(code), {
+          error: codeForServiceError(code) || ERROR_CODES.templateCreateFailed,
         })
       }
     },

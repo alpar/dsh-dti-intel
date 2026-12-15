@@ -7,16 +7,15 @@
  * through the legacy dsh_feishu_send.mjs script invoked by the task prompt.
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { cp, mkdir, readdir, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
-import { reportPeriodToken } from './report-contract.js'
 import { notConfigured } from './errors.js'
 import { digestLongMessage, ERROR_DIGEST_TRIGGER } from './error-digest.js'
 
 const pad = (value: unknown): string => String(value).padStart(2, '0')
 
 /** Minimal shape of the scheduler's persisted state, shared by both surfaces. */
+export { bindReportIndex, publishedReports } from './run-published.js'
+
 export interface SchedulerStateLike {
   [key: string]: unknown
   lastFiredAt?: Record<string, unknown>
@@ -326,30 +325,6 @@ export function makeRunId(taskId: unknown): string {
   return 'run-' + safe + '-' + stamp + '-' + randomBytes(2).toString('hex')
 }
 
-/**
- * Reports a workspace already holds, in the shape the issue counter reads.
- *
- * Read from the reports directory rather than from the storage-domain index: a
- * run must be able to count before any page has opened, and the index is itself
- * built by scanning these files. Any read failure yields an empty list, which
- * the counter treats as "first issue" instead of failing the run.
- */
-export async function publishedReports(workspaceRoot: unknown): Promise<Array<{ file: string; date: string }>> {
-  const root = String(workspaceRoot || '').trim()
-  if (!root) return []
-  const dir = join(root, 'reports')
-  let names: string[] = []
-  try { names = await readdir(dir) } catch { return [] }
-  const rows: Array<{ file: string; date: string }> = []
-  for (const name of names) {
-    if (!name.endsWith('.md')) continue
-    const period = reportPeriodToken(name)
-    if (period === undefined) continue
-    rows.push({ file: name, date: period })
-  }
-  return rows
-}
-
 function workspaceFor(ctx: DshContext, task: TaskRecord, fallbackPath: string): WorkspaceInfo {
   let registry: unknown
   try { registry = ctx.get?.('workspaceRegistry') } catch { registry = undefined }
@@ -377,38 +352,6 @@ export async function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallbac
   // Keep the task's own workspace. The runner syncs artifacts to the canonical
   // pipeline root after the turn instead of moving the session there.
   return workspaceFor(ctx, task, fallbackPath)
-}
-
-/** Copy this run's workspace artifacts to the canonical pipeline root. */
-export async function syncRunArtifacts(workspacePath: string, pipelineRoot: string, runId: string, startedAt: Date): Promise<void> {
-  const sourceRoot = String(workspacePath || '').trim()
-  const targetRoot = String(pipelineRoot || '').trim()
-  if (!sourceRoot || !targetRoot || sourceRoot === targetRoot) return
-  try {
-    const sourceRun = join(sourceRoot, 'runs', runId)
-    try {
-      const info = await stat(sourceRun)
-      if (info.isDirectory()) {
-        const targetRun = join(targetRoot, 'runs', runId)
-        await mkdir(dirname(targetRun), { recursive: true })
-        await cp(sourceRun, targetRun, { recursive: true, force: true })
-      }
-    } catch { /* no run artifact directory */ }
-    const sourceReports = join(sourceRoot, 'reports')
-    const targetReports = join(targetRoot, 'reports')
-    const names = await readdir(sourceReports).catch(() => [] as string[])
-    const cutoff = (startedAt instanceof Date ? startedAt.getTime() : Date.now()) - 60_000
-    for (const name of names) {
-      if (!name.endsWith('.md')) continue
-      const source = join(sourceReports, name)
-      try {
-        const info = await stat(source)
-        if (info.mtimeMs < cutoff) continue
-        await mkdir(targetReports, { recursive: true })
-        await cp(source, join(targetReports, name), { force: true })
-      } catch { /* one report must not fail the run */ }
-    }
-  } catch { /* artifact sync is best-effort; the run record still writes */ }
 }
 
 export function sessionControllerOf(ctx: DshContext): SessionControllerLike {
