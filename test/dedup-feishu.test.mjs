@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NOTIFICATION_DEFAULTS } from '../automation/lib/task-model.js'
+import { NOTIFICATION_DEFAULTS } from '../lib/automation/tasks/task-model.js'
 
 /**
  * The Feishu push switch defaults.

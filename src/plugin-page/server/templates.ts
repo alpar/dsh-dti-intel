@@ -6,7 +6,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CATEGORIES as TASK_CATEGORIES } from '../../automation/lib/task-model.js'
+import { CATEGORIES as TASK_CATEGORIES } from '../../automation/tasks/task-model.js'
 
 /** The timing union the host schedule service accepts. */
 export interface TemplateTiming {

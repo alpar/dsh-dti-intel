@@ -157,3 +157,50 @@ test('nothing writes the host storages directory directly', async () => {
   }
   assert.deepEqual(offenders, [], 'storage writes must go through the domain interface')
 })
+
+test('automation source is grouped by responsibility, not a lib bucket', async () => {
+  const automationDir = join(SRC, 'automation')
+  const entries = await readdir(automationDir, { withFileTypes: true })
+  const dirs = entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
+  const files = entries.filter(entry => entry.isFile()).map(entry => entry.name).sort()
+  assert.deepEqual(dirs, ['reports', 'roles', 'runs', 'scheduling', 'storage', 'tasks', 'tools'])
+  assert.deepEqual(files, ['assembly.ts', 'errors.ts', 'i18n.ts', 'index.ts'])
+})
+
+test('runtime assets and the Python pipeline keep one home at the repo root', () => {
+  for (const dir of ['templates', 'pipeline']) {
+    assert.ok(existsSync(join(ROOT, dir)), dir + '/ is missing')
+  }
+  for (const legacy of ['automation', 'tools', 'schemas']) {
+    assert.equal(existsSync(join(ROOT, legacy)), false, legacy + '/ should live under templates/ or pipeline/')
+  }
+  assert.ok(existsSync(join(ROOT, 'templates', 'dti-ai-news.md')))
+  assert.ok(existsSync(join(ROOT, 'pipeline', 'verify_candidates.py')))
+  assert.ok(existsSync(join(ROOT, 'pipeline', 'schemas', 'candidates.schema.json')))
+})
+
+test('top-level directories stay within the documented layout', async () => {
+  // Local runtime directories are not part of the source layout.
+  const runtimeOnly = new Set(['node_modules', 'runs', 'shadow'])
+  const allowed = [
+    'config', 'config-ui', 'docs', 'lib', 'locale', 'pipeline',
+    'plugin-page', 'preset', 'scripts', 'src', 'templates', 'test',
+  ]
+  const entries = await readdir(ROOT, { withFileTypes: true })
+  const dirs = entries
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !runtimeOnly.has(entry.name))
+    .map(entry => entry.name)
+    .sort()
+  assert.deepEqual(dirs, [...allowed].sort(), 'a new top-level directory needs docs/layout.md, build/package wiring and this whitelist')
+  const doc = await readFile(join(ROOT, 'docs', 'layout.md'), 'utf8')
+  for (const dir of allowed) {
+    assert.ok(doc.includes('`' + dir + '/`'), 'docs/layout.md must describe top-level ' + dir + '/')
+  }
+})
+
+test('the layout doc stays reachable from the contributor entry points', async () => {
+  for (const rel of ['CONTRIBUTING.md', 'AGENTS.md', 'docs/README.md']) {
+    const text = await readFile(join(ROOT, rel), 'utf8')
+    assert.ok(text.includes('layout.md'), rel + ' must link docs/layout.md')
+  }
+})

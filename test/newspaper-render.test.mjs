@@ -114,7 +114,7 @@ test('every report category opens as a newspaper front page', () => {
 // used to produce a constant 第 001 期.
 
 test('the series of a report is its filename without the period token', async () => {
-  const { reportSeries } = await import('../lib/automation/lib/report-contract.js')
+  const { reportSeries } = await import('../lib/automation/reports/report-contract.js')
   assert.equal(reportSeries('2026-12-12-newspaper.md'), 'newspaper')
   assert.equal(reportSeries('policy-daily-2026-W50.md'), 'policy-daily')
   assert.equal(reportSeries('2026-12-health-deepdive.md'), 'health-deepdive')
@@ -123,7 +123,7 @@ test('the series of a report is its filename without the period token', async ()
 })
 
 test('the issue number counts this series and nothing else', async () => {
-  const { issueNoFor } = await import('../lib/automation/lib/report-contract.js')
+  const { issueNoFor } = await import('../lib/automation/reports/report-contract.js')
   const rows = [
     { file: '2026-12-10-newspaper.md', date: '2026-12-10' },
     { file: '2026-12-11-newspaper.md', date: '2026-12-11' },
@@ -135,7 +135,7 @@ test('the issue number counts this series and nothing else', async () => {
 })
 
 test('re-running the same period keeps its issue number instead of skipping one', async () => {
-  const { issueNoFor } = await import('../lib/automation/lib/report-contract.js')
+  const { issueNoFor } = await import('../lib/automation/reports/report-contract.js')
   const rows = [
     { file: '2026-12-10-newspaper.md', date: '2026-12-10' },
     { file: '2026-12-11-newspaper.md', date: '2026-12-11' },
@@ -145,7 +145,7 @@ test('re-running the same period keeps its issue number instead of skipping one'
 })
 
 test('the count does not reset at a year boundary', async () => {
-  const { issueNoFor } = await import('../lib/automation/lib/report-contract.js')
+  const { issueNoFor } = await import('../lib/automation/reports/report-contract.js')
   const rows = [
     { file: '2026-12-31-newspaper.md', date: '2026-12-31' },
     { file: '2027-01-01-newspaper.md', date: '2027-01-01' },

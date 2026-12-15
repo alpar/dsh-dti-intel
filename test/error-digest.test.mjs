@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sanitizeRunMessage } from '../lib/automation/lib/session-runner-support.js'
-import { digestLongMessage, ERROR_DIGEST_TRIGGER } from '../lib/automation/lib/error-digest.js'
+import { sanitizeRunMessage } from '../lib/automation/runs/session-runner-support.js'
+import { digestLongMessage, ERROR_DIGEST_TRIGGER } from '../lib/automation/reports/error-digest.js'
 
 test('a short failure message passes through untouched', () => {
   const text = 'Error: SSRF blocked: a.example resolves to private address 198.18.1.2'

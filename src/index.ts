@@ -12,8 +12,8 @@
  * changes the roster contract degrades to "roles visible" rather than breaking.
  */
 
-import { DTI_ROLE_PRESET_IDS, registerRoleGuard } from './automation/lib/role-guard.js'
-import { registerRoleToolSurface } from './automation/lib/role-tool-surface.js'
+import { DTI_ROLE_PRESET_IDS, registerRoleGuard } from './automation/roles/role-guard.js'
+import { registerRoleToolSurface } from './automation/roles/role-tool-surface.js'
 import { isObjectLike } from './shared/guards.js'
 
 /** Presets reachable only through the main preset's spawn tools. The list is

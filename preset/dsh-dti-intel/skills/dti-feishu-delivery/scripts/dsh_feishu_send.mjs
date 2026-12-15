@@ -2,7 +2,7 @@
 /**
  * dsh_feishu_send.mjs — 用 DSH 已激活的飞书 IM 机器人发送一张报告卡片。
  *
- * 卡片本身由 `lib/automation/lib/feishu-card.js` 组装：标题取报告自己的大标题，
+ * 卡片本身由 `lib/automation/reports/feishu-card.js` 组装：标题取报告自己的大标题，
  * 副标题带报告文件时间与任务调度。这个文件只是传输层——读参数、把事实交给组件、
  * 把组装好的卡片交给 dsh-plugin-feishu-im。组装逻辑留在这里过一次事故：真实运行
  * 复制了旧版脚本到 `runs/<id>/_work/` 后执行，于是同一份报告在任务里推出去的卡片
@@ -66,8 +66,8 @@ function packageRootOf(start) {
 
 const packageRoot = packageRootOf(path.dirname(fileURLToPath(import.meta.url)))
 if (!packageRoot) fail('NOT_INSTALLED', '无法从脚本位置定位 @alpar/dsh-dti-intel 包根目录；请从插件包内执行本脚本')
-// The card component ships compiled in the package: <pkg>/lib/automation/lib.
-const cardModule = path.join(packageRoot, 'lib', 'automation', 'lib', 'feishu-card.js')
+// The card component ships compiled in the package: <pkg>/lib/automation/reports.
+const cardModule = path.join(packageRoot, 'lib', 'automation', 'reports', 'feishu-card.js')
 let card
 try {
   card = await import(pathToFileURL(cardModule).href)

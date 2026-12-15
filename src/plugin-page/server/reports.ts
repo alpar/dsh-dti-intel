@@ -15,7 +15,7 @@ import {
   reportPeriodToken,
   splitSectionPrefix,
   stripLeadPrefix,
-} from '../../automation/lib/report-contract.js'
+} from '../../automation/reports/report-contract.js'
 import { reportTitle, reportSummary, reportCategory, derivedFor } from './report-derived.js'
 import { renderNewspaperHtml } from './report-newspaper.js'
 export { reportIssueNo } from './report-issue.js'

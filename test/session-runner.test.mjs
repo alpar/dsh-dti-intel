@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { memoryRunTable, memorySchedulerTable } from './helpers/memory-run-table.mjs'
-import { runTaskInNewSession } from '../automation/lib/session-runner.js'
+import { runTaskInNewSession } from '../lib/automation/runs/session-runner.js'
 
 function fakeContext(overrides = {}) {
   const calls = { create: [], prompt: [], promptSignals: [], rename: [] }

@@ -12,9 +12,10 @@ test('published files list covers every runtime directory', async () => {
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
   const files = pkg.files || []
   // scripts/ holds check-dsh-compat and check-pack; shipping without it breaks the published checks.
-  // automation/ is now compiled into lib/automation; the top-level folder is a
-  // migration shim and is intentionally not packed.
-  for (const need of ['lib', 'preset', 'config', 'schemas', 'tools', 'scripts', 'config-ui/client.js']) {
+  // automation/ is now compiled into lib/automation; its runtime assets
+  // (templates) are copied into lib/ at build time and the source templates/
+  // directory is intentionally not packed.
+  for (const need of ['lib', 'preset', 'config', 'pipeline', 'scripts', 'config-ui/client.js']) {
     assert.ok(files.includes(need), 'package.json files missing: ' + need)
   }
   assert.ok(files.includes('CHANGELOG.md'), 'package.json files missing CHANGELOG.md')
@@ -31,7 +32,7 @@ test('nothing shipped hardcodes a developer home path', async () => {
   // machine's home directory — source, prose and skill docs all count. Run
   // records and plans under runs/ are history, not payload: they may quote an
   // error message that happened to contain such a path.
-  const SHIPPED = ['src', 'preset', 'config', 'config-ui', 'plugin-page', 'scripts', 'tools', 'schemas', 'locale', 'docs']
+  const SHIPPED = ['src', 'preset', 'config', 'config-ui', 'plugin-page', 'scripts', 'pipeline', 'locale', 'docs']
   const offenders = []
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {

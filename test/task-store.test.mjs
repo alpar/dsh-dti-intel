@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTaskStore } from '../automation/lib/task-store.js'
+import { createTaskStore } from '../lib/automation/tasks/task-store.js'
 import { memoryTaskTable } from './helpers/memory-task-table.mjs'
 
 /** A store over an isolated in-memory table, plus an optional legacy file. */

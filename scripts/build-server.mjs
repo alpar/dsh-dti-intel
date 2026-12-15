@@ -27,7 +27,7 @@ run(join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), ['-p', join(ROOT, 't
 
 // Assets copied next to their compiled consumers.
 const COPIES = [
-  ['automation/templates', 'lib/automation/templates'],
+  ['templates', 'lib/automation/templates'],
   ['config/plugin-config.schema.json', 'lib/config/plugin-config.schema.json'],
   // Compatibility artifact: the config client now lives in config-ui/, but
   // scripts and tests still resolve the historical lib/client.js path.

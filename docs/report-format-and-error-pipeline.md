@@ -8,11 +8,11 @@
 
 ## 一、格式契约
 
-`src/automation/lib/report-contract.ts` 是格式规则的唯一来源。验收闸门（`report-gate.ts`）、HTML 渲染器（`plugin-page/server/reports.ts`）与写作技能（`preset/.../dti-report-templates/SKILL.md`）都从这里取值。
+`src/automation/reports/report-contract.ts` 是格式规则的唯一来源。验收闸门（`report-gate.ts`）、HTML 渲染器（`plugin-page/server/reports.ts`）与写作技能（`preset/.../dti-report-templates/SKILL.md`）都从这里取值。
 
 修改一条规则，只应改这一个文件。
 
-`src/automation/lib/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 14 份模板；改它时同步这里与 `test/prompt.test.mjs`。
+`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 14 份模板；改它时同步这里与 `test/prompt.test.mjs`。
 
 ### 1.1 导出的常量
 
@@ -204,7 +204,7 @@ writer 把小节写成段落前缀（「影响判断（置信度 medium）：正
 
 ### 4.1 采集
 
-`automation/lib/session-runner.ts` 在运行期间监听 `session/event`：
+`automation/runs/session-runner.ts` 在运行期间监听 `session/event`：
 
 1. `tool/call` / `tool/ptc-dispatch` — 记录 callId → 工具名、callId → 调用目标（url / query / path）
 2. `tool/result` — 两条通道识别失败：`message.isError === true`，**或** `inferToolFailure()` 按文本特征命中（exit code、SSRF_BLOCKED、TOOL_TIMEOUT、NETWORK_ERROR、HTTP 4xx/5xx）。具体模式优先于通用 `Error:` / `Traceback`

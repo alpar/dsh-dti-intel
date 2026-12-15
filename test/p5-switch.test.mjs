@@ -7,14 +7,14 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('P5 drill copies nested scripts and bin, not just hashes them', async () => {
-  const drill = await readFile(join(ROOT, 'tools/p5_switch_drill.py'), 'utf8')
+  const drill = await readFile(join(ROOT, 'pipeline/p5_switch_drill.py'), 'utf8')
   // A hash-only backup restores nothing; the drill must copy the bytes too.
   assert.match(drill, /shutil\.copy2\(path, os\.path\.join\(dest_dir, name\)\)/)
   assert.match(drill, /Copy, do not only hash/)
 })
 
 test('P5 drill never sends a Feishu message on its own', async () => {
-  const drill = await readFile(join(ROOT, 'tools/p5_switch_drill.py'), 'utf8')
+  const drill = await readFile(join(ROOT, 'pipeline/p5_switch_drill.py'), 'utf8')
   assert.match(drill, /"sent": False/)
   assert.match(drill, /explicit user authorisation/)
   assert.doesNotMatch(drill, /dsh_feishu_send/)

@@ -4,8 +4,8 @@ import {
   writeRun,
   writeWave,
   writeAgent,
-} from '../automation/lib/run-record.js'
-import { readRunHistory } from '../plugin-page/data.js'
+} from '../lib/automation/runs/run-record.js'
+import { readRunHistory } from '../lib/plugin-page/server/index.js'
 import { memoryRunTable } from './helpers/memory-run-table.mjs'
 
 /**

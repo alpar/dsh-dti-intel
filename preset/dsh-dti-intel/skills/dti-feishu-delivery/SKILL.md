@@ -31,7 +31,7 @@ description: DTi 飞书投递规程：唯一入口是本 skill 自带的 dsh_fei
 | `--dry-run` | 只组装不发送，打印判定 JSON |
 
 ## 3. 卡片内容由组件生成
-标题、副标题、页脚都来自插件组件 `lib/automation/lib/feishu-card.js`，不要自己拼：
+标题、副标题、页脚都来自插件组件 `lib/automation/reports/feishu-card.js`，不要自己拼：
 
 - 标题：报告正文第一个大标题（markdown `#`/`##`、html `h1`/`h2`），与看板上看到的逐字一致。
 - 副标题：`DSH 自动生成 · <调度> · <报告文件时间>`，频率在前、时间在后；时间取报告文件的 mtime，不是发送时刻。

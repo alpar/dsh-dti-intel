@@ -4,7 +4,7 @@ import {
   CATEGORIES, LIMIT_DEFAULTS, LIMIT_BOUNDS, NOTIFICATION_DEFAULTS,
   clamp, normalizeLimits, limitsAreDefault, normalizeTrigger,
   validateWire, defaultCustomConfig, resolveTask, buildStoredPatch, copyAsMine,
-} from '../automation/lib/task-model.js'
+} from '../lib/automation/tasks/task-model.js'
 
 test('categories and bounds mirror DTI classes with CapGen limit ranges', () => {
   assert.deepEqual(CATEGORIES, ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'newspaper'])

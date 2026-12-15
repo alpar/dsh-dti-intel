@@ -234,7 +234,7 @@
     }, []);
 
     const renderLimits = () => {
-      // Bounds mirror LIMIT_BOUNDS in src/automation/lib/task-model.ts; the
+      // Bounds mirror LIMIT_BOUNDS in src/automation/tasks/task-model.ts; the
       // server clamps anyway, this just stops a value being entered blind.
       const fields = [
         [t('runTimeout'), runTimeout, setRunTimeout, 5, 120],

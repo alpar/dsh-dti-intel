@@ -8,10 +8,6 @@ __pycache__/
 .DS_Store
 runs/
 
-# Local-only planning material
-dsh-team-dev-plan.md
-refactor-plan.md
-
 # Local-only credentials or state
 .env
 .env.*

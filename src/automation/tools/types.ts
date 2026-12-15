@@ -4,8 +4,8 @@
  * Tool modules receive a narrow `ToolDeps` bundle so they never reach into the
  * plugin config or host context directly; the plugin entry owns assembly.
  */
-import type { Template } from '../lib/template-engine.js'
-import type { TaskService } from '../lib/task-service.js'
+import type { Template } from '../tasks/template-engine.js'
+import type { TaskService } from '../tasks/task-service.js'
 export { isObjectLike } from '../../shared/guards.js'
 
 /** Minimal tool registry contract used by this module. */

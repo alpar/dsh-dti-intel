@@ -32,7 +32,7 @@ import {
   buildNotices,
   dayOfMonthFromTrigger,
   compareTemplates,
-} from '../plugin-page/data.js'
+} from '../lib/plugin-page/server/index.js'
 
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'dti-page-'))
@@ -423,10 +423,10 @@ test('templateTiming understands the frontmatter cadence shape', () => {
 })
 
 test('every bundled markdown template yields a usable timing', async () => {
-  const { listMarkdownTemplates } = await import('../plugin-page/data.js')
+  const { listMarkdownTemplates } = await import('../lib/plugin-page/server/index.js')
   const { join, dirname } = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation/templates')
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates')
   const rows = listMarkdownTemplates(dir)
   assert.equal(rows.length, 14)
   for (const row of rows) {
@@ -461,10 +461,10 @@ test('templateTiming returns an already-resolved timing unchanged', () => {
 })
 
 test('a listed monthly row keeps its cron timing', async () => {
-  const { listMarkdownTemplates } = await import('../plugin-page/data.js')
+  const { listMarkdownTemplates } = await import('../lib/plugin-page/server/index.js')
   const { join, dirname } = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'automation/templates')
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates')
   const row = listMarkdownTemplates(dir).find(r => r.id === 'dti-monthly-deepdive')
   assert.equal(row.timing.kind, 'cron', 'the monthly template must not be listed as daily')
   assert.deepEqual(templateTiming(row), row.timing, 're-deriving must not change it')

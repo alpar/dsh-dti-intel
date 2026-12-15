@@ -29,7 +29,7 @@ function assert(condition, message) {
 }
 
 async function main() {
-  const config = await import(join(ROOT, 'config/index.js'))
+  const config = await import(join(ROOT, 'lib/config/index.js'))
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
   const patch = await readFile(join(ROOT, 'cordis.patch.yml'), 'utf8')
   const client = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')

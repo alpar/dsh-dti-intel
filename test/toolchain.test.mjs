@@ -54,7 +54,7 @@ test('verify_candidates accepts the {candidates:[...]} shape collectors write', 
   await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], entities: [], dates: {} }), 'utf8')
   const out = join(dir, 'out.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/verify_candidates.py'),
+    join(ROOT, 'pipeline/verify_candidates.py'),
     '--run-dir', runDir,
     '--dedup-db', join(dir, 'dedup.json'),
     '--today', '2026-12-10',
@@ -78,7 +78,7 @@ test('no candidate array fails loudly instead of reporting a closed empty result
   await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], entities: [], dates: {} }), 'utf8')
   await assert.rejects(
     run('python3', [
-      join(ROOT, 'tools/verify_candidates.py'),
+      join(ROOT, 'pipeline/verify_candidates.py'),
       '--run-dir', runDir,
       '--dedup-db', join(dir, 'dedup.json'),
       '--today', '2026-12-10',
@@ -108,7 +108,7 @@ async function verifyFixture({ candidates, dedup, reports }) {
   }
   const out = join(dir, 'out.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/verify_candidates.py'),
+    join(ROOT, 'pipeline/verify_candidates.py'),
     '--run-dir', runDir,
     '--dedup-db', join(dir, 'dedup.json'),
     '--reports-dir', reportsDir,
@@ -201,11 +201,11 @@ test('an uncertain match is kept and listed for review, never silently dropped',
 })
 
 test('every tool uses the category emoji the report contract declares', async () => {
-  const contract = await readFile(join(ROOT, 'src/automation/lib/report-contract.ts'), 'utf8')
+  const contract = await readFile(join(ROOT, 'src/automation/reports/report-contract.ts'), 'utf8')
   // 🏭 is U+1F3ED. 🏗 (U+1F3D7) looks close enough to pass a review and made
   // lint_report.py reject four valid digital-twin entries per daily.
   assert.ok(contract.includes('🏭'), 'contract must keep the factory emoji')
-  for (const file of ['tools/lint_report.py', 'tools/build_analysis.py', 'tools/render_report.py']) {
+  for (const file of ['pipeline/lint_report.py', 'pipeline/build_analysis.py', 'pipeline/render_report.py']) {
     const body = await readFile(join(ROOT, file), 'utf8')
     assert.equal(body.includes('🏗'), false, file + ' must not use the crane emoji')
   }
@@ -238,7 +238,7 @@ test('one shared entity pairs a Chinese and an English headline about one event'
   await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], dates: {} }), 'utf8')
   const out = join(dir, 'out.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/verify_candidates.py'),
+    join(ROOT, 'pipeline/verify_candidates.py'),
     '--run-dir', runDir,
     '--dedup-db', join(dir, 'dedup.json'),
     '--today', '2026-12-12',
@@ -271,7 +271,7 @@ test('collect_github turns a release object into a first-hand candidate and drop
   }), 'utf8')
   const out = join(dir, 'gh.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/collect_github.py'),
+    join(ROOT, 'pipeline/collect_github.py'),
     '--fixture', fixture,
     '--today', '2026-12-12',
     '--window-days', '2',
@@ -317,7 +317,7 @@ test('multiple candidate files merge into one closure with per-batch stats', asy
   await writeFile(join(dir, 'dedup.json'), JSON.stringify({ items: [], urls: [], dates: {} }), 'utf8')
   const out = join(dir, 'out.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/verify_candidates.py'),
+    join(ROOT, 'pipeline/verify_candidates.py'),
     '--run-dir', runDir,
     '--candidates', join(runDir, 'candidates_cn.json'),
     '--candidates', join(runDir, 'candidates_cn_supp.json'),
@@ -364,7 +364,7 @@ test('decisions overrides apply manual verdicts without breaking closure', async
   }), 'utf8')
   const out = join(dir, 'out.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/verify_candidates.py'),
+    join(ROOT, 'pipeline/verify_candidates.py'),
     '--run-dir', runDir,
     '--candidates', join(runDir, 'candidates_cn.json'),
     '--dedup-db', join(dir, 'dedup.json'),
@@ -416,7 +416,7 @@ test('near review ignores one-token dedup noise and weak token overlap', async (
   }), 'utf8')
   const out = join(dir, 'out.json')
   const { stdout } = await run('python3', [
-    join(ROOT, 'tools/verify_candidates.py'),
+    join(ROOT, 'pipeline/verify_candidates.py'),
     '--run-dir', runDir,
     '--dedup-db', join(dir, 'dedup.json'),
     '--today', '2026-12-10',

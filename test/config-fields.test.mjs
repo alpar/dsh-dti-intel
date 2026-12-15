@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const { Config } = await import(join(ROOT, 'config/index.js'))
+const { Config } = await import(join(ROOT, 'lib/config/index.js'))
 
 const DEFAULTS = {
   pushEnabled: true,

@@ -11,7 +11,7 @@ import {
   loadShippedSkills,
   parseSkillDocument,
   shippedSkillsRoot,
-} from '../automation/lib/role-skills.js'
+} from '../lib/automation/roles/role-skills.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKILLS_DIR = join(ROOT, 'preset/dsh-dti-intel/skills')

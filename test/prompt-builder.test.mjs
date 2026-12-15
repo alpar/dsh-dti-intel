@@ -7,19 +7,19 @@ import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { apply } from '../automation/index.js'
+import { apply } from '../lib/automation/index.js'
 import {
   buildRunPrompt,
   promptData,
   ROLE_LINE,
-} from '../automation/lib/prompt-builder.js'
-import { loadTemplates } from '../automation/lib/template-engine.js'
-import { MAIN_PRESET_SKILLS, ROLE_SKILLS } from '../automation/lib/role-skills.js'
+} from '../lib/automation/roles/prompt-builder.js'
+import { loadTemplates } from '../lib/automation/tasks/template-engine.js'
+import { MAIN_PRESET_SKILLS, ROLE_SKILLS } from '../lib/automation/roles/role-skills.js'
 import { fakeStorageDomain } from './helpers/memory-task-table.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const config = {
-  templateDir: join(ROOT, 'automation/templates'),
+  templateDir: join(ROOT, 'templates'),
   // Isolated per test process: parallel test files must not share the task table.
   workspaceRoot: join(tmpdir(), 'dti-prompt-builder-test-' + process.pid),
   defaultCwd: '/tmp/work',
@@ -63,7 +63,7 @@ test('dti_task_create stores the canonical layered contract inputs', async () =>
   assert.equal(row.overrides?.instruction, undefined, 'an unchanged order stays on the definition')
   assert.equal(row.overrides?.context, undefined, 'unchanged scaffolding stays on the definition')
 
-  const templates = await loadTemplates(join(ROOT, 'automation/templates'))
+  const templates = await loadTemplates(join(ROOT, 'templates'))
   const template = templates.find(t => t.id === 'dti-daily-news')
   assert.ok(template.instruction.startsWith('只做当日'), 'the definition carries the authored order')
   assert.equal(template.instruction.includes('自动任务】'), false, 'the definition ships no run header')
@@ -253,7 +253,7 @@ test('report title follows the task category, not the trigger cadence', () => {
 })
 
 test('the run contract carries the tool-output budget', async () => {
-  const { buildRunPrompt } = await import('../automation/lib/prompt-builder.js')
+  const { buildRunPrompt } = await import('../lib/automation/roles/prompt-builder.js')
   const prompt = buildRunPrompt({ title: 't', instruction: 'i', category: 'daily', now: Date.now() })
   // Tool results ride in history on every later step; the pruner only fires at
   // compaction pressure, which a 1M-token window rarely reaches.

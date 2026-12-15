@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import { fileURLToPath } from 'node:url'
-import { buildRunHealth, schedulerHealth } from '../plugin-page/data.js'
+import { buildRunHealth, schedulerHealth } from '../lib/plugin-page/server/index.js'
 import { createPageHandler } from '../plugin-page/index.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -194,7 +194,7 @@ test('the notice center renders a compact timeline without cards or groups', asy
 })
 
 test('every notice carries the taskId so the detail pane can match exactly', async () => {
-  const { buildNotices } = await import('../plugin-page/data.js')
+  const { buildNotices } = await import('../lib/plugin-page/server/index.js')
   const notices = buildNotices(
     [{ taskId: 't1', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 1 }],
     [

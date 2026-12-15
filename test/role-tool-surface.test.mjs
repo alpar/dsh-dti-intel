@@ -8,7 +8,7 @@ import {
   registerRoleToolSurface,
   roleToolSurfaceProbes,
   resetRoleToolSurfaceProbes,
-} from '../automation/lib/role-tool-surface.js'
+} from '../lib/automation/roles/role-tool-surface.js'
 
 /** A fake agent whose tools service records every restrict() call. */
 function agentWith(restrictableNames, opts = {}) {

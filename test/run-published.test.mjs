@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { bindReportIndex, publishedReports } from '../lib/automation/lib/run-published.js'
+import { bindReportIndex, publishedReports } from '../lib/automation/runs/run-published.js'
 
 function workspaceWith(files) {
   const root = mkdtempSync(join(tmpdir(), 'dti-published-'))
@@ -59,7 +59,7 @@ test('a copy carries the series of its original, not a new series', async () => 
   // Consolidation writes `--legacy-pipeline` when the same period already
   // exists. Treating that suffix as part of the series gave one edition two
   // different issue numbers.
-  const { reportSeries } = await import('../lib/automation/lib/report-contract.js')
+  const { reportSeries } = await import('../lib/automation/reports/report-contract.js')
   assert.equal(reportSeries('2026-12-11-newspaper.md'), reportSeries('2026-12-11-newspaper--legacy-pipeline.md'),
     'a copy belongs to the same series')
   assert.equal(reportSeries('2026-12-11-newspaper--copy-2.md'), reportSeries('2026-12-11-newspaper.md'),
@@ -70,7 +70,7 @@ test('the report kind is read from the whole filename, not just its prefix', asy
   // `policy-daily-2026-W50.md` put the period last; the old prefix-only regex
   // read it as `daily` and the gate then failed a weekly report for too few
   // entries.
-  const { reportKindOf } = await import('../lib/automation/lib/report-contract.js')
+  const { reportKindOf } = await import('../lib/automation/reports/report-contract.js')
   assert.equal(reportKindOf('2026-W50-policy-daily.md'), 'weekly')
   assert.equal(reportKindOf('policy-daily-2026-W50.md'), 'weekly', 'period-last naming')
   assert.equal(reportKindOf('2026-12-tech-deepdive.md'), 'monthly')

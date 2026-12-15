@@ -6,11 +6,11 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTaskStore } from '../automation/lib/task-store.js'
+import { createTaskStore } from '../lib/automation/tasks/task-store.js'
 import { memoryTaskTable } from './helpers/memory-task-table.mjs'
-import { createTaskService, TASK_PREFIX, displayTitle } from '../automation/lib/task-service.js'
-import { LIMIT_DEFAULTS } from '../automation/lib/task-model.js'
-import { apply } from '../config/index.js'
+import { createTaskService, TASK_PREFIX, displayTitle } from '../lib/automation/tasks/task-service.js'
+import { LIMIT_DEFAULTS } from '../lib/automation/tasks/task-model.js'
+import { apply } from '../lib/config/index.js'
 
 const BUILTIN = {
   'daily-news': {

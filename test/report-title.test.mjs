@@ -7,7 +7,7 @@ import {
   REPORT_TITLE_EMOJI,
   isSectionLabel,
   splitSectionPrefix,
-} from '../lib/automation/lib/report-contract.js'
+} from '../lib/automation/reports/report-contract.js'
 
 test('report title is emoji + task name + period, same shape as the Feishu card', () => {
   assert.equal(REPORT_TITLE_EMOJI, '📰')

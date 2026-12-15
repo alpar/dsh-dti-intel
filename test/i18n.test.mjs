@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const { translate, translator, resolveLocale, LOCALES } = await import(join(ROOT, 'automation/lib/i18n.js'))
+const { translate, translator, resolveLocale, LOCALES } = await import(join(ROOT, 'lib/automation/i18n.js'))
 
 const zh = JSON.parse(await readFile(join(ROOT, 'locale/zh.json'), 'utf8'))
 const en = JSON.parse(await readFile(join(ROOT, 'locale/en.json'), 'utf8'))

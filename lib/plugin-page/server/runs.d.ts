@@ -5,7 +5,7 @@
  * Everything derives from records on disk; missing or torn files read as an
  * empty result so the status endpoint is always answerable.
  */
-import { type RunStatus } from '../../automation/lib/run-status.js';
+import { type RunStatus } from '../../automation/runs/run-status.js';
 import { type CanonRun } from './run-model.js';
 export type { CanonRun, RunLike } from './run-model.js';
 /** Human labels for the canonical run states (CapGen seven-state parity). */

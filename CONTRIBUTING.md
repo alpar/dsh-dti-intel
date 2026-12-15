@@ -2,7 +2,7 @@
 
 面向参与本插件开发的同事。读完后你应该能本地跑起来、知道改哪一层、避开已知的坑，并让改动通过全部门禁。
 
-配套阅读：[README.md](README.md)（项目概览）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md)（最近复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史方案与旧复盘在 `docs/archive/`，不再维护。
+配套阅读：[README.md](README.md)（项目概览）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史方案与旧复盘在 `docs/archive/`，不再维护。
 
 ---
 
@@ -50,17 +50,28 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 
 ## 3. 代码在哪一层
 
+目录与归属的唯一现行规范是 [docs/layout.md](docs/layout.md)；下面是速查。
+
 ~~~text
 src/                     TypeScript 宿主源码（唯一手写来源）
   index.ts               插件入口
   paths.ts               路径解析
   config/                配置 schema（连接 / 偏好）
-  automation/            工具族、调度、执行、存储、通知
-  feishu/                飞书客户端与连接服务
+  automation/            编排域：index / assembly / errors / i18n
+    tools/               自动化工具族
+    scheduling/          调度计算、任务扫描、租约、调度点身份
+    runs/                运行执行、记录、状态、对账与产物
+    tasks/               任务模型、任务服务、任务表、模板引擎
+    reports/             报告契约、验收闸门、汇总与飞书卡片
+    roles/               角色守卫、角色技能、工具面与提示词拼装
+    storage/             storageDomain 访问、兜底与数据迁移
   plugin-page/           页面路由、dispatcher、service/*、server/*
+  shared/ types/         公共守卫与类型声明
+templates/               内置任务模板（构建复制到 lib/automation/templates）
+pipeline/                Python 规范脚本 + schemas/（角色复制到工作区 tools/）
 lib/                     tsc 构建产物（禁止手改）
 preset/dsh-dti-intel/   agent.patch.yml 与 skills/
-plugin-page/client-src/  页面客户端分片（17 个文件）
+plugin-page/client-src/  页面客户端分片（清单见 manifest.js）
 config-ui/src/           配置卡源码
 scripts/                 构建与运维脚本
 test/                    node:test 用例
@@ -71,13 +82,18 @@ test/                    node:test 用例
 | 想改 | 改哪里 |
 | :-- | :-- |
 | 页面接口 / 新路由 | `src/plugin-page/route.ts` 加表项 + `src/plugin-page/service/*.ts` 实现 |
-| 报告格式规则 | `src/automation/lib/report-contract.ts`（唯一来源） |
+| 报告格式规则 | `src/automation/reports/report-contract.ts`（唯一来源） |
 | 报告渲染 | `src/plugin-page/server/reports.ts` |
-| 运行执行 / 错误采集 | `src/automation/lib/session-runner.ts` 与 `session-runner-support.ts` |
+| 调度 / 租约 | `src/automation/scheduling/*.ts` |
+| 运行执行 / 错误采集 | `src/automation/runs/session-runner.ts` 与 `session-runner-support.ts` |
+| 任务表 / 模板引擎 | `src/automation/tasks/*.ts` |
+| 角色守卫 / 提示词 | `src/automation/roles/*.ts` |
+| 存储访问 / 数据迁移 | `src/automation/storage/*.ts` |
 | 自动化工具 | `src/automation/tools/*.ts` |
+| Python 规范脚本 | `pipeline/*.py`（角色执行时复制进工作区 `tools/`） |
 | 写作人设 / 技能 | `preset/dsh-dti-intel/agent.patch.yml`、`preset/.../skills/` |
 | 页面交互 | `plugin-page/client-src/*.js` |
-| 任务模板 | `automation/templates/<id>.md` 或 `<workspaceRoot>/templates/<id>.json`（见第 6 节） |
+| 任务模板 | `templates/<id>.md` 或 `<workspaceRoot>/templates/<id>.json`（见第 6 节） |
 
 ---
 
@@ -91,6 +107,9 @@ test/                    node:test 用例
 | `any` 总数 ≤ 20 | 边界处用 `unknown` 加类型守卫 |
 | `createPageHandler` 只做组装（≤120 行） | 逻辑必须在 service/server |
 | `lib/` 是构建产物 | 手改会在下次 build 被覆盖 |
+| `src/automation/` 顶层只能是 4 个文件 + 7 个职责目录，不存在 `lib/` | 分域是结构约定，守卫生效，防止再长出通桶 |
+| 根目录目录集合固定，新增顶层目录要同步构建、打包、守卫与文档 | 防止再长出第二套 `tools/`、`schemas/` 或 `automation/` |
+| 兼容 shim 只保留 `plugin-page/index.js` 宿主入口，不为测试留旧路径 | 旧路径扩散会让两份实现并存 |
 
 `npm test` 会跑 `test/architecture.test.mjs`，越界直接失败。
 
@@ -110,7 +129,7 @@ test/                    node:test 用例
 
 1. `src/plugin-page/route.ts` 的 `ROUTES` 加一行 `{ method, path, handler: 'xxx.yyy' }`
 2. 在对应 `src/plugin-page/service/xxx.ts` 的 handlers 里实现 `'xxx.yyy'`
-3. 需要页面用就在 `plugin-page/client-src/20-api.js` 加取数封装
+3. 需要页面用就在 `plugin-page/client-src/api.js` 加取数封装
 4. 补一条 `test/` 用例，覆盖成功与失败两种响应
 
 ### 加一条报告格式规则
@@ -125,18 +144,31 @@ test/                    node:test 用例
 
 在 `src/automation/tools/` 建文件，经 `src/automation/assembly.ts` 汇总；工具名与 schema 一起定义，避免只加实现不加声明。
 
+### 加一个自动化模块
+
+1. 按 [docs/layout.md](docs/layout.md) 的「模块归属决策」选职责域，文件放进 `src/automation/<domain>/`。
+2. 相对导入写 `.js` 后缀；测试引用 `../lib/automation/<domain>/<name>.js`，或直接读 `src/` 文本。
+3. 现有六个域都放不下时才新建域：同步 `docs/layout.md`、`test/architecture.test.mjs` 的顶层目录白名单与本文的落点速查。
+4. 不要建 `src/automation/lib/`、`utils/`、`common/` 之类的桶；架构测试会拦。
+
+### 加一个顶层目录或资源目录
+
+1. 先复用现有目录：模板进 `templates/`，Python 脚本与 schema 进 `pipeline/`。
+2. 确实需要新顶层目录时，同步 `docs/layout.md`、`test/architecture.test.mjs` 白名单、`scripts/build-server.mjs`（若资源要复制）、`package.json` 的 `files`、`scripts/check-pack.mjs` 必需清单与 README/CONTRIBUTING 的目录说明。
+3. 包内脚本目录叫 `pipeline/`，角色工作区副本仍是 `tools/`；不要改回包内 `tools/`。
+
 ---
 
 ## 6. 任务模板
 
-任务模板是「一个等待被创建的任务」：有对应任务后模板从列表消失，删掉任务后又出现。页面「从模板创建」的列表来自两处——`<workspaceRoot>/templates/*.json`（用户模板）与打包的 `automation/templates/*.md`（内置富模板）。
+任务模板是「一个等待被创建的任务」：有对应任务后模板从列表消失，删掉任务后又出现。页面「从模板创建」的列表来自两处——`<workspaceRoot>/templates/*.json`（用户模板）与打包的 `templates/*.md`（内置富模板）。
 
 ### 两种模板怎么选
 
 | 类型 | 路径 | 用途 | 是否要改代码/测试 |
 | :-- | :-- | :-- | :-- |
 | 用户 JSON 模板 | `<workspaceRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
-| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是，需更新测试期望的内置 id |
+| 打包 Markdown 模板 | `templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是，需更新测试期望的内置 id |
 
 自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_dti_*` 工具按 `dti-orchestration` 的波次自行编排，模板不再声明 roles/波次。
 
@@ -156,7 +188,7 @@ test/                    node:test 用例
 
 ### 打包 Markdown 模板
 
-路径 `automation/templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`、`instruction`。**`---` 以下的正文是背景段，不是指令**；不再声明 `roles`。
+路径 `templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`、`instruction`。**`---` 以下的正文是背景段，不是指令**；不再声明 `roles`。
 
 ~~~markdown
 ---
@@ -192,7 +224,7 @@ variables: [week, runId, workspaceRoot]
 
 ### 相关代码
 
-- 解析与渲染：`src/automation/lib/template-engine.ts`（`loadTemplates`、`renderTemplate`、`unresolvedVars`、`nextStart`、`buildRrule`、`defaultVars`）
+- 解析与渲染：`src/automation/tasks/template-engine.ts`（`loadTemplates`、`renderTemplate`、`unresolvedVars`、`nextStart`、`buildRrule`、`defaultVars`）
 - 列表合并：`src/plugin-page/service/context.ts`
 - 模板工具：`src/automation/tools/template.ts`
 - 写作指引：`preset/dsh-dti-intel/skills/dti-task-template/SKILL.md`（完整字段与示例）
@@ -283,6 +315,9 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 | 坑 | 规避 |
 | :-- | :-- |
 | 改了 `src` 没 `npm run build` | 页面仍跑旧 `lib`，验证前先 build |
+| 新模块塞进 `src/automation/lib/` | 按职责域放，见 `docs/layout.md`；架构测试会拦 |
+| 为旧引用或测试保留 shim | 只留 `plugin-page/index.js` 宿主入口；测试直接引 `lib/` 或读 `src/` 文本 |
+| 在根目录新建第二个 `templates/`、`tools/` 或 `schemas/` | 先复用现有目录；新增顶层目录按第 5 节改六处 |
 | 改了样式只在测试里过 | 一定截图或看 HTML 产物确认 |
 | 报告走了两套渲染 | 只用插件渲染，别让 writer 另出 html |
 | 格式规则只改一处 | 契约、渲染器、技能、闸门要同步 |

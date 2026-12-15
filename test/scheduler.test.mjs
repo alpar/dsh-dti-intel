@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createScheduler, MODE_DUAL_WRITE, MODE_OWN } from '../automation/lib/scheduler.js'
-import { nextFireAt, isDue } from '../automation/lib/schedule-calc.js'
+import { createScheduler, MODE_DUAL_WRITE, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
+import { nextFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
  * C7: the S6 scheduler. The suite exercises the behaviours the dev plan §6-C7

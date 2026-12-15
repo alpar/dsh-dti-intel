@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('P4 shadow driver treats an empty daily report as a failed quality gate', async () => {
-  const driver = await readFile(join(ROOT, 'tools/p4_shadow_real.py'), 'utf8')
+  const driver = await readFile(join(ROOT, 'pipeline/p4_shadow_real.py'), 'utf8')
   assert.match(driver, /empty_daily/)
   assert.match(driver, /and not empty_daily/)
   // The quality counter must exclude empty-daily runs, otherwise 0-item days pass silently.
@@ -15,7 +15,7 @@ test('P4 shadow driver treats an empty daily report as a failed quality gate', a
 })
 
 test('P4 shadow driver accumulates dedup only from published records', async () => {
-  const driver = await readFile(join(ROOT, 'tools/p4_shadow_real.py'), 'utf8')
+  const driver = await readFile(join(ROOT, 'pipeline/p4_shadow_real.py'), 'utf8')
   assert.match(driver, /published_titles\.extend/)
   assert.match(driver, /published_urls\.extend/)
 })

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { apply } from '../automation/index.js'
+import { apply } from '../lib/automation/index.js'
 import { fakeStorageDomain } from './helpers/memory-task-table.mjs'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
@@ -40,7 +40,7 @@ function fakeCtx() {
 }
 
 const config = {
-  templateDir: join(ROOT, 'automation/templates'),
+  templateDir: join(ROOT, 'templates'),
   // Isolated per test process: the task table is a real file now, so sharing
   // one root across parallel test files corrupts it via the atomic-write tmp.
   workspaceRoot: join(tmpdir(), 'dti-automation-test-' + process.pid),

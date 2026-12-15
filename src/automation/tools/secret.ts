@@ -5,7 +5,7 @@
  * host credentials service owns the encrypted storage.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { guardUpstream, invalidInput, notConfigured } from '../lib/errors.js'
+import { guardUpstream, invalidInput, notConfigured } from '../errors.js'
 import { isObjectLike, renderJson } from './types.js'
 import type { PluginContext, ToolDeps } from './types.js'
 

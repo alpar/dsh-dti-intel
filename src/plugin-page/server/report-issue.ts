@@ -10,7 +10,7 @@
  * Pure functions over index rows: no I/O, no DSH imports.
  */
 
-import { issueNoFor, reportPeriodToken, reportSeries } from '../../automation/lib/report-contract.js'
+import { issueNoFor, reportPeriodToken, reportSeries } from '../../automation/reports/report-contract.js'
 
 /** The minimum an index row must carry for the count. */
 export interface IssueRow {

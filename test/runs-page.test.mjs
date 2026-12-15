@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterRuns, runStateOf, runDetail, runCounts, readRunHistory, RUN_STATE_LABELS } from '../plugin-page/data.js'
+import { filterRuns, runStateOf, runDetail, runCounts, readRunHistory, RUN_STATE_LABELS } from '../lib/plugin-page/server/index.js'
 import { createPageHandler } from '../plugin-page/index.js'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

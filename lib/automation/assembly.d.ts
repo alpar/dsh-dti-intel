@@ -1,4 +1,4 @@
-import type { RunTable as RunTableLike } from './lib/run-record.js';
+import type { RunTable as RunTableLike } from './runs/run-record.js';
 import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js';
 export interface AutomationRuntime {
     deps: ToolDeps;

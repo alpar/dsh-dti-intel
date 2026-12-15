@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   clearAutomationSessions, hasAutomationSession, markAutomationSession, unmarkAutomationSession,
-} from '../lib/automation/lib/automation-sessions.js'
-import { unattendedGuardReasonFor } from '../lib/automation/lib/role-guard.js'
+} from '../lib/automation/runs/automation-sessions.js'
+import { unattendedGuardReasonFor } from '../lib/automation/roles/role-guard.js'
 
 const call = (name, args, sessionId = 'session-run-1') => ({
   name, arguments: args, agent: { session: { id: sessionId } },

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ACTIVE, TERMINAL, isActive, isTerminal, outcomeOf } from '../automation/lib/run-status.js'
+import { ACTIVE, TERMINAL, isActive, isTerminal, outcomeOf } from '../lib/automation/runs/run-status.js'
 
 test('status sets are disjoint and complete', () => {
   assert.deepEqual(ACTIVE, ['queued', 'starting', 'running'])

@@ -6,7 +6,8 @@
 
 1. `README.md` — 产品是什么、有哪些页面。
 2. `CONTRIBUTING.md` — 分层、命令、硬性约束、已知的坑。**动手前必读第 4、8、9 节。**
-3. `docs/engineering-lessons-2026-12-09.md` — 最近一轮的踩坑与设计约定（截图验证、宿主组件、多语言、分页、缓存、重启恢复）。
+3. `docs/README.md` — 文档索引；再看 `docs/engineering-lessons-2026-12-09.md`（截图验证、宿主组件、多语言、分页、缓存、重启恢复）与 `docs/engineering-lessons-2026-12-14.md`（配置卡与设置入口）。
+4. `docs/layout.md` — 目录与代码归属规范；加模块、改目录前必读。
 
 对照 CapGen 实现时看它的源码仓库 **https://github.com/v587d/capital-generation**。本机 `~/.dsh/CapGen-automation-workspace/desktop/.tmp/capgen-src/repo` 里的 `automation/client.js` 是压缩产物，同目录的 `client.src.cjs` 才是可读源码——UI 结构、类名、样式都在里面。
 
@@ -27,7 +28,7 @@
 
 ~~~bash
 npm run build          # tsc -> lib/ + 打包 client
-npm test               # 717 项；含架构约束与 i18n/分页/缓存的守卫
+npm test               # 全量；含架构约束与 i18n/分页/缓存的守卫
 npm run check:compat   # 宿主兼容
 npm run check:pack     # 打包清单
 npm run rubric         # 质量评分
@@ -37,15 +38,21 @@ npm run rubric         # 质量评分
 
 ## 目录速查
 
+目录与归属的现行规范是 `docs/layout.md`。新代码按职责域放，不重建 `src/automation/lib/` 或 `utils/` 桶；新增顶层目录或职责域要同步该文档与 `test/architecture.test.mjs` 守卫。
+
 | 路径 | 放什么 |
 | :-- | :-- |
-| `src/automation/` | 任务表、调度器、运行器、模板引擎、守卫 |
+| `src/automation/` | 编排域入口、错误、词条；子目录按职责域划分，不要再建 `lib/` 桶 |
+| `src/automation/{scheduling,runs,tasks,reports,roles,storage}/` | 调度 / 运行 / 任务 / 报告 / 角色 / 存储，一个目录一个变更理由 |
+| `src/automation/tools/` | 自动化工具族（与根目录 `pipeline/` 的 Python 脚本不是一回事） |
 | `src/plugin-page/server/` | 纯函数：报告、运行、分页、缓存 |
 | `src/plugin-page/service/` | 页面接口的业务逻辑 |
+| `templates/` | 内置任务模板资产（构建复制到 `lib/automation/templates`） |
+| `pipeline/` | 角色复制进工作区 `tools/` 的 Python 规范脚本与 `schemas/` |
 | `plugin-page/client-src/*.js` | 前端分片，顺序由 `manifest.js` 决定（不靠文件名排序）；单分片 ≤900 行，>600 行审视职责 |
 | `config-ui/` | 插件设置卡（另一套界面） |
 | `preset/` | agent 预设与人设 |
-| `docs/` | 计划、复盘、评审 |
+| `docs/` | 现行规范与复盘；索引见 `docs/README.md`，历史方案在 `docs/archive/` |
 
 ## 改前端时
 
@@ -56,6 +63,7 @@ npm run rubric         # 质量评分
 ## 改后端时
 
 - 单文件 ≤900 行；>600 行时审视是否混了多个职责。拆分判据是单一职责（一个模块一个变更理由），不是行数——别为凑行数删注释或硬切（参考 `occurrence.ts`、`report-derived.ts`、`run-watchdog.ts`）。
+- 新模块先按 `docs/layout.md` 归入已有职责域；兼容 shim 只为宿主入口保留，测试不依赖旧路径。
 - 运行状态语义：先证明回合终态，再核验产物；`NO_ARTIFACT` 必须告警。
 - 调度：`owner-lease` 单写者、调度点 claim-first、占点前过就绪门。
 

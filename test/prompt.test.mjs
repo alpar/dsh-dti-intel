@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildRunPrompt, promptData, formatLocal, TASK_GUIDANCE, extractInstruction } from '../plugin-page/prompt.js'
+import { buildRunPrompt, promptData, formatLocal, TASK_GUIDANCE, extractInstruction } from '../lib/plugin-page/prompt.js'
 
 test('the prompt separates background material from the one order', () => {
   const prompt = buildRunPrompt({
@@ -124,7 +124,7 @@ test('a manual trigger is stated as 手动运行', () => {
 // tests pin that split.
 
 test('the prompt states the report form rules for every class', async () => {
-  const { REPORT_FORM_RULES } = await import('../lib/automation/lib/prompt-builder.js')
+  const { REPORT_FORM_RULES } = await import('../lib/automation/roles/prompt-builder.js')
   assert.ok(REPORT_FORM_RULES.length >= 3, 'form rules are declared once, in code')
   for (const category of ['daily', 'weekly', 'newspaper', 'research']) {
     const prompt = buildRunPrompt({ instruction: 'x', category })
@@ -140,7 +140,7 @@ test('the form block sits before the order and does not become part of it', () =
 })
 
 test('the newspaper class guidance carries the columns and the issue line', async () => {
-  const { TASK_GUIDANCE } = await import('../lib/automation/lib/prompt-builder.js')
+  const { TASK_GUIDANCE } = await import('../lib/automation/roles/prompt-builder.js')
   const newspaper = TASK_GUIDANCE.newspaper
   assert.ok(newspaper.includes('栏目至少四个'), 'the renderer needs authored columns')
   assert.ok(newspaper.includes('### N.'), 'entries are numbered')
@@ -151,7 +151,7 @@ test('the newspaper class guidance carries the columns and the issue line', asyn
 test('no task template writes the newspaper layout or an issue placeholder', async () => {
   const { readdirSync, readFileSync } = await import('node:fs')
   const { join } = await import('node:path')
-  const dir = join(process.cwd(), 'automation/templates')
+  const dir = join(process.cwd(), 'templates')
   for (const name of readdirSync(dir).filter(n => n.endsWith('.md'))) {
     const text = readFileSync(join(dir, name), 'utf8')
     const instruction = /^instruction:\s*(.*)$/m.exec(text)?.[1] || ''

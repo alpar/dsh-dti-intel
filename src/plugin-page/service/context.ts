@@ -6,14 +6,14 @@
 import { join } from 'node:path'
 import type { IncomingMessage } from 'node:http'
 
-import { createTaskStore, type TaskStore } from '../../automation/lib/task-store.js'
+import { createTaskStore, type TaskStore } from '../../automation/tasks/task-store.js'
 import { createPageStorage } from './page-storage.js'
-import { bindReportIndex } from '../../automation/lib/session-runner-support.js'
+import { bindReportIndex } from '../../automation/runs/session-runner-support.js'
 import { taskSettingsFromRuntime } from '../../config/index.js'
-import { createTaskService, type TaskService } from '../../automation/lib/task-service.js'
-import { normalizeRunStatus } from '../../automation/lib/run-status.js'
-import { nextFireAt } from '../../automation/lib/schedule-calc.js'
-import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js'
+import { createTaskService, type TaskService } from '../../automation/tasks/task-service.js'
+import { normalizeRunStatus } from '../../automation/runs/run-status.js'
+import { nextFireAt } from '../../automation/scheduling/schedule-calc.js'
+import type { ResolvedTask, TaskTrigger } from '../../automation/tasks/task-model.js'
 import { openInDefaultBrowser } from '../open-path.js'
 import {
   compareTemplates,

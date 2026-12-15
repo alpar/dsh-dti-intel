@@ -5,7 +5,7 @@
   const STYLE_ID = 'dti-page-style'
   /**
    * The stored prompt carries the runtime contract; the form must show only the
-   * order. Kept in step with extractInstruction in plugin-page/prompt.js.
+   * order. Kept in step with extractInstruction in plugin-page/prompt.ts.
    */
   function extractInstruction(prompt) {
     const ORDER_HEADER = '任务指令（唯一可执行指令）:'

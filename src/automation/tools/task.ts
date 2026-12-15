@@ -5,9 +5,9 @@
  * store; the host schedule service is never touched.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { unresolvedVars } from '../lib/template-engine.js'
-import { invalidInput } from '../lib/errors.js'
-import { nextFireAt } from '../lib/schedule-calc.js'
+import { unresolvedVars } from '../tasks/template-engine.js'
+import { invalidInput } from '../errors.js'
+import { nextFireAt } from '../scheduling/schedule-calc.js'
 import { renderJson } from './types.js'
 import type { PluginContext, ToolDeps } from './types.js'
 

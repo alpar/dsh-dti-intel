@@ -5,7 +5,7 @@ description: DTi 报告通用协议：写作声线、格式 lint、事实分级�
 
 # 报告模板协议
 
-> 本文件的格式规则由 `src/automation/lib/report-contract.ts` 统一定义：分类 emoji、标题模板、研究小节名、结论前缀都从那里取值。改规则先改契约，再同步本文件与写作人设。
+> 本文件的格式规则由 `src/automation/reports/report-contract.ts` 统一定义：分类 emoji、标题模板、研究小节名、结论前缀都从那里取值。改规则先改契约，再同步本文件与写作人设。
 
 ## 0. 写作声线（去 AI 味）
 

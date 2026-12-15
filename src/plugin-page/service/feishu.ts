@@ -4,7 +4,7 @@
  * There is a single Feishu delivery implementation in this project: the runtime
  * script `dsh_feishu_send.mjs` (Feishu IM app mode via dsh-plugin-feishu-im and
  * ~/.dsh/feishu-im/state.json), whose card comes from the shared component
- * `lib/automation/lib/feishu-card.js`. The settings page's "send test" button
+ * `lib/automation/reports/feishu-card.js`. The settings page's "send test" button
  * reuses that exact script instead of carrying a second transport. This handler
  * finds the newest report, resolves the task that owns it (for the schedule the
  * card states), and runs the script with execFile (argument array, no shell) so
@@ -18,8 +18,8 @@ import { execFile } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { deliveryArgs } from '../../automation/lib/feishu-card.js'
-import type { CardSchedule } from '../../automation/lib/feishu-card.js'
+import { deliveryArgs } from '../../automation/reports/feishu-card.js'
+import type { CardSchedule } from '../../automation/reports/feishu-card.js'
 import { getRuntimeConfig } from '../../config/index.js'
 import { sendScriptPath } from '../../paths.js'
 import type { PageTaskRow } from './context.js'

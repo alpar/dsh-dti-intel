@@ -84,23 +84,23 @@ test('automation index stays within the 220-line budget', async () => {
 })
 
 test('session runner stays within the 600-line budget', async () => {
-  const source = await sourceOf('lib/session-runner.ts')
+  const source = await sourceOf('runs/session-runner.ts')
   const lines = lineCount(source)
-  assert.ok(lines <= 600, 'src/automation/lib/session-runner.ts is ' + lines + ' lines (budget 600)')
+  assert.ok(lines <= 600, 'src/automation/runs/session-runner.ts is ' + lines + ' lines (budget 600)')
 })
 
 test('session-runner support module carries the extracted helpers', async () => {
-  const source = await sourceOf('lib/session-runner-support.ts')
+  const source = await sourceOf('runs/session-runner-support.ts')
   assert.ok(source.length > 0, 'session-runner-support.ts must exist')
   for (const helper of ['makeRunId', 'workspaceFor', 'sessionTitle', 'writeLiveRun', 'writeTerminalRun']) {
     assert.ok(source.includes(helper), 'support module must export helper: ' + helper)
   }
-  const main = await sourceOf('lib/session-runner.ts')
+  const main = await sourceOf('runs/session-runner.ts')
   assert.ok(main.includes("from './session-runner-support.js'"), 'session-runner must import its support module')
 })
 
 test('session runner keeps exactly its four public runtime exports', async () => {
-  const source = await sourceOf('lib/session-runner.ts')
+  const source = await sourceOf('runs/session-runner.ts')
   for (const marker of [
     'export const taskRunState',
     'export function bindSchedulerState',

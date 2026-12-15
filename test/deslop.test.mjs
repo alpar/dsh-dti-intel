@@ -9,7 +9,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
 const DESLOP_SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/dti-deslop/SKILL.md')
 const TEMPLATE_SKILL = join(ROOT, 'preset/dsh-dti-intel/skills/dti-report-templates/SKILL.md')
-const SCANNER = join(ROOT, 'tools/scan_ai_flavor.py')
+const SCANNER = join(ROOT, 'pipeline/scan_ai_flavor.py')
 
 /** Slice one preset block out of the patch so a marker in another role cannot pass. */
 function blockFor(text, id) {

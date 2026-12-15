@@ -1,6 +1,6 @@
 /**
  * Barrel for the page's pure data kernel. Every name keeps the export it had
- * in plugin-page/data.js, so the legacy shim and the host bundle see one API.
+ * here, so the page services and tests see one API.
  */
 export * from './reports.js';
 export * from './operation-log.js';

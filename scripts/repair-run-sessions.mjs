@@ -13,7 +13,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
-import { readSessionIndex, planRunSessionRepair } from '../lib/automation/lib/run-session-repair.js'
+import { readSessionIndex, planRunSessionRepair } from '../lib/automation/runs/run-session-repair.js'
 
 const apply = process.argv.includes('--apply')
 const home = join(os.homedir(), '.dsh')

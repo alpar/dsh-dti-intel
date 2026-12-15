@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkDailyReport, countEntries, categoriesPresent, entriesMissingSource } from '../automation/lib/report-gate.js'
+import { checkDailyReport, countEntries, categoriesPresent, entriesMissingSource } from '../lib/automation/reports/report-gate.js'
 
 const entry = (emoji, i) => `- ${emoji} 条目${i} [来源](https://example.com/${i})`
 

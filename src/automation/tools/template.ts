@@ -5,11 +5,11 @@
  * exactly what a scheduled run receives, including the layered run prompt.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { buildRunPrompt } from '../lib/prompt-builder.js'
+import { buildRunPrompt } from '../roles/prompt-builder.js'
 import { getRuntimeConfig } from '../../config/index.js'
-import { defaultVars, unresolvedVars } from '../lib/template-engine.js'
-import { invalidInput } from '../lib/errors.js'
-import type { TemplateArgs } from '../lib/template-engine.js'
+import { defaultVars, unresolvedVars } from '../tasks/template-engine.js'
+import { invalidInput } from '../errors.js'
+import type { TemplateArgs } from '../tasks/template-engine.js'
 import { renderJson } from './types.js'
 import type { PluginContext, ToolDeps } from './types.js'
 

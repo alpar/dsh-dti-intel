@@ -20,7 +20,7 @@ PKG=$(ls -d "$HOME"/.dsh/profiles/*/node_modules/@alpar/dsh-dti-intel 2>/dev/nul
 [ -n "$PKG" ] || { echo "PKG_NOT_FOUND"; exit 1; }
 mkdir -p tools
 for f in verify_candidates.py build_analysis.py lint_report.py scan_ai_flavor.py; do
-  cmp -s "$PKG/tools/$f" "tools/$f" || cp -f "$PKG/tools/$f" "tools/$f"
+  cmp -s "$PKG/pipeline/$f" "tools/$f" || cp -f "$PKG/pipeline/$f" "tools/$f"
 done
 ls -1 tools/
 ```

@@ -7,7 +7,7 @@
  * listener and cannot race the first prompt.
  */
 
-import { createRoleSkillProvider, loadShippedSkills, ROLE_SKILLS, shippedSkillsRoot, type ShippedSkill } from './automation/lib/role-skills.js'
+import { createRoleSkillProvider, loadShippedSkills, ROLE_SKILLS, shippedSkillsRoot, type ShippedSkill } from './automation/roles/role-skills.js'
 
 export const name = 'dti-role-skills'
 

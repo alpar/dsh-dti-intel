@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildNotices } from '../plugin-page/data.js'
+import { buildNotices } from '../lib/plugin-page/server/index.js'
 
 const failRun = { taskId: 't1', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 2 }
 const okRun = { taskId: 't1', status: 'succeeded', startedAt: '2026-12-03T08:00:00Z', errorCount: 0 }

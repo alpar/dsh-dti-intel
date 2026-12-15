@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
-import { type TaskStore } from '../../automation/lib/task-store.js';
-import { type TaskService } from '../../automation/lib/task-service.js';
-import type { ResolvedTask, TaskTrigger } from '../../automation/lib/task-model.js';
+import { type TaskStore } from '../../automation/tasks/task-store.js';
+import { type TaskService } from '../../automation/tasks/task-service.js';
+import type { ResolvedTask, TaskTrigger } from '../../automation/tasks/task-model.js';
 import { type ReportRow, type TemplateRow } from '../server/index.js';
 /** A page task row: the shape the Tasks tab has always rendered. */
 export interface PageTaskRow {

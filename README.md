@@ -22,7 +22,7 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 - 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
 - 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
 - 六个角色都是子 Agent（子节点，maxDepth 1），不允许再创建下游子 Agent
-- 自动任务模板：`automation/templates/` 下按领域分组，每个领域一套日/周/月：
+- 自动任务模板：`templates/` 下按领域分组，每个领域一套日/周/月：
   - 数字孪生：`dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
   - 政策：`dti-policy-daily.md`、`dti-policy-weekly.md`、`dti-policy-monthly.md`
   - 科技：`dti-tech-daily.md`、`dti-tech-weekly.md`、`dti-tech-monthly.md`
@@ -32,27 +32,37 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 - 任务分类「复盘」已更名为「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 仍只产出 md
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
 
-## 工程结构（3.1 重构后）
+## 工程结构
 
-宿主代码全部是 `src/` 下的 TypeScript，`tsc` 产出 `lib/`（js + `.d.ts`）；两个客户端保持 JS，由 esbuild 生成 bundle。
+宿主代码全部是 `src/` 下的 TypeScript，`tsc` 产出 `lib/`（js + `.d.ts`）；两个客户端保持 JS，由 esbuild 生成 bundle。目录按 CapGen 的做法按能力域分组：一个目录一个变更理由，不再放什么都往里塞的 `lib/` 桶。目录规则、模块归属与新增目录门槛见 [docs/layout.md](docs/layout.md)。
 
 ~~~text
-src/                       TypeScript 宿主源码
-  index.ts                 插件入口
-  paths.ts                 路径解析
-  config/                  配置 schema（连接 / 偏好两块）
-  automation/              工具族、调度、执行、存储、通知
-    lib/report-contract.ts 报告格式契约（分类、标题模板、层级名的唯一来源）
-    lib/report-gate.ts     报告验收闸门（按报告类型校验）
-  feishu/                  纯 fetch 客户端、0600 状态文件、连接服务
-  plugin-page/             路由契约、dispatcher、service/*、server/* 内核
-    server/reports.ts      报告渲染器（md → HTML，唯一渲染来源）
+src/                        TypeScript 宿主源码
+  index.ts                  插件入口
+  paths.ts                  路径解析
+  role-skills-entry.ts      角色技能入口
+  config/                   配置 schema（连接 / 偏好）
+  automation/               编排域：index / assembly / errors / i18n
+    tools/                  自动化工具族（模板 / 任务 / 密钥 / 调度）
+    scheduling/             调度计算、任务扫描、租约与调度点身份
+    runs/                   运行执行、记录、状态、对账、看门狗与产物
+    tasks/                  任务模型、任务服务、任务表、模板引擎
+    reports/                报告契约、验收闸门、汇总与飞书卡片
+    roles/                  角色守卫、角色技能、工具面与提示词拼装
+    storage/                storageDomain 访问、兜底与数据迁移
+  plugin-page/              页面路由、dispatcher、service/*、server/* 内核
+    server/reports.ts       报告渲染器（md → HTML，唯一渲染来源）
     server/operation-log.ts 运维日志读取
-  scripts/                 构建管线与运维脚本（含 backfill-run-errors.mjs）
-lib/                       tsc 构建产物（不手改）
-config-ui/src/client.js    配置卡源码 → config-ui/client.js
-plugin-page/client-src/    页面客户端分片 → client.src.js → client.js
-scripts/build-*.mjs        server / page / config 三条构建管线
+  shared/                   公共类型守卫
+  types/                    宿主与 schemastery 的最小类型声明
+templates/                  内置任务模板（构建时复制到 lib/automation/templates）
+pipeline/                   角色复制进工作区 tools/ 的 Python 规范脚本；schemas/ 随它放
+config/                     宿主配置 schema（入口为 lib/config/index.js）
+config-ui/src/client.js     配置卡源码 → config-ui/client.js
+plugin-page/client-src/     页面客户端分片 → client.src.js → client.js
+plugin-page/index.js        宿主页面入口（转发 lib/plugin-page/index.js）
+lib/                        tsc 与客户端构建产物（不手改）
+preset/  docs/  scripts/  test/
 ~~~
 
 构建与验收：
@@ -114,31 +124,32 @@ dti_task_create({ id: "dti-weekly-research" })
 dsh-dti-intel/
   package.json
   tsconfig.json
+  cordis.patch.yml
   src/                      TypeScript 宿主源码
-  lib/                      构建产物
-  preset/dsh-dti-intel/agent.patch.yml
-  preset/dsh-dti-intel/skills/
-  automation/templates/     运行时模板资产（构建时复制到 lib/automation/templates）
-  config/plugin-config.schema.json
-  config-ui/                配置卡源码与产物
-  plugin-page/              页面宿主 shim、客户端分片与产物
-  scripts/                  构建与运维脚本
-  docs/                     设计与规范文档
-  docs/archive/              历史方案与旧复盘（已被现行设计取代，只作参考）
+  templates/                内置任务模板资产
+  pipeline/                 打包的 Python 管线脚本与 schemas/
+  preset/dsh-dti-intel/     agent.patch.yml、tool-guard 与角色 skills/
+  config/                   宿主配置 schema（入口走 lib/config）
+  config-ui/                配置卡源码与构建产物
+  plugin-page/              页面宿主入口、客户端分片与构建产物
+  scripts/                  构建、检查与运维脚本
+  docs/                     现行规范、工程复盘与索引（docs/README.md）
+  docs/archive/             历史方案与旧复盘（已被现行设计取代，只作参考）
   docs/images/              README 界面截图
+  lib/                      构建产物（不手改）
   test/
 ~~~
 
 ## 参与开发
 
-新同学先读 [CONTRIBUTING.md](CONTRIBUTING.md)：本地搭建、命令、目录落点、硬性约束、常见改法与已知的坑。
+新同学先读 [CONTRIBUTING.md](CONTRIBUTING.md)：本地搭建、命令、目录落点、硬性约束、常见改法与已知的坑；改动目录前先读 [docs/layout.md](docs/layout.md)。
 
 ## 报告格式与错误管线
 
 报告的格式规则、渲染层级，以及运行错误的采集—脱敏—存储—展示链路，见
 [docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)。
 
-格式规则的唯一来源是 `src/automation/lib/report-contract.ts`；改规则时三处（契约、
+格式规则的唯一来源是 `src/automation/reports/report-contract.ts`；改规则时三处（契约、
 渲染器、写作技能）必须同步。
 
 历史运行的工具失败可从会话日志回溯：
@@ -180,7 +191,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 732 项测试
+npm test           # 751 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
@@ -190,7 +201,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.4.13。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.4.14。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

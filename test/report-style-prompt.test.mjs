@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DAILY_CATEGORIES } from '../lib/automation/lib/report-gate.js'
+import { DAILY_CATEGORIES } from '../lib/automation/reports/report-gate.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')

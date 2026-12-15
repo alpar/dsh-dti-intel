@@ -23,10 +23,10 @@ description: DTi 新闻情报站（DTI）任务模板创建指引：在对话里
 | 类型 | 存放路径 | 用途 | 是否改代码/测试 |
 |---|---|---|---|
 | 用户 JSON 模板（推荐用于自定义） | 任务工作区内的 `templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
-| 打包 Markdown 模板 | `automation/templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是：需更新 `test/templates.test.mjs` 的内置 id 列表 |
+| 打包 Markdown 模板 | `templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是：需更新 `test/templates.test.mjs` 的内置 id 列表 |
 
 - 没有插件级数据根：用户模板放任务工作区的 `templates/`，内置模板随插件包发布。
-- 「从模板创建」列表 = `listTemplates(工作区/templates)`（`.json`）+ `listMarkdownTemplates(打包 automation/templates)`（`.md`）。
+- 「从模板创建」列表 = `listTemplates(工作区/templates)`（`.json`）+ `listMarkdownTemplates(打包 templates)`（`.md`）。
 
 ## 2. 方案 A：用户 JSON 模板（推荐）
 
@@ -62,7 +62,7 @@ JSON 模板不解析 `roles`，按单 agent 运行。
 
 ## 3. 方案 B：打包 Markdown 模板
 
-路径：`automation/templates/<id>.md`。frontmatter 的 `id` 与文件名一致。
+路径：`templates/<id>.md`。frontmatter 的 `id` 与文件名一致。
 
 frontmatter（必填 `id`、`title`、`cadence`、`instruction`）：
 
@@ -107,8 +107,8 @@ Markdown 模板（改完先跑）：
 
 ```bash
 node --input-type=module -e '
-import { loadTemplates, renderTemplate, unresolvedVars } from "./automation/lib/template-engine.js"
-const t = (await loadTemplates("./automation/templates")).find(x => x.id === "my-research")
+import { loadTemplates, renderTemplate, unresolvedVars } from "./lib/automation/tasks/template-engine.js"
+const t = (await loadTemplates("./templates")).find(x => x.id === "my-research")
 const p = renderTemplate(t, { date: "2026-12-06", runId: "r1", week: "2026-W49", month: "2026-12", workspaceRoot: "/tmp/ws", reportRoot: "/tmp/ws/reports" })
 console.log("unresolved:", unresolvedVars(p), "roles:", t.roles.length)
 '
@@ -119,7 +119,7 @@ JSON 模板（写完可让页面读到）：
 
 ```bash
 node --input-type=module -e '
-import { listTemplates } from "./plugin-page/data.js"
+import { listTemplates } from "./lib/plugin-page/server/index.js"
 const root = process.cwd() + "/templates"
 console.log(listTemplates(root).find(r => r.id === "my-watch"))
 '
@@ -147,5 +147,5 @@ console.log(listTemplates(root).find(r => r.id === "my-watch"))
 
 ## 8. 参考
 
-- 现成范例：`automation/templates/dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`。
-- 解析/校验：`template-engine`（`loadTemplates` / `renderTemplate` / `unresolvedVars`）；`plugin-page/data.js`（`listTemplates` / `listMarkdownTemplates` / `templateTiming`）。
+- 现成范例：`templates/dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`。
+- 解析/校验：`template-engine`（`loadTemplates` / `renderTemplate` / `unresolvedVars`）；`lib/plugin-page/server/index.js`（`listTemplates` / `listMarkdownTemplates` / `templateTiming`）。

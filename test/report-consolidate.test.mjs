@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { consolidateReports, legacyReportSources } from '../automation/lib/report-consolidate.js'
+import { consolidateReports, legacyReportSources } from '../lib/automation/reports/report-consolidate.js'
 
 function sandbox() {
   const home = mkdtempSync(join(tmpdir(), 'dti-consolidate-'))

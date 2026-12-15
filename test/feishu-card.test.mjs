@@ -12,9 +12,9 @@ import { join } from 'node:path'
  * argument list.
  */
 const { cardMeta, deliveryArgs, deliveryCommandLine, stampText, triggerLabel, titleFromReport, taskTitle } =
-  await import('../lib/automation/lib/feishu-card.js')
-const { reportHeading, reportPeriodToken } = await import('../lib/automation/lib/report-contract.js')
-const { buildRunPrompt } = await import('../lib/automation/lib/prompt-builder.js')
+  await import('../lib/automation/reports/feishu-card.js')
+const { reportHeading, reportPeriodToken } = await import('../lib/automation/reports/report-contract.js')
+const { buildRunPrompt } = await import('../lib/automation/roles/prompt-builder.js')
 const { sendScriptPath } = await import('../lib/paths.js')
 
 const DAILY = { cadence: 'daily', time: '08:00', timeZone: 'Asia/Shanghai' }
@@ -196,7 +196,7 @@ test('a task test push sends its own report, not the newest one', async () => {
 })
 
 test('the push gate states its verdict instead of asking the agent to check', async () => {
-  const { PUSH_GATE_LINE } = await import('../lib/automation/lib/prompt-builder.js')
+  const { PUSH_GATE_LINE } = await import('../lib/automation/roles/prompt-builder.js')
   const both = PUSH_GATE_LINE(true, true)
   // The old wording ("任务自身的开关仍须为开启") read as a task the agent had to
   // verify with tools it does not have; a run then fell back to "master switch

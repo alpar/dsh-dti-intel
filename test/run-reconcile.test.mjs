@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { reconcileStaleRuns, STALE_RUN_STATUS } from '../lib/automation/lib/run-reconcile.js'
+import { reconcileStaleRuns, STALE_RUN_STATUS } from '../lib/automation/runs/run-reconcile.js'
 
 /**
  * An in-memory stand-in for the domain's `runs` table.

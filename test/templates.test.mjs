@@ -4,10 +4,10 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { loadTemplates, renderTemplate, unresolvedVars } from '../lib/automation/lib/template-engine.js'
+import { loadTemplates, renderTemplate, unresolvedVars } from '../lib/automation/tasks/template-engine.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const TEMPLATES = join(ROOT, 'automation/templates')
+const TEMPLATES = join(ROOT, 'templates')
 
 test('loads every built-in domain template with required fields', async () => {
   const list = await loadTemplates(TEMPLATES)
@@ -26,7 +26,7 @@ test('loads every built-in domain template with required fields', async () => {
 })
 
 test('each domain template declares its domain and maps to its own categories', async () => {
-  const { categoriesForDomain } = await import('../lib/automation/lib/report-contract.js')
+  const { categoriesForDomain } = await import('../lib/automation/reports/report-contract.js')
   const byId = Object.fromEntries((await loadTemplates(TEMPLATES)).map(t => [t.id, t]))
   assert.equal(byId['dti-policy-daily'].domain, 'policy')
   assert.equal(byId['dti-tech-daily'].domain, 'tech')

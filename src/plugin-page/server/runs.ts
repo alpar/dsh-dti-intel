@@ -6,7 +6,7 @@
  * empty result so the status endpoint is always answerable.
  */
 
-import { normalizeRunStatus, type RunStatus } from '../../automation/lib/run-status.js'
+import { normalizeRunStatus, type RunStatus } from '../../automation/runs/run-status.js'
 import { canonRuns, type CanonRun, type RunLike } from './run-model.js'
 
 export type { CanonRun, RunLike } from './run-model.js'

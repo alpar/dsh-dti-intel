@@ -100,7 +100,7 @@ GitHub 是代码与发布的原生一手源，但网页搜索只回 issue、镜�
 ```bash
 PKG=$(ls -d "$HOME"/.dsh/profiles/*/node_modules/@alpar/dsh-dti-intel 2>/dev/null | head -1)
 mkdir -p tools
-cmp -s "$PKG/tools/collect_github.py" tools/collect_github.py || cp -f "$PKG/tools/collect_github.py" tools/collect_github.py
+cmp -s "$PKG/pipeline/collect_github.py" tools/collect_github.py || cp -f "$PKG/pipeline/collect_github.py" tools/collect_github.py
 python3 tools/collect_github.py \
   --run-id "<run_id>" \
   --repos "TencentARC/WorldRender,owner/repo" \

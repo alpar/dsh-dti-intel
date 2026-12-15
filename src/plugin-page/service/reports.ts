@@ -5,8 +5,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { checkDailyReport } from '../../automation/lib/report-gate.js'
-import { categoriesForDomain, domainOfReportFile } from '../../automation/lib/report-contract.js'
+import { checkDailyReport } from '../../automation/reports/report-gate.js'
+import { categoriesForDomain, domainOfReportFile } from '../../automation/reports/report-contract.js'
 import { ERROR_CODES } from '../contract.js'
 import { pageByCursor, parsePaging } from '../server/paging.js'
 import { badRequest } from '../errors.js'

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextFireAt, previousFireAt, isDue } from '../automation/lib/schedule-calc.js'
-import * as scheduleCalc from '../automation/lib/schedule-calc.js'
+import { nextFireAt, previousFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
+import * as scheduleCalc from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
  * All expectations are absolute UTC instants computed by hand, so the suite

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
-import { apply } from '../automation/index.js'
+import { apply } from '../lib/automation/index.js'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
 process.env.DTI_STORAGE_DIR = _join(_tmp(), 'dti-test-storages-' + process.pid)
@@ -38,7 +38,7 @@ async function fixture() {
 
 test('verify_candidates closes stats and filters duplicate/old items', async () => {
   const f = await fixture()
-  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
   const data = JSON.parse(await readFile(join(f.run, 'verified_items.json'), 'utf8'))
   assert.equal(data.stats.raw, 3)
   assert.equal(data.stats.dup, 1)
@@ -61,7 +61,7 @@ test('lint accepts a valid daily report', async () => {
     '',
     '一段包含具体事实的摘要（[测试媒体](https://example.com)，2026-12-02）。',
   ].join('\n'))
-  const out = execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report], { cwd: ROOT }).toString()
+  const out = execFileSync('python3', [join(ROOT, 'pipeline/lint_report.py'), '--report', report], { cwd: ROOT }).toString()
   assert.ok(out.includes('LINT_OK'))
 })
 
@@ -84,7 +84,7 @@ test('lint rejects tables and horizontal rules', async () => {
   ].join('\n'))
   let status = 0
   try {
-    execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report], { cwd: ROOT, stdio: 'pipe' })
+    execFileSync('python3', [join(ROOT, 'pipeline/lint_report.py'), '--report', report], { cwd: ROOT, stdio: 'pipe' })
   } catch (error) {
     status = error.status
   }
@@ -93,9 +93,9 @@ test('lint rejects tables and horizontal rules', async () => {
 
 test('render_report builds a daily report from analysis and verified items', async () => {
   const f = await fixture()
-  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
   const out = join(f.dir, 'daily.md')
-  execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'daily', '--date', '2026-12-03', '--out', out], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'daily', '--date', '2026-12-03', '--out', out], { cwd: ROOT })
   const text = await readFile(out, 'utf8')
   assert.ok(text.includes('## 📰 情报日报 2026-12-03'))
   assert.ok(text.includes('### 1. 🏭 新事件测试标题'))
@@ -124,15 +124,15 @@ test('lint accepts a valid research report', async () => {
     '#### 下周观察指标',
     '观察内容。',
   ].join('\n'))
-  const out = execFileSync('python3', [join(ROOT, 'tools/lint_report.py'), '--report', report, '--kind', 'research'], { cwd: ROOT }).toString()
+  const out = execFileSync('python3', [join(ROOT, 'pipeline/lint_report.py'), '--report', report, '--kind', 'research'], { cwd: ROOT }).toString()
   assert.ok(out.includes('LINT_OK kind=research'))
 })
 
 test('render_report builds a research report from themes', async () => {
   const f = await fixture()
-  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
   const out = join(f.dir, 'research.md')
-  execFileSync('python3', [join(ROOT, 'tools/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'research', '--period', '2026-12-03', '--out', out], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/render_report.py'), '--analysis', f.analysis, '--verified', join(f.run, 'verified_items.json'), '--kind', 'research', '--period', '2026-12-03', '--out', out], { cwd: ROOT })
   const text = await readFile(out, 'utf8')
   assert.ok(text.includes('## 📰 情报研究 2026-12-03'))
   assert.ok(text.includes('### 1. 🔗 测试主题'))
@@ -141,9 +141,9 @@ test('render_report builds a research report from themes', async () => {
 
 test('build_analysis produces themes from verified items', async () => {
   const f = await fixture()
-  execFileSync('python3', [join(ROOT, 'tools/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/verify_candidates.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
   const analysis = join(f.dir, 'built-analysis.json')
-  execFileSync('python3', [join(ROOT, 'tools/build_analysis.py'), '--verified', join(f.run, 'verified_items.json'), '--out', analysis], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/build_analysis.py'), '--verified', join(f.run, 'verified_items.json'), '--out', analysis], { cwd: ROOT })
   const data = JSON.parse(await readFile(analysis, 'utf8'))
   assert.equal(data.clusters.length, 1)
   assert.ok(data.research_themes.length >= 3)
@@ -151,7 +151,7 @@ test('build_analysis produces themes from verified items', async () => {
 
 test('run_pipeline completes verify-analyze-render-lint', async () => {
   const f = await fixture()
-  execFileSync('python3', [join(ROOT, 'tools/run_pipeline.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  execFileSync('python3', [join(ROOT, 'pipeline/run_pipeline.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
   const manifest = JSON.parse(await readFile(join(f.run, 'run_manifest.json'), 'utf8'))
   assert.equal(manifest.status, 'passed')
   assert.ok(await readFile(join(f.run, 'daily.md'), 'utf8'))
@@ -168,7 +168,7 @@ test('dti_task_create/list use the local task table, never the host schedule', a
     get: () => undefined,
   }
   apply(ctx, {
-    templateDir: join(ROOT, 'automation/templates'),
+    templateDir: join(ROOT, 'templates'),
     workspaceRoot: dir,
     defaultCwd: dir,
     timezone: 'Asia/Shanghai',

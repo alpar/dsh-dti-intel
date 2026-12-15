@@ -10,7 +10,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const data = await import(join(ROOT, 'plugin-page/data.js'))
+const data = await import(join(ROOT, 'lib/plugin-page/server/index.js'))
 const host = await import(join(ROOT, 'plugin-page/index.js'))
 
 function fixture() {

@@ -5,7 +5,7 @@
  * Two real regressions motivated this:
  *   - scripts/ and CHANGELOG.md were missing from "files", so a published
  *     package could not run its own compat check.
- *   - tools/__pycache__/*.pyc leaked into the tarball.
+ *   - pipeline/__pycache__/*.pyc leaked into the tarball.
  */
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -19,12 +19,14 @@ const REQUIRED = [
   'lib/index.js',
   'lib/index.d.ts',
   'lib/automation/index.js',
-  'lib/automation/lib/errors.js',
+  'lib/automation/errors.js',
+  'lib/automation/runs/session-runner.js',
   'lib/plugin-page/index.js',
   'plugin-page/client.js',
   'config-ui/client.js',
-  'config/index.js',
+  'lib/config/index.js',
   'config/plugin-config.schema.json',
+  'pipeline/verify_candidates.py',
   'scripts/check-dsh-compat.mjs',
   'README.md',
   'CHANGELOG.md',

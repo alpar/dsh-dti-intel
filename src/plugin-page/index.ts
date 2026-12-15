@@ -10,12 +10,12 @@ import z from '@deepseek-ai/schemastery'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { notConfigured } from '../automation/lib/errors.js'
-import { openDomainAccess } from '../automation/lib/domain-access.js'
+import { notConfigured } from '../automation/errors.js'
+import { openDomainAccess } from '../automation/storage/domain-access.js'
 import { getRuntimeConfig } from '../config/index.js'
 import { PANEL_ID, PAGE_ROUTE, PLUGIN_NAME } from './contract.js'
 import { createDispatcher, makeAuthorize } from './dispatcher.js'
-import { migrateWorkspaceRecords } from '../automation/lib/workspace-migration.js'
+import { migrateWorkspaceRecords } from '../automation/storage/workspace-migration.js'
 import { createBoardService } from './service/board.js'
 import { createPageContext, type PageHandlerOptions, type PageHandlers } from './service/context.js'
 import { createFeishuHandlers } from './service/feishu.js'
@@ -24,7 +24,7 @@ import { createRunsService } from './service/runs.js'
 import { createSystemService } from './service/system.js'
 import { createTasksService } from './service/tasks.js'
 import { createTemplatesService } from './service/templates.js'
-import type { ResolvedTask } from '../automation/lib/task-model.js'
+import type { ResolvedTask } from '../automation/tasks/task-model.js'
 
 export { PANEL_ID, PAGE_ROUTE }
 export const name = PLUGIN_NAME
@@ -108,17 +108,13 @@ interface WebContext extends PagePluginContext {
 
 type AnyFn = (...args: unknown[]) => unknown
 
-/** Load one automation runtime module, preferring the compiled TS copy. */
+/** Load one compiled automation runtime module used by the page's run path. */
 async function loadAutomation(name: string): Promise<Record<string, AnyFn>> {
-  let lastError: unknown
-  for (const specifier of ['../automation/lib/' + name + '.js', '../../automation/lib/' + name + '.js']) {
-    try {
-      return await import(specifier) as Record<string, AnyFn>
-    } catch (error) {
-      lastError = error
-    }
+  try {
+    return await import('../automation/runs/' + name + '.js') as Record<string, AnyFn>
+  } catch (error) {
+    throw error instanceof Error ? error : new Error('automation module unavailable: ' + name)
   }
-  throw lastError instanceof Error ? lastError : new Error('automation module unavailable: ' + name)
 }
 
 /**

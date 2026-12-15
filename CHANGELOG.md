@@ -2,6 +2,10 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.14] - 2026-12-15
+
+目录与模块按职责域重构，行为不变。借鉴 CapGen 的按能力分域布局，把 `src/automation/lib/` 的 36 个模块拆进 `scheduling/`、`runs/`、`tasks/`、`reports/`、`roles/`、`storage/`，`errors.ts` 与 `i18n.ts` 上移到 `automation/` 顶层。内置模板从 `automation/templates` 提到根 `templates/`，删除根 `automation/` 兼容 shim 层；Python 规范脚本 `tools/` 更名 `pipeline/` 并收编 `schemas/`，与 `src/automation/tools/` 的 TS 工具族区分开。删除测试专用的 `plugin-page/{data,prompt}.js` 与 `config/index.js` shim，`./config` 导出改指向 `lib/config/index.js`。同步 README、CONTRIBUTING、AGENTS、技能与脚本中的路径；旧重构计划与一次性日期报告移入 `docs/archive/`，新增 `docs/README.md` 索引。新增 `docs/layout.md`（目录与代码归属规范），写明模块归属决策、依赖方向、兼容入口与新增目录门槛；架构测试新增职责分域、顶层目录白名单与文档可达性守卫。
+
 ## [1.4.13] - 2026-12-15
 
 深入优化一轮：公共守卫提取、死代码与孤儿样式清理、词条全覆盖。

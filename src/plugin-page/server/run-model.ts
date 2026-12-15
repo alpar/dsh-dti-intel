@@ -3,7 +3,7 @@
  * is deliberately not re-exported by the barrel, so `canonRuns` stays private
  * to the data kernel while both consumers share one normalization rule.
  */
-import { normalizeRunStatus, type RunStatus } from '../../automation/lib/run-status.js'
+import { normalizeRunStatus, type RunStatus } from '../../automation/runs/run-status.js'
 
 /** One run row as written by the runner. Fields stay unknown until normalized. */
 export interface RunLike {

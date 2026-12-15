@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createOwnerLease } from '../lib/automation/lib/owner-lease.js'
+import { createOwnerLease } from '../lib/automation/scheduling/owner-lease.js'
 
 test('only one process owns the schedule, and an expired lease can be taken over', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-owner-'))

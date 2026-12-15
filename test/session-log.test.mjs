@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readLastTurnEndFromLog, sessionsRootFor } from '../lib/automation/lib/session-log.js'
+import { readLastTurnEndFromLog, sessionsRootFor } from '../lib/automation/runs/session-log.js'
 
 test('the sessions root is resolved from the DSH home, not by walking up a data path', () => {
   assert.equal(sessionsRootFor({ DSH_HOME: '/home/u/.dsh' }), '/home/u/.dsh/sessions')

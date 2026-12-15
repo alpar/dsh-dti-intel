@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DTI_ROLE_PRESET_IDS, SIBLING_DENIED_TOOLS, SUBAGENT_WRITE_DENIED_TOOLS,
   roleGuardReasonFor, registerRoleGuard,
-} from '../automation/lib/role-guard.js'
+} from '../lib/automation/roles/role-guard.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 

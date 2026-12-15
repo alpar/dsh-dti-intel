@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { planRunSessionRepair, repairRunSessions, readSessionIndex } from '../automation/lib/run-session-repair.js'
+import { planRunSessionRepair, repairRunSessions, readSessionIndex } from '../lib/automation/runs/run-session-repair.js'
 
 const T = (iso) => Date.parse(iso)
 

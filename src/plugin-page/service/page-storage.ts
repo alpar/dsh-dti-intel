@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { readSessionIndex, repairRunSessions } from '../../automation/lib/run-session-repair.js'
+import { readSessionIndex, repairRunSessions } from '../../automation/runs/run-session-repair.js'
 
 import { listReports, type ReportRow } from '../server/index.js'
 
