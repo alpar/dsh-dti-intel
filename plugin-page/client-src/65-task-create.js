@@ -133,22 +133,113 @@
       return String(row.id) === defaultWorkspaceId ? text + '（' + t('defaultTag') + '）' : text;
     };
 
-    const field = (label, node, note) => h('label', { className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, label, note ? h('span', { className: 'dti-count' }, note) : null),
-      node);
-
+    // The same bounds the config page shows; the server clamps anyway.
     const limitFields = [
-      ['runTimeoutMinutes', t('runTimeout')], ['idleTimeoutMinutes', t('idleTimeout')],
-      ['maxSteps', t('maxSteps')], ['maxToolCalls', t('maxToolCalls')],
-    ].map(([key, label]) => h('label', { key, className: 'dti-field' },
-      h('span', { className: 'dti-field-label' }, label),
+      ['runTimeoutMinutes', t('runTimeout'), 5, 120], ['idleTimeoutMinutes', t('idleTimeout'), 1, 30],
+      ['maxSteps', t('maxSteps'), 100, 2000], ['maxToolCalls', t('maxToolCalls'), 100, 5000],
+    ].map(([key, label, min, max]) => h('label', { key, className: 'dti-field' },
+      h('span', { className: 'dti-field-label' }, label,
+        h('span', { className: 'dti-count' }, min + '–' + max)),
       h('input', {
-        className: 'dti-input', type: 'number', value: limits[key],
+        className: 'dti-input', type: 'number', value: limits[key], min, max,
         onChange: event => setLimits(current => ({ ...current, [key]: Number(event.target.value) })),
       })));
 
     const titleError = errorFor('title');
     const instructionError = errorFor('instruction');
+
+    // The dialog mirrors the config page: same field shell, same two-column
+    // split (instruction left, execution picks and trigger right), same
+    // components. Title and category share the first row there too.
+    const titleField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' },
+        t('taskTitle'),
+        h('span', { className: 'dti-count' }, String(title.length) + '/120')),
+      h('input', {
+        className: 'dti-input', value: title, maxLength: 120,
+        placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
+        'aria-invalid': titleError ? 'true' : undefined,
+        onChange: event => setTitle(event.target.value),
+        onBlur: () => touch('title'),
+      }),
+      titleError ? h('span', { className: 'dti-field-error', role: 'alert' }, titleError) : null);
+
+    const categoryField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' }, t('categoryField')),
+      h('select', {
+        className: 'dti-select dti-select-block', value: category,
+        onChange: event => setCategory(event.target.value),
+      },
+      Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))));
+
+    const descriptionField = h('label', { className: 'dti-field' },
+      h('span', { className: 'dti-field-label' },
+        t('descriptionField'),
+        h('span', { className: 'dti-count' }, String(description.length) + '/500')),
+      h('textarea', {
+        className: 'dti-textarea dti-textarea-sm', rows: 1, value: description, maxLength: 500,
+        placeholder: t('descriptionPlaceholder'),
+        onChange: event => setDescription(event.target.value),
+      }));
+
+    // The config page edits the order in a plain-text editor inside a rounded
+    // shell; the dialog uses the same editor so a paste behaves the same way.
+    const promptField = h('div', { className: 'dti-field dti-field-grow' },
+      h('span', { className: 'dti-field-label' }, t('instructionField')),
+      h('div', { className: 'dti-promptbox', 'data-invalid': instructionError ? 'true' : undefined },
+        h(PlainTextEditor, {
+          className: 'dti-prompt-editor', value: instruction,
+          placeholder: t('instructionPlaceholder'), ariaLabel: t('instructionField'),
+          invalid: instructionError ? true : undefined,
+          onChange: next => setInstruction(next),
+          onBlur: () => touch('instruction'),
+        })),
+      instructionError ? h('span', { className: 'dti-field-error', role: 'alert' }, instructionError) : null);
+
+    // Same row as the config page: workspace and mode side by side.
+    const workspaceFields = h('div', { className: 'dti-field-row' },
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('workspace')),
+        h('select', {
+          className: 'dti-select dti-select-block', value: workspace,
+          onChange: event => {
+            const hit = workspaceRows.find(row => String(row.id) === event.target.value);
+            workspaceTouched.current = true;
+            setWorkspace(event.target.value);
+            setWorkspaceTitle(hit ? String(hit.title || hit.path || '') : '');
+          },
+        },
+        h('option', { value: '' }, t('followDefault')),
+        workspaceRows.map(row => h('option', { key: String(row.id), value: String(row.id) }, workspaceOptionLabel(row))))),
+      h('label', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('mode')),
+        h('select', {
+          className: 'dti-select dti-select-block', value: mode,
+          onChange: event => setMode(event.target.value),
+        },
+        modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
+          modeTitle(row.id, row.title))))));
+
+    // Shared with the config page: the trigger card is the same component, so
+    // both surfaces read identically and only one place changes.
+    const triggerCard = h('div', { className: 'dti-form-card' },
+      h('div', { className: 'dti-field' },
+        h('span', { className: 'dti-field-label' }, t('trigger')),
+        h(TriggerEditor, { freq, time, timeZone, weekdays, dayOfMonth, patch: patchTrigger, disabled: busy })));
+
+    const limitsField = h('details', { className: 'dti-advanced' },
+      h('summary', { className: 'dti-field-label' }, t('advanced')),
+      h('div', { className: 'dti-limit-grid' }, limitFields));
+
+    const notifyRows = [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
+      ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
+      h('div', { key, className: 'dti-notify-row' },
+        h('span', { className: 'dti-notify-label' }, label),
+        h(Switch, {
+          checked: notify[key] === true,
+          onChange: value => setNotify(current => ({ ...current, [key]: value })),
+          label,
+        })));
 
     return h('div', {
       className: 'dti-modal-backdrop',
@@ -158,70 +249,17 @@
       h('div', { className: 'dti-modal-head' },
         h('h2', { className: 'dti-detail-title' }, t('newTaskTitle')),
         h(UiButton, { className: 'dti-btn dti-btn-sm', type: 'button', onClick: onClose, 'aria-label': t('cancel') }, '×')),
-      h('div', { className: 'dti-modal-headline', 'data-invalid': titleError ? 'true' : undefined },
-        h(KindIcon, { category, size: 'lg' }),
-        h('input', {
-          className: 'dti-input dti-modal-title', value: title, maxLength: 120,
-          placeholder: t('titlePlaceholder'), 'aria-label': t('taskTitle'),
-          'aria-invalid': titleError ? 'true' : undefined,
-          onChange: event => setTitle(event.target.value),
-          onBlur: () => touch('title'),
-        })),
-      titleError ? h('span', { className: 'dti-field-error', role: 'alert' }, titleError) : null,
-      field(t('descriptionField'), h('input', {
-        className: 'dti-input', value: description, maxLength: 500,
-        placeholder: t('descriptionPlaceholder'),
-        onChange: event => setDescription(event.target.value),
-      }), String(description.length) + '/500'),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('trigger')),
-        h(TriggerEditor, { freq, time, timeZone, weekdays, dayOfMonth, patch: patchTrigger, disabled: busy })),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('instructionField')),
-        h('textarea', {
-          className: 'dti-textarea', rows: 8, value: instruction,
-          placeholder: t('instructionPlaceholder'),
-          'aria-invalid': instructionError ? 'true' : undefined,
-          onChange: event => setInstruction(event.target.value),
-          onBlur: () => touch('instruction'),
-        }),
-        h('div', { className: 'dti-prompt-toolbar' },
-          h('span', null, t('workspace')),
-          h('select', {
-            className: 'dti-select', value: workspace,
-            onChange: event => {
-              const hit = workspaceRows.find(row => String(row.id) === event.target.value);
-              workspaceTouched.current = true;
-              setWorkspace(event.target.value);
-              setWorkspaceTitle(hit ? String(hit.title || hit.path || '') : '');
-            },
-          },
-          h('option', { value: '' }, t('followDefault')),
-          workspaceRows.map(row => h('option', { key: String(row.id), value: String(row.id) }, workspaceOptionLabel(row)))),
-          h('span', null, t('categoryField')),
-          h('select', { className: 'dti-select', value: category, onChange: event => setCategory(event.target.value) },
-            Object.keys(cats).map(key => h('option', { key, value: key }, cats[key]))),
-          h('span', null, t('mode')),
-          h('select', { className: 'dti-select', value: mode, onChange: event => setMode(event.target.value) },
-            modeOptions.map(row => h('option', { key: String(row.id), value: String(row.id) },
-              modeTitle(row.id, row.title))))),
-        instructionError ? h('span', { className: 'dti-field-error', role: 'alert' }, instructionError) : null),
-      h('details', { className: 'dti-advanced' },
-        h('summary', { className: 'dti-field-label' }, t('advanced')),
-        h('div', { className: 'dti-limit-grid' }, limitFields),
-        h('p', { className: 'dti-empty-hint' }, t('tasksHint'))),
-      h('div', { className: 'dti-modal-section' },
-        h('span', { className: 'dti-field-label' }, t('notifySection')),
-        [['inApp', t('notifyInApp')], ['onFailure', t('notifyOnFailure')],
-          ['onSuccess', t('notifyOnSuccess')], ['feishu', t('notifyFeishu')]].map(([key, label]) =>
-          h('div', { key, className: 'dti-notify-row' },
-            h('span', { className: 'dti-notify-label' }, label),
-            h(Switch, {
-              checked: notify[key] === true,
-              onChange: value => setNotify(current => ({ ...current, [key]: value })),
-              label,
-            }))),
-        h('p', { className: 'dti-empty-hint' }, t('notifyHint'))),
+      h('div', { className: 'dti-form-grid' },
+        h('div', { className: 'dti-form-headrow' }, titleField, categoryField),
+        h('div', { className: 'dti-form-span' }, descriptionField),
+        h('div', { className: 'dti-form-split' },
+          promptField,
+          h('div', { className: 'dti-form-side' }, workspaceFields, triggerCard)),
+        h('div', { className: 'dti-form-span' }, limitsField)),
+      h('div', { className: 'dti-form-section' },
+        h('div', { className: 'dti-section-label' }, t('notifySection')),
+        notifyRows,
+        notify.feishu ? h('div', { className: 'dti-form-note' }, t('notifyFeishuHint')) : null),
       error ? h('div', { className: 'dti-action-error', role: 'alert' }, error) : null,
       h('div', { className: 'dti-modal-actions' },
         h(UiButton, { className: 'dti-btn', type: 'button', onClick: onClose, disabled: busy }, t('cancel')),

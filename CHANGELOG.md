@@ -2,6 +2,10 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.4] - 2026-12-15
+
+新建任务弹框改成与任务配置页同一套排版与组件：标题与任务分类同排、任务说明整行、任务指令用配置页的 `PlainTextEditor` 外壳配工作区/模式/触发器右栏、高级设置与通知沿用配置页样式，弹框宽度从 640px 加到 940px，使右栏宽度与配置页侧栏对齐。标题词条由「新建情报任务」改为「新建任务」。触发器卡片里时间控件移到时区之后（弹框与配置页共用 `48-trigger.js`，两处一起生效），并去掉节奏组的固定 270px 宽度——它会在大卡片里把时钟顶出卡片边界。工作区与模式仍是并排两列，列宽从均分改为 1.3:1，让最长的工作区名完整显示。弹框遮罩由 `position: fixed` 改为相对 `.dti-page` 的 `absolute`，此前它按整窗居中，在有左侧栏时看起来偏左。
+
 ## [1.4.3] - 2026-12-14
 
 清掉重构遗留的死代码与误提交的运行产物。删除整块无人引用的旧编排模块 `subagent-orchestrator`（连同它的 12 项测试与顶层兼容 shim），以及 `workspace-root.ts`、`jsonDomainExists`、`listReportsAcross`、`cadenceLabel`、`renderTemplateBody` 等零引用导出与 `captureAgent` 整条死链。`tsconfig.json` 打开 `noUnusedLocals` / `noUnusedParameters`，此后未使用的导入与变量会直接构建失败。`.dsh-run-errors` 里两个被误提交的历史运行日志退出 git 跟踪（该目录本就写在 `.gitignore`），`automation/lib/dedup.js` 与 `runner.js` 两个目标已不存在的 shim 一并删除。文档同步：占位符清单补齐 `issue` / `issueNo` / `workspaceRoot` 并清掉已废弃的 `pipelineRoot` 写法，内置模板数改 14，README 测试数与失效的故障排查项更新，`report-format-and-error-pipeline.md` 补上 `REPORT_FORM_RULES` 与期号函数。

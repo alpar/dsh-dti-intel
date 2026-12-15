@@ -106,7 +106,11 @@
        the screen edge, while the head and the content keep a centred 1080px
        column. The report detail is the exception — it reads as one document,
        so its scroll stays on the narrow column (see .dti-page-narrow). */
-    .dti-page { display: flex; flex-direction: column; gap: 0; height: 100%; min-height: 0; box-sizing: border-box; width: 100%; }
+    .dti-page { display: flex; flex-direction: column; gap: 0; height: 100%; min-height: 0; box-sizing: border-box; width: 100%;
+      /* The dialog backdrop is absolute inside this box, so the dialog centres
+         on the page column instead of the whole window (the host sidebar made
+         a window-centred dialog read as shifted left). */
+      position: relative; }
     /* Title + nav header stays put; only the body beneath it scrolls. */
     .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin; overscroll-behavior: contain; }
@@ -561,20 +565,18 @@
     .dti-running-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
     @media (prefers-reduced-motion: reduce) { .dti-live-dot { animation: none; } }
     @keyframes dti-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } }
-    .dti-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    .dti-modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.35);
       display: flex; align-items: center; justify-content: center; z-index: 60; padding: 24px; }
     .dti-modal { background: var(--dti-card); border-radius: var(--dti-radius-panel); padding: 20px;
       width: min(560px, 100%); max-height: 86vh; overflow: auto;
       display: flex; flex-direction: column; gap: 12px;
       border: 0.5px solid var(--dti-border); }
     .dti-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .dti-modal-new { width: min(640px, 100%); }
-    .dti-modal-title { flex: 1; font-size: 15px; font-weight: 600; }
+    /* The create dialog carries the config page's two-column form, so it takes
+       the width that gives its side column the same 446px the config page has;
+       a narrower dialog clips long workspace titles inside the select. */
+    .dti-modal-new { width: min(940px, 100%); }
     .dti-modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
-    .dti-modal-headline { display: flex; align-items: center; gap: 10px; }
-    .dti-modal-section { display: flex; flex-direction: column; gap: 6px; }
-    .dti-modal-content, .dti-modal-form { display: flex; flex-direction: column; gap: 12px; }
-    .dti-prompt-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--dti-text-dim); }
     .dti-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
     .dti-skeleton-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-card);

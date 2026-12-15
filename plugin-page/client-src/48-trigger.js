@@ -43,9 +43,10 @@
 
   /**
    * The trigger card: two rows, label inline with its control. Row one holds the
-   * cadence (with weekly days or a monthly day when needed) and the clock; row
-   * two holds the time zone. Shared by the task config page and the new-task
-   * dialog so both read the same and only one place changes.
+   * cadence (with weekly days or a monthly day when needed); row two holds the
+   * time zone and then the clock, which reads as "where, then when". Shared by
+   * the task config page and the new-task dialog so both read the same and only
+   * one place changes.
    */
   function TriggerEditor({ freq, time, timeZone, weekdays, dayOfMonth, patch, disabled }) {
     const freqLabel = t(freq === 'daily' ? 'freqDaily' : freq === 'weekly' ? 'freqWeekly'
@@ -122,7 +123,14 @@
         h('div', { className: 'dti-trig-pair' },
           freqMenu,
           freq === 'weekly' ? weekMenu : null,
-          freq === 'monthly' ? dayMenu : null),
+          freq === 'monthly' ? dayMenu : null)),
+      h('div', { className: 'dti-trig-row' },
+        h(TriggerMenu, {
+          label: t('timeZone'),
+          display: timeZone,
+          options: TIMEZONES.map(zone => ({ value: zone, label: zone, checked: zone === timeZone })),
+          onPick: value => patch({ timeZone: value }),
+        }),
         h('div', { className: 'dti-trig-clock' },
           h('div', { className: 'dti-trig-field' },
             h('span', { className: 'dti-trig-label' }, t('timeLabel')),
@@ -130,13 +138,5 @@
               className: 'dti-input dti-input-time dti-trig-time', type: 'time', value: time,
               disabled: disabled === true,
               onChange: event => patch({ time: event.target.value }),
-            })))),
-      h('div', { className: 'dti-trig-row' },
-        h(TriggerMenu, {
-          label: t('timeZone'),
-          display: timeZone,
-          options: TIMEZONES.map(zone => ({ value: zone, label: zone, checked: zone === timeZone })),
-          onPick: value => patch({ timeZone: value }),
-        })));
+            })))));
   }
-

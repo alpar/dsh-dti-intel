@@ -227,7 +227,6 @@
        control takes a red ring so the eye lands on the right field. */
     .dti-field-error { font-size: 11.5px; line-height: 17px; color: var(--dti-err); }
     .dti-input[aria-invalid="true"], .dti-textarea[aria-invalid="true"] { border-color: var(--dti-err); }
-    .dti-modal-headline[data-invalid="true"] .dti-input { border-color: var(--dti-err); }
     /* The form reads in two columns: what the task is on the left, when it runs
        on the right. One long column buried the trigger settings. */
     /* Rows, not columns: title/category, then the description across, then the
@@ -351,7 +350,10 @@
     .dti-form-headrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
       gap: 12px; align-items: start; }
     /* Workspace and mode share one row, each half width, with no card frame. */
-    .dti-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    /* Workspace and mode share one row. The workspace column is a little wider
+       because the longest workspace title needs ~198px, which an even split
+       cannot give inside the 446px side card. */
+    .dti-field-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; align-items: start; }
     /* Trigger card: two rows, each label inline with its control, a hairline
        between the rows. The first two controls share one fixed-width group so
        they stay aligned whatever the cadence is. */
@@ -360,7 +362,9 @@
       background: var(--dti-surface); border: 0.5px solid var(--dti-border); }
     .dti-trig-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .dti-trig-row + .dti-trig-row { border-top: 0.5px solid var(--dti-line-soft); padding-top: 10px; }
-    .dti-trig-pair { display: flex; align-items: center; gap: 10px; width: 270px; flex: none; min-width: 0; }
+    /* The cadence group sizes to its own controls: a fixed width pushed the
+       clock past the card edge once the dialog narrowed the column. */
+    .dti-trig-pair { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .dti-trig-clock { margin-left: auto; }
     .dti-trig-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .dti-trig-label { color: var(--dti-text-mute); font-size: 12px; white-space: nowrap; flex: none; }

@@ -734,7 +734,10 @@ test('category icons are shared across reports, tasks, templates and details', a
   assert.ok(page.includes('h(KindIcon, { category }'), 'report cards')
   assert.ok(page.includes('h(KindIcon, { category: taskCategory(task)'), 'task rows and task detail')
   assert.ok(page.includes('h(KindIcon, { category: taskCategory(tpl)'), 'template cards')
-  assert.ok(page.includes('h(KindIcon, { category, size: \'lg\' })'), 'new task dialog')
+  // The create dialog borrows the config page's form rather than drawing a
+  // category icon of its own; the shared icon stays on the read surfaces above.
+  assert.ok(page.includes("h('div', { className: 'dti-form-headrow' }, titleField, categoryField)"),
+    'new task dialog reuses the config head row')
   // A template card must not fall back to a cadence field the row does not
   // carry: that painted every template tile daily-blue regardless of cadence.
   assert.equal(page.includes('tpl.cadence'), false, 'template cards read the row category, not a missing cadence field')
