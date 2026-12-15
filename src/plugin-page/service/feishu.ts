@@ -172,7 +172,7 @@ export function createFeishuHandlers(ctx: PageContext): PageHandlers {
       const picked = reportForTask(indexed, taskId)
       const newest = picked.row
       if (newest === undefined) {
-        request.json(400, { ok: false, code: 'NO_REPORT', error: 'NO_REPORT', message: '没有可推送的报告' })
+        request.json(400, { ok: false, code: 'no_report', error: 'no_report' })
         return
       }
       const reportRoot = newest.workspacePath ? join(String(newest.workspacePath), 'reports') : ctx.reportRoot
@@ -199,10 +199,12 @@ export function createFeishuHandlers(ctx: PageContext): PageHandlers {
         request.json(200, withReport)
         return
       }
+      // The code travels; the sentence belongs to the client's copy table. The
+      // send script's own message is machine text and stays in `details`.
       request.json(400, {
         ...withReport,
-        error: String(result.code || 'SEND_FAILED'),
-        message: String(result.message || '飞书测试推送失败'),
+        error: String(result.code || 'send_failed').toLowerCase(),
+        ...(result.message ? { details: String(result.message) } : {}),
       })
     },
   }

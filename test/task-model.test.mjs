@@ -55,6 +55,19 @@ test('normalizeTrigger keeps only cadence-relevant fields', () => {
   assert.equal(monthly.dayOfMonth, 31)
 })
 
+test('a once trigger stays once instead of becoming a daily task', () => {
+  // `schedule-calc` derives a one-shot fire from `date`; normalizing it to
+  // `daily` made the task run every day, which is a silent misfire.
+  const once = normalizeTrigger({ cadence: 'once', time: '09:00', date: '2026-12-20' })
+  assert.equal(once.cadence, 'once', 'once must survive normalization')
+  assert.equal(once.date, '2026-12-20', 'the fire day rides along')
+  assert.equal(once.weekdays, undefined, 'once carries no weekly fields')
+  // A malformed day is dropped rather than stored as garbage.
+  assert.equal(normalizeTrigger({ cadence: 'once', time: '09:00', date: '12/20' }).date, undefined)
+  // Unknown cadences still fall back to daily.
+  assert.equal(normalizeTrigger({ cadence: 'bogus' }).cadence, 'daily')
+})
+
 test('validateWire reports required fields and unknown category', () => {
   const issues = validateWire({ title: '', instruction: '', category: 'bogus' })
   assert.ok(issues.title)

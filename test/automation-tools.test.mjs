@@ -92,7 +92,7 @@ test('session runner stays within the 600-line budget', async () => {
 test('session-runner support module carries the extracted helpers', async () => {
   const source = await sourceOf('lib/session-runner-support.ts')
   assert.ok(source.length > 0, 'session-runner-support.ts must exist')
-  for (const helper of ['makeRunId', 'workspaceFor', 'syncRunArtifacts', 'sessionTitle', 'writeLiveRun', 'writeTerminalRun']) {
+  for (const helper of ['makeRunId', 'workspaceFor', 'sessionTitle', 'writeLiveRun', 'writeTerminalRun']) {
     assert.ok(source.includes(helper), 'support module must export helper: ' + helper)
   }
   const main = await sourceOf('lib/session-runner.ts')

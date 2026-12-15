@@ -250,7 +250,7 @@ test('/board is empty-safe on a fresh pipeline root', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('feishu test route reports NO_REPORT when no report exists', async () => {
+test('feishu test route reports no_report when no report exists', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {
     const handler = createPageHandler({ workspaceRoot: dir })
@@ -258,7 +258,9 @@ test('feishu test route reports NO_REPORT when no report exists', async () => {
     await handler(req('POST', '/dti-page/feishu/test', {}), response)
     assert.equal(response.statusCode, 400)
     const body = JSON.parse(response.body)
-    assert.equal(body.code, 'NO_REPORT')
+    assert.equal(body.code, 'no_report')
+    // The server sends a code only; the sentence lives in the client copy table.
+    assert.equal(body.message, undefined, 'no sentence from the server')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

@@ -185,7 +185,7 @@ test('run fails closed when no runner is bound', async () => {
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test('syncTemplate re-applies the template while keeping the task state', async () => {
+test('syncTemplate keeps real edits while re-applying the template and its state', async () => {
   const h = await harness()
   const builtin = await h.svc.enableTemplate('daily-news')
   await h.svc.patch(builtin.id, { title: '改过的标题', instruction: '改过的指令' })
@@ -193,11 +193,32 @@ test('syncTemplate re-applies the template while keeping the task state', async 
   const changed = await h.svc.get(builtin.id)
   assert.equal(changed.title, '改过的标题')
   const synced = await h.svc.syncTemplate(builtin.id)
-  assert.equal(synced.title, '数字孪生情报日报', 'title comes from the template again')
-  assert.equal(synced.instruction, '生成当日日报')
+  // A real edit is a decision: syncing used to throw it away and keep only the
+  // workspace, so one click silently reverted a rewritten title or order.
+  assert.equal(synced.title, '改过的标题', 'a rewritten title survives the sync')
+  assert.equal(synced.instruction, '改过的指令', 'a rewritten order survives the sync')
   assert.equal(synced.state, 'paused', 'sync does not change active/dormant state')
-  assert.deepEqual((await h.store.get(builtin.id)).overrides, {})
   assert.equal((await h.svc.list()).length, 1, 'synced task stays in the task list')
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test('syncTemplate drops overrides that only copy the template default', async () => {
+  // The point of the sync is that a shipped template fix reaches the task. An
+  // override equal to the definition carries no intent, so it must not shadow
+  // the new definition; anything actually changed stays.
+  const h = await harness()
+  const builtin = await h.svc.enableTemplate('daily-news')
+  const definition = await h.svc.get(builtin.id)
+  await h.svc.patch(builtin.id, {
+    title: definition.title,
+    description: '自己改过的说明',
+  })
+  const synced = await h.svc.syncTemplate(builtin.id)
+  assert.equal(synced.title, definition.title, 'a copy of the default resolves through the definition')
+  assert.equal(synced.description, '自己改过的说明', 'the real edit is kept')
+  const overrides = (await h.store.get(builtin.id)).overrides || {}
+  assert.equal(overrides.title, undefined, 'a copy of the default is not stored as an override')
+  assert.equal(overrides.description, '自己改过的说明')
   await rm(h.dir, { recursive: true, force: true })
 })
 
@@ -270,5 +291,25 @@ test('syncTemplate refuses custom tasks', async () => {
     trigger: { cadence: 'daily', time: '08:00' },
   })
   await assert.rejects(() => h.svc.syncTemplate(custom.id), err => err.code === 'INVALID_ORIGIN')
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test('create drops unknown wire fields instead of storing them', async () => {
+  // The create path used to spread the raw wire into `custom`, so any stray key
+  // landed in the record and sat there until a later rename made it active.
+  const h = await harness()
+  const task = await h.svc.create({
+    title: '白名单测试', instruction: '只做这件事', category: 'daily',
+    trigger: { cadence: 'daily', time: '08:00' },
+    bogusField: 'must not persist',
+    anotherOne: { nested: true },
+  })
+  const row = await h.store.get(task.id)
+  const custom = row && typeof row === 'object' ? row.custom : undefined
+  assert.ok(custom !== undefined, 'a custom task stores its fields')
+  assert.equal(custom.bogusField, undefined, 'an unknown key must not be stored')
+  assert.equal(custom.anotherOne, undefined, 'nor a nested unknown key')
+  assert.equal(custom.title, '白名单测试', 'known fields still land')
+  assert.equal(custom.instruction, '只做这件事')
   await rm(h.dir, { recursive: true, force: true })
 })

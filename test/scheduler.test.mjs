@@ -228,6 +228,35 @@ test('own mode will not fire a task that already holds a live run lease', async 
   assert.deepEqual(scheduler.status().runningTaskIds, ['t1'])
 })
 
+test('tick does not wait for a run: a long run must not stall later tasks', async () => {
+  // Awaiting runTask inside the tick loop held `state.ticking` for the whole
+  // run, so every later tick was skipped and the other tasks in the batch
+  // missed their fire instant. Dispatch must return as soon as the run starts.
+  const { log } = captureLog()
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const started = []
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
+    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    runTask: (task) => { started.push(task.id); return gate.then(() => ({ runId: 'run-slow' })) },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.fired, 1)
+  assert.deepEqual(started, ['t1'], 'the run started')
+  // The run has not settled yet, so the lease must still guard the task.
+  assert.deepEqual(scheduler.status().runningTaskIds, ['t1'], 'the in-flight run keeps its lease')
+  assert.equal(scheduler.status().ticking, false, 'the tick is already finished')
+  release()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(scheduler.status().runningTaskIds, [], 'the lease clears once the run settles')
+})
+
 test('own mode reclaims a stale lease and fires the task', async () => {
   const { entries, log } = captureLog()
   let runCalls = 0
