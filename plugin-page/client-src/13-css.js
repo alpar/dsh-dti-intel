@@ -349,23 +349,19 @@
     /* Header row: title beside category; schedule lives in the trigger card. */
     .dti-form-headrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
       gap: 12px; align-items: start; }
-    /* Workspace and mode share one row, each half width, with no card frame. */
-    /* Workspace and mode share one row. The workspace column is a little wider
-       because the longest workspace title needs ~198px, which an even split
-       cannot give inside the 446px side card. */
+    /* Workspace and mode share one row; the workspace column is wider because
+       the longest workspace title needs ~198px. */
     .dti-field-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; align-items: start; }
-    /* Trigger card: two rows, each label inline with its control, a hairline
-       between the rows. The first two controls share one fixed-width group so
-       they stay aligned whatever the cadence is. */
+    /* Trigger card: two rows, each label inline with its control. */
     .dti-trig-card { display: flex; flex-direction: column; gap: 10px;
       padding: 10px 12px; border-radius: 12px;
       background: var(--dti-surface); border: 0.5px solid var(--dti-border); }
     .dti-trig-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .dti-trig-row + .dti-trig-row { border-top: 0.5px solid var(--dti-line-soft); padding-top: 10px; }
-    /* The cadence group sizes to its own controls: a fixed width pushed the
-       clock past the card edge once the dialog narrowed the column. */
     .dti-trig-pair { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .dti-trig-clock { margin-left: auto; }
+    /* Time first, then the time zone pushed right. */
+    .dti-trig-clock { flex: none; }
+    .dti-trig-zone { margin-left: auto; }
     .dti-trig-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .dti-trig-label { color: var(--dti-text-mute); font-size: 12px; white-space: nowrap; flex: none; }
     .dti-trig-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px;
@@ -375,8 +371,7 @@
     .dti-trig-btn:hover { border-color: var(--dti-brand); }
     .dti-trig-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--dti-brand) 22%, transparent);
       outline-offset: 0; border-color: var(--dti-brand); }
-    /* The value sizes to its label: a fixed 150px cap clipped longer picks such
-       as a custom weekday set or a long time-zone name. */
+    /* Values size to their label; a fixed cap clipped long weekday picks. */
     .dti-trig-value { white-space: nowrap; }
     .dti-trig-caret { color: var(--dti-text-mute); font-size: 11px; flex: none; }
     .dti-trig-time { width: 118px; }
@@ -385,6 +380,7 @@
       .dti-trig-row { flex-wrap: wrap; }
       .dti-trig-pair { width: 100%; }
       .dti-trig-clock { margin-left: 0; }
+      .dti-trig-zone { margin-left: 0; }
     }
     .dti-tpl-section { display: flex; flex-direction: column; gap: 8px; }
     /* 12-month activity calendar: a wide panel with a weekday gutter on the
