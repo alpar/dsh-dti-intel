@@ -112,12 +112,6 @@
     return '$' + (n >= 0.001 ? n.toFixed(3) : n.toFixed(4));
   }
 
-  function formatCny(value) {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return '';
-    return '¥' + n.toFixed(2);
-  }
-
   /**
    * Money in whichever currency dsh-cost-meter is configured for: its symbol
    * and decimals come from that plugin's own config, so the page matches it

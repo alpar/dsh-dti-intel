@@ -20,6 +20,7 @@
  * by test/role-guard.test.mjs (both must list the same six roles).
  */
 import { hasAutomationSession } from './automation-sessions.js'
+import { isObjectLike } from '../../shared/guards.js'
 
 export const DTI_ROLE_PRESET_IDS = [
   'dti-collector-cn',
@@ -44,10 +45,6 @@ export const UNATTENDED_SHELL_TOOLS = ['bash', 'pwsh', 'run_code'] as const
 
 const ROLE_SET: ReadonlySet<string> = new Set(DTI_ROLE_PRESET_IDS)
 const installedRoots = new WeakSet<object>()
-
-interface RecordLike {
-  [key: string]: unknown
-}
 
 interface AgentLike {
   ctx?: unknown
@@ -81,10 +78,6 @@ export interface GuardContextLike {
   effect?: (fn: () => unknown, label?: string) => unknown
 }
 
-function isRecord(value: unknown): value is RecordLike {
-  return typeof value === 'object' && value !== null
-}
-
 /**
  * Shared key for the "install once per application" registrations.
  *
@@ -97,14 +90,14 @@ function isRecord(value: unknown): value is RecordLike {
  * shape.
  */
 export function installScopeOf(ctx: unknown, shared?: unknown): object | undefined {
-  if (!isRecord(ctx)) return undefined
+  if (!isObjectLike(ctx)) return undefined
   try {
     const root = (ctx as { root?: unknown }).root
-    if (isRecord(root)) return root
+    if (isObjectLike(root)) return root
   } catch {
     // Cordis 4: `root` is a symbol key, not a readable property.
   }
-  return isRecord(shared) ? shared : ctx
+  return isObjectLike(shared) ? shared : ctx
 }
 
 function presetClaim(ctx: GuardContextLike | undefined, agent: unknown): string | undefined {
@@ -114,7 +107,7 @@ function presetClaim(ctx: GuardContextLike | undefined, agent: unknown): string 
   } catch {
     return undefined
   }
-  if (!isRecord(presets) || typeof presets.composedPreset !== 'function') return undefined
+  if (!isObjectLike(presets) || typeof presets.composedPreset !== 'function') return undefined
   try {
     const claim = (presets as PresetServiceLike).composedPreset!((agent as AgentLike | undefined)?.ctx)
     return typeof claim === 'string' ? claim : undefined
@@ -142,14 +135,14 @@ function activationClaim(ctx: GuardContextLike | undefined, agent: unknown): str
   } catch {
     return undefined
   }
-  if (!isRecord(subagents) || typeof subagents.namesOf !== 'function') return undefined
+  if (!isObjectLike(subagents) || typeof subagents.namesOf !== 'function') return undefined
   let names: unknown
   try {
     names = (subagents as SubagentServiceLike).namesOf!(agent)
   } catch {
     return undefined
   }
-  const self = isRecord(names) ? names.self : names
+  const self = isObjectLike(names) ? names.self : names
   return addressSegment(self)
 }
 
@@ -168,8 +161,8 @@ export function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): 
 
 /** Session id behind a tool call, when the host exposes one. */
 function sessionIdOf(agent: unknown): string | undefined {
-  const session = isRecord(agent) ? agent.session : undefined
-  const id = isRecord(session) ? session.id : undefined
+  const session = isObjectLike(agent) ? agent.session : undefined
+  const id = isObjectLike(session) ? session.id : undefined
   return typeof id === 'string' && id.length > 0 ? id : undefined
 }
 
@@ -190,7 +183,7 @@ export function unattendedGuardReasonFor(execution: ToolExecutionLike): string |
       + '并在最终答复开头写明「需要用户确认」的缺口。'
   }
   if ((UNATTENDED_SHELL_TOOLS as readonly string[]).includes(name)) {
-    const args = isRecord(execution?.arguments) ? execution.arguments : undefined
+    const args = isObjectLike(execution?.arguments) ? execution.arguments : undefined
     if (args?.sandbox_permissions !== undefined || args?.justification !== undefined) {
       return '无人值守运行不能申请沙箱提权：请只读执行，缺文件或权限时如实说明。'
     }
@@ -231,7 +224,7 @@ export function registerRoleGuard(ctx: GuardContextLike | undefined): boolean {
   }
   const scope = installScopeOf(ctx, tools)
   if (!scope || installedRoots.has(scope)) return false
-  if (!isRecord(tools) || typeof tools.guard !== 'function') return false
+  if (!isObjectLike(tools) || typeof tools.guard !== 'function') return false
   const reason = roleGuardReasonFor(ctx)
   const install = (): (() => void) | undefined => {
     try {

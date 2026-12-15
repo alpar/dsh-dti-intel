@@ -30,6 +30,7 @@ import { notConfigured } from './lib/errors.js'
 import { translator, resolveLocale } from './lib/i18n.js'
 import { getRuntimeConfig, taskSettingsFromRuntime } from '../config/index.js'
 import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js'
+import { isObjectLike, messageOf } from '../shared/guards.js'
 
 export interface AutomationRuntime {
   deps: ToolDeps
@@ -62,18 +63,6 @@ export interface AutomationRuntime {
 }
 
 type AutomationTask = TaskRecord
-
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-function messageOf(error: unknown): string {
-  if (isObjectLike(error)) {
-    const message = error.message
-    if (message) return String(message)
-  }
-  return String(error)
-}
 
 /** Service lookup that also tolerates hosts where `ctx.get` is absent. */
 function serviceOf(ctx: PluginContext, name: string): unknown {

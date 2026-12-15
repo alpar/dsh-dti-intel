@@ -154,23 +154,6 @@
   // calendar as the 28th, which the scheduler already handles.
   const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 
-  /**
-   * Day-of-month label. 月初/月中 are day 1 and day 15 rather than separate
-   * values — the trigger only stores a number or 'last' — so they are named on
-   * those rows instead of being duplicated as same-value options.
-   */
-  function monthDayLabel(day) {
-    const key = day === 1 ? 'monthDayLabelStart'
-      : day === 15 ? 'monthDayLabelMid' : 'monthDayLabel';
-    return t(key, { day });
-  }
-
-  /** Day choices: 'last' is its own value, so it leads; then 1..31 in order. */
-  function monthDayOptions() {
-    return [{ value: 'last', label: t('dayOfMonthLast') }]
-      .concat(MONTH_DAYS.map(day => ({ value: String(day), label: monthDayLabel(day) })));
-  }
-
   /** Schedule headline without the clock/zone: those live in the small hint. */
   /**
    * The schedule a task row carries, in the `timing` shape the config screen

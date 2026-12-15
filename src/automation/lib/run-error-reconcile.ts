@@ -10,10 +10,7 @@ import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from 'nod
 import { join } from 'node:path'
 import { pushRunError } from './session-runner-support.js'
 import type { RunErrorEntry, SessionControllerLike } from './session-runner-support.js'
-
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object'
-}
+import { isObjectLike } from '../../shared/guards.js'
 
 export async function reconcileRecordedErrors(
   errors: RunErrorEntry[],

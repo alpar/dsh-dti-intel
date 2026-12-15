@@ -28,6 +28,7 @@ import {
   type DtiRolePresetId,
   type GuardContextLike,
 } from './role-guard.js'
+import { isObjectLike } from '../../shared/guards.js'
 
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js'
 
@@ -104,26 +105,22 @@ export interface RoleAgentLike {
   session?: unknown
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
 function toolsOf(agent: RoleAgentLike | undefined): RestrictedToolRuntime | undefined {
-  const ctx = isRecord(agent) ? agent.ctx : undefined
-  if (!isRecord(ctx)) return undefined
+  const ctx = isObjectLike(agent) ? agent.ctx : undefined
+  if (!isObjectLike(ctx)) return undefined
   // `get()` needs no inject; the property getter throws when the host has not
   // declared one, and throwing here would abort the role's whole preset.
   let tools: unknown
   try { tools = typeof ctx.get === 'function' ? (ctx.get as (name: string) => unknown).call(ctx, 'tools') : undefined } catch { tools = undefined }
-  if (!isRecord(tools)) {
+  if (!isObjectLike(tools)) {
     try { tools = ctx.tools } catch { return undefined }
   }
-  return isRecord(tools) ? (tools as RestrictedToolRuntime) : undefined
+  return isObjectLike(tools) ? (tools as RestrictedToolRuntime) : undefined
 }
 
 function sessionIdOf(agent: RoleAgentLike | undefined): string | undefined {
-  const session = isRecord(agent) ? agent.session : undefined
-  const id = isRecord(session) ? session.id : undefined
+  const session = isObjectLike(agent) ? agent.session : undefined
+  const id = isObjectLike(session) ? session.id : undefined
   return typeof id === 'string' && id.length > 0 ? id : undefined
 }
 
@@ -252,7 +249,7 @@ export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): bo
     const onAny = ctx.on as unknown as (event: string, listener: (...args: unknown[]) => void) => unknown
 
     const stopCreated = onAny('agent/created', (...args: unknown[]) => {
-      const payload = isRecord(args[0]) ? args[0] : undefined
+      const payload = isObjectLike(args[0]) ? args[0] : undefined
       const agent = payload?.agent as RoleAgentLike | undefined
       const id = sessionIdOf(agent)
       if (id !== undefined && agent !== undefined) seen.set(id, agent)
@@ -283,7 +280,7 @@ export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): bo
     })
 
     const stopDisposed = onAny('agent/disposed', (...args: unknown[]) => {
-      const payload = isRecord(args[0]) ? args[0] : undefined
+      const payload = isObjectLike(args[0]) ? args[0] : undefined
       const agent = payload?.agent as RoleAgentLike | undefined
       const id = sessionIdOf(agent)
       if (id === undefined) return

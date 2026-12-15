@@ -863,27 +863,25 @@ test('the config form offers a day picker only for monthly', async () => {
   assert.ok(page.includes("freq === 'monthly'"), 'the day picker is gated on monthly')
 })
 
-test('the last day leads the month day picker and 1..31 follow', async () => {
-  // 'last' is the only value the trigger cannot express as a number, so it is
-  // the one shortcut worth its own row; it must be the first option offered.
+test('the month day menu keeps its shortcuts and a full day submenu', async () => {
+  // The current menu is the trigger card's: 1 号 / 月中 / 月末 shortcuts, then a
+  // 自定义 submenu listing every day. `monthDayOptions` (the old flat list) was
+  // dead once the trigger card took over and has been removed.
   const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
-  const fn = page.slice(page.indexOf('function monthDayOptions'))
-  const head = fn.slice(0, 400)
-  assert.ok(head.indexOf("value: 'last'") < head.indexOf('MONTH_DAYS'),
-    'the last-day option must be prepended before the numbered days')
-  // 月初/月中 are labelled on day 1 and day 15 rather than duplicated as extra
-  // options, which would collide with the numbered rows on the same value.
-  assert.ok(page.includes('monthDayLabelStart') && page.includes('monthDayLabelMid'))
-  assert.equal((page.match(/value: 'last'/g) || []).length >= 1, true)
+  assert.ok(page.includes("t('dayFirst')"), 'day 1 shortcut')
+  assert.ok(page.includes("t('dayMidMonth')"), 'mid-month shortcut')
+  assert.ok(page.includes("t('dayOfMonthLast')"), 'last-day shortcut')
+  assert.ok(page.includes("value: '__custom'"), 'custom-day entry')
+  assert.ok(page.includes('MONTH_DAYS.map'), 'the custom submenu lists every day')
+  assert.equal(page.includes('function monthDayOptions'), false, 'the old flat list is gone')
 })
 
-test('the month day labels exist in both locales', async () => {
+test('the day menu copy exists in both locales', async () => {
   const page = await readFile(join(ROOT, 'plugin-page', 'client.src.js'), 'utf8')
-  assert.ok(page.includes('monthDayLabel: \'{day} 日\''), 'zh label must render the day')
-  assert.ok(page.includes('月初'), 'zh names the month start')
-  assert.ok(page.includes('月中'), 'zh names mid-month')
-  assert.ok(page.includes('month start'), 'en names the month start')
-  assert.ok(page.includes('mid-month'), 'en names mid-month')
+  assert.ok(page.includes("dayFirst: '1 号'"), 'zh names day one')
+  assert.ok(page.includes("dayMidMonth: '月中'"), 'zh names mid-month')
+  assert.ok(page.includes("dayMidMonth: 'Mid-month'"), 'en names mid-month')
+  assert.ok(page.includes("dayOfMonthItem: '{day} 日'"), 'zh renders the day')
 })
 
 test('the time zone picker offers CapGen\'s short list, not all 419 zones', async () => {

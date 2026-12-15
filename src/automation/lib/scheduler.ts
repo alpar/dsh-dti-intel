@@ -41,6 +41,7 @@
  */
 import { invalidInput } from './errors.js'
 import { occurrenceKeyOf, scheduleVersionOf } from './occurrence.js'
+import { isObjectLike } from '../../shared/guards.js'
 
 export const MODE_DUAL_WRITE = 'dual-write'
 export const MODE_OWN = 'own'
@@ -204,10 +205,6 @@ export interface Scheduler {
   start(startOptions?: StartOptions): SchedulerStatus
   stop(): SchedulerStatus
   readonly mode: SchedulerMode
-}
-
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 const asMs = (value: unknown): number | null => {

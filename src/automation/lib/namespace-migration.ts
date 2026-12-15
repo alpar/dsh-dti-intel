@@ -14,6 +14,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { storagesDir } from './json-domain.js'
+import { isRecord } from '../../shared/guards.js'
 
 /** 回退前的 domain 名，也是旧数据文件的名字。 */
 export const LEGACY_DOMAIN_NAME = 'ddi_automation'
@@ -228,10 +229,6 @@ export interface BuiltinMigrationResult {
   tasks: number
   runs: number
   scheduler: number
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /**

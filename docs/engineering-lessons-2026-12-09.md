@@ -78,7 +78,7 @@ await p.screenshot({ path: '.tmp/shots/tasks.png' });
 
 - 判断依据不是"进程启动时间"，而是能否从会话日志证明 `turn/end`。
 - 证明得了就按该终态收口，记 `recovered_after_restart`；证明不了记 `unknown_after_restart`，绝不静默重试。
-- 两种情况下都补做产物同步（`syncRunArtifacts`）。
+- 两种情况下都不搬文件：运行产物留在它自己的工作区，核验直接看那个目录。
 - 标记成功前核验报告真的产出，缺失记 `NO_ARTIFACT`。
 
 ## 八、调度：单写者 + 调度点身份 + 就绪门

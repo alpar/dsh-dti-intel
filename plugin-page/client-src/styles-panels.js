@@ -27,8 +27,6 @@
        column. */
     .dti-skel-row { box-sizing: border-box; cursor: default; pointer-events: none; }
     .dti-skel-row:hover, .dti-skel-row:focus-within { background: transparent; transform: none; }
-    .dti-skel-lines { display: flex; flex-direction: column; gap: 10px; }
-    .dti-skel-article { display: flex; flex-direction: column; gap: 16px; padding-top: 10px; }
     /* The report frame's own height, so replacing the placeholder never jumps.
        border-box, or the padding would push the placeholder 44px past the frame
        it stands in for. */
@@ -140,7 +138,6 @@
     .dti-health-row .dti-card-meta { flex: none; margin-left: auto; text-align: right; }
     .dti-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
     .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
-    .dti-card-today { border-color: var(--dti-brand); }
     .dti-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
     .dti-split[data-rail="closed"] { grid-template-columns: minmax(0,1fr); }
     .dti-split-main { min-width: 0; }
@@ -165,9 +162,6 @@
     .dti-railpanel-chevron { flex: none; color: var(--dti-text-mute); transition: transform .15s; }
     .dti-railpanel-toggle[aria-expanded="false"] .dti-railpanel-chevron { transform: rotate(-90deg); }
     .dti-railpanel-body[hidden] { display: none; }
-    .dti-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-    .dti-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
-      font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
     @media (max-width: 900px) { .dti-split { grid-template-columns: minmax(0,1fr); } }
     .dti-menu-wrap { position: relative; }
     .dti-menu-btn { display: inline-grid; place-items: center; min-width: 26px; height: 24px;
@@ -238,8 +232,6 @@
     /* Rows, not columns: title/category, then the description across, then the
        order beside the right panel. Each row aligns on its own top edge. */
     .dti-form-grid { display: flex; flex-direction: column; gap: 14px; }
-    .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
-      gap: 12px; align-items: start; }
     /* The four schedule controls read as one band: category, cadence, clock, zone. */
     .dti-form-span { display: block; }
     /* Left is the instruction box, right the workspace/mode/trigger column.
@@ -263,7 +255,6 @@
       background: var(--dti-surface-alt); }
     .dti-count { margin-left: auto; font-weight: 400; color: var(--dti-caption); }
     .dti-field-note { font-size: 11px; line-height: 16px; color: var(--dti-caption); }
-    .dti-row-between { justify-content: space-between; width: 100%; }
     /* One row per notification: label left, switch right, like a settings list. */
     .dti-notify-row { display: flex; align-items: center; justify-content: space-between;
       gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--dti-line-soft);
@@ -271,9 +262,9 @@
     .dti-notify-row:first-of-type { border-top: 0; }
     .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
     .dti-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .dti-form-split, .dti-form-row2 { grid-template-columns: minmax(0,1fr); }
+    @media (max-width: 900px) { .dti-form-split { grid-template-columns: minmax(0,1fr); }
       .dti-run-summary { grid-template-columns: minmax(0,1fr); }
-      .dti-run-actions { grid-template-columns: minmax(0,1fr); } }
+ }
     .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
@@ -303,10 +294,7 @@
     .dti-prompt-editor:empty:before { content: attr(data-placeholder); color: var(--dti-caption); pointer-events: none; }
     .dti-prompt-editor[contenteditable="false"] { color: var(--dti-text-mute); opacity: .8; cursor: not-allowed; }
     /* Keyboard focus was invisible on the card and button surfaces. */
-    .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
-    .dti-filter:focus-visible,
-    .dti-rail-link:focus-visible, .dti-menu-btn:focus-visible,
-    .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
+    .dti-stat-btn:focus-visible, .dti-filter:focus-visible, .dti-menu-btn:focus-visible, .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
     .dti-select { width: 120px; }
@@ -474,9 +462,6 @@
        lists the run's real failures, so the one-line rail row stays intact but
        the actual errors are one click away. Fixed so a wider card can open
        toward the page centre instead of being trapped in the narrow rail. */
-    .dti-issue-pill { cursor: pointer; }
-    .dti-issue-pill:hover { filter: brightness(1.06); }
-    .dti-issue-pill[aria-expanded="true"] { outline: 1.5px solid var(--dti-err); outline-offset: 1px; }
     /* The popover is a transparent fixed shell (.dti-issue-pop) so its small
        pointer (::after) can protrude past the card; the visible card is
        .dti-issue-pop-body, which owns the border, shadow, padding and scroll.
@@ -549,9 +534,6 @@
       padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card);
       transition: border-color .15s, background .15s; }
-    .dti-card-click { cursor: pointer; }
-    .dti-card-click:hover { background: var(--dti-hover); }
-    .dti-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
     .dti-card-title { font-size: 13px; font-weight: 500; color: var(--dti-text);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -595,8 +577,6 @@
       /* Fill and text were the same token, so the message was invisible. */
       background: color-mix(in srgb, var(--dti-err) 12%, var(--dti-card)); }
     .dti-error-text { font-size: 13px; line-height: 20px; color: var(--dti-err); }
-    .dti-detail-body { padding: 16px 18px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px;
       padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
   `;

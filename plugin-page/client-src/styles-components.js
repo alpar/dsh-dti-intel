@@ -5,32 +5,12 @@
    * Every rule reads `--dti-*` from the token block, never a host alias.
    */
   const CSS_COMPONENTS = `
-    /* Report list: aligned columns like the run table, one row per report. */
-    .dti-report-list { display: flex; flex-direction: column; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-panel); overflow: hidden; background: var(--dti-card); }
-    .dti-report-head, .dti-report-row { display: grid; align-items: center; gap: 12px;
-      grid-template-columns: 108px minmax(0, 1fr) 72px 52px; padding: 10px 14px; }
-    .dti-report-head { font-size: 11.5px; color: var(--dti-text-mute);
-      border-bottom: 0.5px solid var(--dti-border); }
-    .dti-report-head > :last-child, .dti-report-row > :last-child { text-align: right; }
-    .dti-report-row { min-height: 52px; border-bottom: 0.5px solid var(--dti-border); }
-    .dti-report-row:last-child { border-bottom: 0; }
-    .dti-report-row:hover { background: var(--dti-hover); }
-    .dti-report-date { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
-    .dti-report-title { font-size: 13px; color: var(--dti-text); min-width: 0;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-report-count { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
     .dti-report-today { background: color-mix(in srgb, var(--dti-brand) 6%, transparent); }
-    @media (max-width: 640px) {
-      .dti-report-head, .dti-report-row { grid-template-columns: 84px minmax(0, 1fr) 52px; }
-      .dti-report-head > :nth-child(3), .dti-report-count { display: none; }
-    }
     /* Brief cards: mirror the host's timed-session card. A coloured icon tile
        and two chips identify the kind; title and digest sit below as one block.
        Each card is a single button so keyboard and click targets stay equal. */
     .dti-brief-list { display: flex; flex-direction: column; gap: 10px; }
     .dti-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--dti-card); }
-    .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
     .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
     .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
     .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
@@ -153,17 +133,8 @@
     /* The table header already rules the top of the list, so the first row drops
        its top divider instead of doubling the line (CapGen .capital-automation-trow). */
     .dti-table-head + .dti-task-row { border-top: 0; }
-    .dti-task-main { cursor: pointer; }
-    /* Hover the clickable title and lift the whole row, matching the report
-       cards' .dti-card-click:hover affordance. */
-    .dti-task-row:has(.dti-task-main:hover) { background: var(--dti-hover); }
+    /* Lift the whole row on hover or keyboard focus. */
     .dti-task-row:hover, .dti-task-row:focus-within { z-index: 5; }
-    /* The row is a four-column grid, so the wrapper dissolves and its children
-       land in columns two and three; the action group takes column four. */
-    .dti-task-cols { display: contents; }
-    .dti-task-actions { display: flex; align-items: center; justify-content: flex-end;
-      gap: 8px; min-width: 0; }
-    .dti-task-time { justify-self: start; font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
     .dti-task-iconcell { display: flex; align-items: center; justify-content: center; }
     .dti-task-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; }
     .dti-task-namerow { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
@@ -183,10 +154,6 @@
     /* Identity block: an icon tile anchors the header the way the reference page
        does; without it the detail view opened on a bare line of text. */
     .dti-detail-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-    .dti-detail-icon { display: grid; place-items: center; flex: none;
-      width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
-      background: color-mix(in srgb, var(--dti-business) 12%, var(--dti-card));
-      color: var(--dti-business); }
     .dti-detail-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
     .dti-detail-namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .dti-detail-sub { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);

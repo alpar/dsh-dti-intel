@@ -14,6 +14,7 @@
 
 import { DTI_ROLE_PRESET_IDS, registerRoleGuard } from './automation/lib/role-guard.js'
 import { registerRoleToolSurface } from './automation/lib/role-tool-surface.js'
+import { isObjectLike } from './shared/guards.js'
 
 /** Presets reachable only through the main preset's spawn tools. The list is
  *  single-sourced in role-guard.ts so the roster filter and the tool guard can
@@ -37,19 +38,15 @@ interface EffectContextLike {
   inject?: (deps: string[], fn: (injected: unknown) => void) => unknown
 }
 
-function isRecord(value: unknown): value is RecordLike {
-  return typeof value === 'object' && value !== null
-}
-
 function isInternalRow(row: unknown): boolean {
-  return isRecord(row) && typeof row.id === 'string' && INTERNAL.has(row.id)
+  return isObjectLike(row) && typeof row.id === 'string' && INTERNAL.has(row.id)
 }
 
 /** Drop internal rows without mutating the caller's array; unknown shapes pass through. */
 export function filterPresetRoster(value: unknown): unknown {
   try {
     if (Array.isArray(value)) return value.filter(row => !isInternalRow(row))
-    if (!isRecord(value) || !Array.isArray(value.presets)) return value
+    if (!isObjectLike(value) || !Array.isArray(value.presets)) return value
     return { ...value, presets: value.presets.filter(row => !isInternalRow(row)) }
   } catch {
     return value
@@ -57,7 +54,7 @@ export function filterPresetRoster(value: unknown): unknown {
 }
 
 export function installPresetRosterFilter(service: unknown, ctx: EffectContextLike | undefined): boolean {
-  if (!isRecord(service)) return false
+  if (!isObjectLike(service)) return false
   const method = ROSTER_METHODS.find(name => typeof (service as RosterServiceLike)[name] === 'function')
   if (method === undefined) return false
   const target = service as RosterServiceLike
@@ -66,7 +63,7 @@ export function installPresetRosterFilter(service: unknown, ctx: EffectContextLi
   const wrapper = (...args: unknown[]): unknown => {
     const result = original.apply(service, args)
     try {
-      if (isRecord(result) && typeof result.then === 'function') {
+      if (isObjectLike(result) && typeof result.then === 'function') {
         return (result as unknown as Promise<unknown>).then(value => filterPresetRoster(value))
       }
       return filterPresetRoster(result)
@@ -100,7 +97,7 @@ export function installPresetRosterFilter(service: unknown, ctx: EffectContextLi
 export function registerPresetRosterFilter(ctx: EffectContextLike | undefined): void {
   if (typeof ctx?.inject !== 'function') return
   ctx.inject(['agentPresets'], injected => {
-    if (!isRecord(injected)) return
+    if (!isObjectLike(injected)) return
     installPresetRosterFilter(injected.agentPresets, injected as EffectContextLike)
   })
 }

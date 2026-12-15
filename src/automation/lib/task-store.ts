@@ -26,6 +26,7 @@ import { CATEGORIES, ORIGINS, STATES, LIMIT_DEFAULTS, LIMIT_BOUNDS, clamp, resol
 import { rewriteNamespaceText, stripBuiltinPrefix } from './namespace-migration.js'
 import type { LimitKey, ResolvedTask, TaskSettings } from './task-model.js'
 import { invalidInput } from './errors.js'
+import { isRecord } from '../../shared/guards.js'
 
 const SCHEMA_VERSION = 1
 
@@ -119,10 +120,6 @@ export interface TaskStore {
   importLegacy(): Promise<number>
   resolvedFor(row: unknown, definition: unknown, settings?: TaskSettings): ResolvedTask
   readonly file: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function clone<T>(value: T): T {

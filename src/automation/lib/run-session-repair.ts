@@ -1,3 +1,4 @@
+import { isRecord } from '../../shared/guards.js'
 /**
  * Repair old run rows whose session pointer never resolved.
  *
@@ -36,10 +37,6 @@ export interface RunSessionRepairResult {
   missing: number
   /** Skipped rows whose start time was moved to the skip moment. */
   normalized: number
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** DTi presets a run's main session can carry. `cordis`/`ptc` are not run sessions. */

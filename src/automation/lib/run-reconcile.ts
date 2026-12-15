@@ -14,6 +14,7 @@
  * has to settle the record, not move files.
  */
 import { inspectArtifact } from './run-artifact.js'
+import { isRecord } from '../../shared/guards.js'
 
 /** Statuses that mean "not finished yet"; everything else is terminal. */
 const NON_TERMINAL: ReadonlySet<string> = new Set(['running', 'starting', 'queued', 'pending'])
@@ -50,10 +51,6 @@ export interface StaleRunReconcileResult {
   synced: number
   /** Rows closed as unknown because nothing proved how they ended. */
   unknown: number
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** Mark one row's role and wave slices with the settled status. */

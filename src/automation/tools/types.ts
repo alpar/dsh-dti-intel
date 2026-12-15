@@ -6,6 +6,7 @@
  */
 import type { Template } from '../lib/template-engine.js'
 import type { TaskService } from '../lib/task-service.js'
+export { isObjectLike } from '../../shared/guards.js'
 
 /** Minimal tool registry contract used by this module. */
 export interface ToolRegistryLike {
@@ -92,6 +93,3 @@ export const renderJson = (_args: unknown, value: unknown): Array<{ type: string
   { type: 'text', text: JSON.stringify(value, null, 2) as string },
 ]
 
-export function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}

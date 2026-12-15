@@ -1,3 +1,4 @@
+import { isRecord } from '../../shared/guards.js'
 /**
  * One-time workspace move.
  *
@@ -34,10 +35,6 @@ export interface WorkspaceMigrationOptions {
   /** Host workspace registry, used to map the task's workspace id. */
   registry?: WorkspaceRegistryLike
   log: (level: string, message: string, detail?: unknown) => void
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /**

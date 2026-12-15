@@ -1,3 +1,4 @@
+export { isObjectLike, messageOf } from '../../shared/guards.js';
 /** Minimal shape of the scheduler's persisted state, shared by both surfaces. */
 export { bindReportIndex, publishedReports } from './run-published.js';
 export interface SchedulerStateLike {
@@ -162,7 +163,6 @@ export interface TurnEndEventLike {
         reason?: TurnEndReason;
     };
 }
-export declare function isObjectLike(value: unknown): value is Record<string, unknown>;
 /** Parse one tool call's arguments. The host sends a JSON string on `tool/call`,
  * but some adapters hand over an object; accept either so a summary never dies
  * on the wire format. */
@@ -173,7 +173,6 @@ export declare function toolArgumentsOf(raw: unknown): Record<string, unknown> |
  * the session, so the context lives on the error record itself.
  */
 export declare function summarizeToolCall(rawArguments: unknown): string;
-export declare function messageOf(error: unknown): string;
 export declare function codeOf(error: unknown): string;
 /** Service lookup that also tolerates hosts where `ctx.get` is absent. */
 export declare function serviceOf(ctx: DshContext, name: string): unknown;

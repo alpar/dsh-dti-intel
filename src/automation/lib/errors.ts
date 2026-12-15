@@ -1,3 +1,5 @@
+import { messageOf } from '../../shared/guards.js'
+
 /**
  * Typed error codes for the DTi Intel plugin.
  *
@@ -36,15 +38,6 @@ export function notConfigured(message: string, detail?: unknown): DtiError {
 
 export function upstream(message: string, detail?: unknown): DtiError {
   return new DtiError(ErrorCode.UPSTREAM, message, detail)
-}
-
-/** Best-effort message of an arbitrary thrown value, matching JS property coercion. */
-function messageOf(error: unknown): string {
-  if (typeof error === 'object' && error !== null) {
-    const message = (error as { message?: unknown }).message
-    if (message) return String(message)
-  }
-  return String(error)
 }
 
 /** Wrap a host-service call so its failures carry the UPSTREAM code. */

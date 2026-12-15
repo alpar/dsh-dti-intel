@@ -1,3 +1,4 @@
+import { isRecord } from '../../shared/guards.js'
 /**
  * DTI task model. Pure functions, no DSH imports.
  *
@@ -172,10 +173,6 @@ export interface CopyTask {
   trigger?: TaskTrigger
   ownSchedule?: boolean
   category?: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function clone<T>(value: T): T {

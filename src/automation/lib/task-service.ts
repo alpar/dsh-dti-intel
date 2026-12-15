@@ -28,6 +28,7 @@ import type {
   DefaultCustomConfig, ResolvedTask, TaskSettings, TaskTrigger,
 } from './task-model.js'
 import type { TaskRow, TaskStore } from './task-store.js'
+import { isRecord } from '../../shared/guards.js'
 
 export const TASK_PREFIX = '[DTI] '
 
@@ -67,10 +68,6 @@ export interface TaskService {
   run(id: unknown): Promise<unknown>
   promptFor(resolved: ResolvedTask, runId?: string): Promise<string>
   carrierPrefix: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function clone<T>(value: T): T {

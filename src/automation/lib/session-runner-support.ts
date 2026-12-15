@@ -10,6 +10,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { notConfigured } from './errors.js'
 import { digestLongMessage, ERROR_DIGEST_TRIGGER } from './error-digest.js'
+import { isObjectLike } from '../../shared/guards.js'
+export { isObjectLike, messageOf } from '../../shared/guards.js'
 
 const pad = (value: unknown): string => String(value).padStart(2, '0')
 
@@ -195,10 +197,6 @@ interface WorkspaceEntity {
   path?: unknown
 }
 
-export function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
 /** Parse one tool call's arguments. The host sends a JSON string on `tool/call`,
  * but some adapters hand over an object; accept either so a summary never dies
  * on the wire format. */
@@ -249,14 +247,6 @@ export function summarizeToolCall(rawArguments: unknown): string {
     if (json && json !== '{}') parts.push(json.length > 120 ? json.slice(0, 117) + '...' : json)
   }
   return parts.join(' · ')
-}
-
-export function messageOf(error: unknown): string {
-  if (isObjectLike(error)) {
-    const message = error.message
-    if (message) return String(message)
-  }
-  return String(error)
 }
 
 export function codeOf(error: unknown): string {

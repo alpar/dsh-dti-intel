@@ -81,7 +81,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       listSep: '、',
       
       noticeTextEnded: '任务已结束，不再调度', noticeTextFailed: '错误 {count} 条',
-      noticeTextSucceeded: '运行成功', noticeTextSucceededAt: '{value}', noticeTextPaused: '任务已暂停，不会按计划触发',
+      noticeTextSucceeded: '运行成功', noticeTextPaused: '任务已暂停，不会按计划触发',
       noticeTextStale: '已 {hours} 小时未运行',
       noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
@@ -115,7 +115,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       dayOfMonth: '日期', dayOfMonthLast: '月末',
       dayFirst: '1 号', dayMidMonth: '月中', dayCustom: '自定义', dayOfMonthItem: '{day} 日',
       dayWorkdays: '工作日', dayWeekend: '周末', dayEvery: '每天', dayNone: '未选择', defaultTag: '默认',
-      monthDayLabel: '{day} 日', monthDayLabelStart: '{day} 日（月初）', monthDayLabelMid: '{day} 日（月中）',
       delete: '删除', deleting: '删除中…', deleteConfirm: '删除任务「{title}」？此操作不可恢复。',
       taskTitle: '任务标题', 
       taskDescription: '任务说明', descriptionPlaceholder: '一句话说明任务目标（可选）',
@@ -141,7 +140,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{count} 天后', relDaysAgo: '{count} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
-       newTaskTitle: '新建任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  notifyHint: '只写入当前 profile 的任务通知中心；不会发送邮件或外部消息。', creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
+       newTaskTitle: '新建任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       forceRefresh: '强制刷新',
       instructionField: '任务指令', descriptionField: '任务说明',
       runningNow: '运行中', cancel: '取消',
@@ -149,8 +148,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       healthWindowDays: '最近 {count} 天', healthWindowAll: '全部时间', healthViewRuns: '查看运行', healthRuns: '运行',
       healthNoIssues: '最近 {count} 天没有异常运行', healthNoIssuesAll: '没有异常运行', healthRecovered: '已补跑',
       healthReports: '报告状态', healthReportsDone: '完成 {count}', scheduler: '调度器', schedulerOk: '正常', schedulerBad: '异常', nextRunsEmpty: '暂无计划',
-      schedulerDetailActive: '调度器运行中，最近一次调度在 {value}', schedulerDetailActivePlain: '调度器运行中',
-      schedulerDetailStandby: '另一进程持有调度权，本进程待命',
+      schedulerDetailActive: '调度器运行中，最近一次调度在 {value}', schedulerDetailStandby: '另一进程持有调度权，本进程待命',
       schedulerDetailStopped: '最近一次调度在 {value}，已超过最短任务周期（{cycle} 小时）',
       schedulerDetailUnavailable: '没有调度记录，无法确认调度器状态',
       relNow: '即将', relMinutes: '{count} 分钟后', relHours: '{count} 小时后', relMonths: '{count} 月后',
@@ -221,7 +219,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       listSep: ', ',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeTextEnded: 'Task ended; no longer scheduled', noticeTextFailed: '{count} error(s)',
-      noticeTextSucceeded: 'Run succeeded', noticeTextSucceededAt: '{value}', noticeTextPaused: 'Task paused; will not fire on schedule',
+      noticeTextSucceeded: 'Run succeeded', noticeTextPaused: 'Task paused; will not fire on schedule',
       noticeTextStale: 'Not run for {hours} hour(s)',
       noticeStale: 'Stale', noticeNever: 'Never run',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
@@ -229,7 +227,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       dayOfMonth: 'Day', dayOfMonthLast: 'Last day',
       dayFirst: '1st', dayMidMonth: 'Mid-month', dayCustom: 'Custom', dayOfMonthItem: '{day}',
       dayWorkdays: 'Workdays', dayWeekend: 'Weekend', dayEvery: 'Every day', dayNone: 'None', defaultTag: 'default',
-      monthDayLabel: '{day}', monthDayLabelStart: '{day} (month start)', monthDayLabelMid: '{day} (mid-month)',
       delete: 'Delete', deleting: 'Deleting…', deleteConfirm: 'Delete task "{title}"? This cannot be undone.',
       taskTitle: 'Task title', taskPrompt: 'Task prompt',
       taskDescription: 'Description', descriptionPlaceholder: 'One line describing the goal (optional)',
@@ -255,7 +252,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {count} days', relDaysAgo: '{count} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
-      newTask: 'New task', newTaskTitle: 'New task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', notifyHint: 'Writes to this profile’s task inbox only; no email or external message is sent.', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
+      newTask: 'New task', newTaskTitle: 'New task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       forceRefresh: 'Force refresh',
       instructionField: 'Task instruction', descriptionField: 'Description',
       runningNow: 'Running', cancel: 'Cancel',
@@ -263,8 +260,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       healthWindowDays: 'Last {count} days', healthWindowAll: 'All time', healthViewRuns: 'View runs', healthRuns: 'Runs',
       healthNoIssues: 'No failed runs in the last {count} days', healthNoIssuesAll: 'No failed runs', healthRecovered: 'Re-ran',
       healthReports: 'Reports', healthReportsDone: '{count} done', scheduler: 'Scheduler', schedulerOk: 'OK', schedulerBad: 'Failing', nextRunsEmpty: 'Nothing scheduled',
-      schedulerDetailActive: 'Scheduler running; last fire {value}', schedulerDetailActivePlain: 'Scheduler running',
-      schedulerDetailStandby: 'Another process holds the scheduler lease; this one stands by',
+      schedulerDetailActive: 'Scheduler running; last fire {value}', schedulerDetailStandby: 'Another process holds the scheduler lease; this one stands by',
       schedulerDetailStopped: 'Last fire {value}, shortest task cycle {cycle} h',
       schedulerDetailUnavailable: 'No scheduler records; state unknown',
       relNow: 'soon', relMinutes: 'in {count} min', relHours: 'in {count} h', relMonths: 'in {count} mo',
@@ -294,6 +290,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
    */
   const ERROR_TEXT = {
     zh: {
+      unauthorized: '未授权',
+      forbidden: '无权限',
+      method_not_allowed: '不支持的请求方法',
+      invalid_json: '请求格式有误',
+      body_too_large: '请求内容过大',
+      read_failed: '读取失败',
+      report_not_found: '报告不存在',
+      run_not_found: '运行记录不存在',
+      task_not_found: '任务不存在',
+      no_report: '没有可推送的报告',
+      send_failed: '飞书推送失败',
       not_found: '找不到该资源',
       invalid_request: '请求不合法',
       bad_request: '请求参数有误',
@@ -310,10 +317,19 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       template_has_no_timing: '模板缺少调度时间',
       template_create_failed: '从模板创建失败',
       unknown_action: '不支持的操作',
-      no_report: '没有可推送的报告',
-      send_failed: '飞书推送失败',
     },
     en: {
+      unauthorized: 'Not authorized',
+      forbidden: 'Forbidden',
+      method_not_allowed: 'Method not allowed',
+      invalid_json: 'Malformed request body',
+      body_too_large: 'Request body too large',
+      read_failed: 'Read failed',
+      report_not_found: 'Report not found',
+      run_not_found: 'Run not found',
+      task_not_found: 'Task not found',
+      no_report: 'No report to send',
+      send_failed: 'Feishu push failed',
       not_found: 'Resource not found',
       invalid_request: 'Invalid request',
       bad_request: 'Bad request',
@@ -330,8 +346,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       template_has_no_timing: 'Template has no schedule',
       template_create_failed: 'Creating from the template failed',
       unknown_action: 'Unsupported action',
-      no_report: 'No report to send',
-      send_failed: 'Feishu push failed',
     },
   };
   /** The localized sentence for a server error code. */
@@ -534,32 +548,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
    * Every rule reads `--dti-*` from the token block, never a host alias.
    */
   const CSS_COMPONENTS = `
-    /* Report list: aligned columns like the run table, one row per report. */
-    .dti-report-list { display: flex; flex-direction: column; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-panel); overflow: hidden; background: var(--dti-card); }
-    .dti-report-head, .dti-report-row { display: grid; align-items: center; gap: 12px;
-      grid-template-columns: 108px minmax(0, 1fr) 72px 52px; padding: 10px 14px; }
-    .dti-report-head { font-size: 11.5px; color: var(--dti-text-mute);
-      border-bottom: 0.5px solid var(--dti-border); }
-    .dti-report-head > :last-child, .dti-report-row > :last-child { text-align: right; }
-    .dti-report-row { min-height: 52px; border-bottom: 0.5px solid var(--dti-border); }
-    .dti-report-row:last-child { border-bottom: 0; }
-    .dti-report-row:hover { background: var(--dti-hover); }
-    .dti-report-date { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
-    .dti-report-title { font-size: 13px; color: var(--dti-text); min-width: 0;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dti-report-count { font-size: 12px; color: var(--dti-text-dim); font-variant-numeric: tabular-nums; }
     .dti-report-today { background: color-mix(in srgb, var(--dti-brand) 6%, transparent); }
-    @media (max-width: 640px) {
-      .dti-report-head, .dti-report-row { grid-template-columns: 84px minmax(0, 1fr) 52px; }
-      .dti-report-head > :nth-child(3), .dti-report-count { display: none; }
-    }
     /* Brief cards: mirror the host's timed-session card. A coloured icon tile
        and two chips identify the kind; title and digest sit below as one block.
        Each card is a single button so keyboard and click targets stay equal. */
     .dti-brief-list { display: flex; flex-direction: column; gap: 10px; }
     .dti-report-frame { width: 100%; height: 72vh; border: 0; border-radius: 10px; background: var(--dti-card); }
-    .dti-report-loading { padding: 40px 0; text-align: center; font-size: 13px; color: var(--dti-caption); }
     .dti-report-detail { display: flex; flex-direction: column; gap: 10px; }
     .dti-report-detail-bar { display: flex; align-items: center; gap: 8px; }
     .dti-detail-spacer { flex: 1 1 auto; min-width: 0; }
@@ -682,17 +676,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* The table header already rules the top of the list, so the first row drops
        its top divider instead of doubling the line (CapGen .capital-automation-trow). */
     .dti-table-head + .dti-task-row { border-top: 0; }
-    .dti-task-main { cursor: pointer; }
-    /* Hover the clickable title and lift the whole row, matching the report
-       cards' .dti-card-click:hover affordance. */
-    .dti-task-row:has(.dti-task-main:hover) { background: var(--dti-hover); }
+    /* Lift the whole row on hover or keyboard focus. */
     .dti-task-row:hover, .dti-task-row:focus-within { z-index: 5; }
-    /* The row is a four-column grid, so the wrapper dissolves and its children
-       land in columns two and three; the action group takes column four. */
-    .dti-task-cols { display: contents; }
-    .dti-task-actions { display: flex; align-items: center; justify-content: flex-end;
-      gap: 8px; min-width: 0; }
-    .dti-task-time { justify-self: start; font-size: 12px; color: var(--dti-text-mute); white-space: nowrap; }
     .dti-task-iconcell { display: flex; align-items: center; justify-content: center; }
     .dti-task-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; cursor: pointer; }
     .dti-task-namerow { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
@@ -712,10 +697,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* Identity block: an icon tile anchors the header the way the reference page
        does; without it the detail view opened on a bare line of text. */
     .dti-detail-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-    .dti-detail-icon { display: grid; place-items: center; flex: none;
-      width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
-      background: color-mix(in srgb, var(--dti-business) 12%, var(--dti-card));
-      color: var(--dti-business); }
     .dti-detail-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
     .dti-detail-namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .dti-detail-sub { font-size: 12px; line-height: 18px; color: var(--dti-text-dim);
@@ -1003,8 +984,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        column. */
     .dti-skel-row { box-sizing: border-box; cursor: default; pointer-events: none; }
     .dti-skel-row:hover, .dti-skel-row:focus-within { background: transparent; transform: none; }
-    .dti-skel-lines { display: flex; flex-direction: column; gap: 10px; }
-    .dti-skel-article { display: flex; flex-direction: column; gap: 16px; padding-top: 10px; }
     /* The report frame's own height, so replacing the placeholder never jumps.
        border-box, or the padding would push the placeholder 44px past the frame
        it stands in for. */
@@ -1116,7 +1095,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-health-row .dti-card-meta { flex: none; margin-left: auto; text-align: right; }
     .dti-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
     .dti-reports-page { display: flex; flex-direction: column; gap: 12px; }
-    .dti-card-today { border-color: var(--dti-brand); }
     .dti-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
     .dti-split[data-rail="closed"] { grid-template-columns: minmax(0,1fr); }
     .dti-split-main { min-width: 0; }
@@ -1141,9 +1119,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-railpanel-chevron { flex: none; color: var(--dti-text-mute); transition: transform .15s; }
     .dti-railpanel-toggle[aria-expanded="false"] .dti-railpanel-chevron { transform: rotate(-90deg); }
     .dti-railpanel-body[hidden] { display: none; }
-    .dti-rail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-    .dti-rail-link { border: 0; background: transparent; cursor: pointer; text-align: left;
-      font-size: 12.5px; color: var(--dti-brand); padding: 3px 0; }
     @media (max-width: 900px) { .dti-split { grid-template-columns: minmax(0,1fr); } }
     .dti-menu-wrap { position: relative; }
     .dti-menu-btn { display: inline-grid; place-items: center; min-width: 26px; height: 24px;
@@ -1214,8 +1189,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     /* Rows, not columns: title/category, then the description across, then the
        order beside the right panel. Each row aligns on its own top edge. */
     .dti-form-grid { display: flex; flex-direction: column; gap: 14px; }
-    .dti-form-row2 { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(140px,.75fr);
-      gap: 12px; align-items: start; }
     /* The four schedule controls read as one band: category, cadence, clock, zone. */
     .dti-form-span { display: block; }
     /* Left is the instruction box, right the workspace/mode/trigger column.
@@ -1239,7 +1212,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       background: var(--dti-surface-alt); }
     .dti-count { margin-left: auto; font-weight: 400; color: var(--dti-caption); }
     .dti-field-note { font-size: 11px; line-height: 16px; color: var(--dti-caption); }
-    .dti-row-between { justify-content: space-between; width: 100%; }
     /* One row per notification: label left, switch right, like a settings list. */
     .dti-notify-row { display: flex; align-items: center; justify-content: space-between;
       gap: 12px; width: 100%; padding: 9px 0; border: 0; border-top: 0.5px solid var(--dti-line-soft);
@@ -1247,9 +1219,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-notify-row:first-of-type { border-top: 0; }
     .dti-notify-label { font-size: 12.5px; color: var(--dti-text); }
     .dti-textarea-sm { min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
-    @media (max-width: 900px) { .dti-form-split, .dti-form-row2 { grid-template-columns: minmax(0,1fr); }
+    @media (max-width: 900px) { .dti-form-split { grid-template-columns: minmax(0,1fr); }
       .dti-run-summary { grid-template-columns: minmax(0,1fr); }
-      .dti-run-actions { grid-template-columns: minmax(0,1fr); } }
+ }
     .dti-form { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px;
       border: 0.5px solid var(--dti-line-soft); border-radius: var(--dti-radius-panel);
       background: var(--dti-card); }
@@ -1279,10 +1251,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-prompt-editor:empty:before { content: attr(data-placeholder); color: var(--dti-caption); pointer-events: none; }
     .dti-prompt-editor[contenteditable="false"] { color: var(--dti-text-mute); opacity: .8; cursor: not-allowed; }
     /* Keyboard focus was invisible on the card and button surfaces. */
-    .dti-card-click:focus-visible, .dti-task-main:focus-visible, .dti-stat-btn:focus-visible,
-    .dti-filter:focus-visible,
-    .dti-rail-link:focus-visible, .dti-menu-btn:focus-visible,
-    .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
+    .dti-stat-btn:focus-visible, .dti-filter:focus-visible, .dti-menu-btn:focus-visible, .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
     .dti-select { width: 120px; }
@@ -1450,9 +1419,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        lists the run's real failures, so the one-line rail row stays intact but
        the actual errors are one click away. Fixed so a wider card can open
        toward the page centre instead of being trapped in the narrow rail. */
-    .dti-issue-pill { cursor: pointer; }
-    .dti-issue-pill:hover { filter: brightness(1.06); }
-    .dti-issue-pill[aria-expanded="true"] { outline: 1.5px solid var(--dti-err); outline-offset: 1px; }
     /* The popover is a transparent fixed shell (.dti-issue-pop) so its small
        pointer (::after) can protrude past the card; the visible card is
        .dti-issue-pop-body, which owns the border, shadow, padding and scroll.
@@ -1525,9 +1491,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       padding: 12px 14px; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-card); background: var(--dti-card);
       transition: border-color .15s, background .15s; }
-    .dti-card-click { cursor: pointer; }
-    .dti-card-click:hover { background: var(--dti-hover); }
-    .dti-card-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
     .dti-card-title { font-size: 13px; font-weight: 500; color: var(--dti-text);
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dti-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -1571,8 +1534,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       /* Fill and text were the same token, so the message was invisible. */
       background: color-mix(in srgb, var(--dti-err) 12%, var(--dti-card)); }
     .dti-error-text { font-size: 13px; line-height: 20px; color: var(--dti-err); }
-    .dti-detail-body { padding: 16px 18px; border: 0.5px solid var(--dti-line-soft);
-      border-radius: var(--dti-radius-card); background: var(--dti-card); }
     .dti-section-label { font-size: 12px; font-weight: 600; color: var(--dti-text-mute); margin-top: 26px;
       padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
   `;
@@ -1698,12 +1659,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const n = Number(value);
     if (!Number.isFinite(n)) return '—';
     return '$' + (n >= 0.001 ? n.toFixed(3) : n.toFixed(4));
-  }
-
-  function formatCny(value) {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return '';
-    return '¥' + n.toFixed(2);
   }
 
   /**
@@ -3522,23 +3477,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   // Every day a month can have; a task on the 30th still fires in February's
   // calendar as the 28th, which the scheduler already handles.
   const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
-
-  /**
-   * Day-of-month label. 月初/月中 are day 1 and day 15 rather than separate
-   * values — the trigger only stores a number or 'last' — so they are named on
-   * those rows instead of being duplicated as same-value options.
-   */
-  function monthDayLabel(day) {
-    const key = day === 1 ? 'monthDayLabelStart'
-      : day === 15 ? 'monthDayLabelMid' : 'monthDayLabel';
-    return t(key, { day });
-  }
-
-  /** Day choices: 'last' is its own value, so it leads; then 1..31 in order. */
-  function monthDayOptions() {
-    return [{ value: 'last', label: t('dayOfMonthLast') }]
-      .concat(MONTH_DAYS.map(day => ({ value: String(day), label: monthDayLabel(day) })));
-  }
 
   /** Schedule headline without the clock/zone: those live in the small hint. */
   /**

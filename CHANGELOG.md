@@ -2,6 +2,22 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.13] - 2026-12-15
+
+深入优化一轮：公共守卫提取、死代码与孤儿样式清理、词条全覆盖。
+
+**公共提取**：`isRecord` / `isObjectLike` / `messageOf` 此前在 16 个模块里各写一份。现统一到 `src/shared/guards.ts`，16 处本地定义删除改为导入。两种谓词语义有别——`isRecord` 排除数组、`isObjectLike` 不排除——按各调用点的原语义映射（原 `role-guard`、`role-tool-surface`、`index.ts` 用的是不排除数组版本，改为导入 `isObjectLike`），行为不变。`session-runner-support` 与 `tools/types` 保留 re-export 兼容既有调用方。
+
+**死代码清理**：删掉客户端 `monthDayOptions` / `monthDayLabel` 死链（旧 day 选择器，已被 `trigger.js` 的菜单取代）及随之失效的 3 个词条；删掉 `formatCny`。共 5 个未引用函数与 6 个失效词条。相关旧测试改写为断言当前 `trigger.js` 菜单实现。
+
+**孤儿样式**：24 个仅存在于 CSS、JS 里已无引用的类（`dti-report-list` 等旧报告列表、`dti-task-main`、`dti-rail-row` 等）连同其规则删除；动态拼接的类（`dti-cat-*`、`dti-heat-l*`、`dti-stat-*`）保留。样式规则 604 → 569 条，注入的样式表 93974 → 90106 字节。
+
+**词条补全**：服务端 25 个错误码此前只有 18 个在客户端 `ERROR_TEXT` 有对应文案，补齐 `unauthorized`、`forbidden`、`method_not_allowed`、`invalid_json`、`body_too_large`、`read_failed`、`report_not_found`、`run_not_found`、`task_not_found` 共 9 个（另清掉 4 个重复的 `no_report`/`send_failed`）。中英文键集、占位符、数组长度全部一致。
+
+**新增测试**：`client-i18n.test.mjs` 锁中英文键集与占位符一致、每个服务端错误码有客户端文案、无未引用词条；`guards.test.mjs` 锁两个谓词的数组语义差异。
+
+**文档**：修掉 `docs/engineering-lessons` 里对已删 `syncRunArtifacts` 的旧引用。
+
 ## [1.4.12] - 2026-12-15
 
 写接口响应形状统一。此前三种外壳并存：`{result}`（6 处）、`{task}`（2 处）、`{id, carrierId, title, origin, state}`（4 处），客户端每调一个写接口都要单独记形状，新增接口只能抄最近的一个。现统一为 `{ok: true, task}`，`tasks.ts` 的 12 处与 `runs.ts` 的一处一并收口；`runs.ts` 最后一处 `message` 也清掉，服务端不再返回整句。
