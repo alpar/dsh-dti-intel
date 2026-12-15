@@ -33,8 +33,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const text = String(prompt || '')
     if (!text.includes(ORDER_HEADER)) return text.trim()
     const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length)
-    let cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
-    const contextAt = afterHeader.indexOf(CONTEXT_HEADER)
+    // The next section starts at a header that begins a line. Matching the bare
+    // phrase cut the order short whenever the user's own text contained it, and
+    // the form then wrote the truncated text back. Mirrors prompt-builder.js.
+    const boundary = header => {
+      const at = afterHeader.indexOf('\n' + header)
+      return at < 0 ? -1 : at
+    }
+    let cut = boundary(REQUIREMENTS_HEADER)
+    const contextAt = boundary(CONTEXT_HEADER)
     if (contextAt >= 0 && (cut < 0 || contextAt < cut)) cut = contextAt
     return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim()
   }
@@ -278,6 +285,61 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       return String(lang).toLowerCase().startsWith('en') ? 'en' : 'zh';
     } catch { return 'zh'; }
   }
+  /**
+   * Server error codes in the user's language.
+   *
+   * The server returns a code and never a sentence: a message built there would
+   * be untranslatable and would leak internal wording. Anything unknown falls
+   * back to the generic failure line rather than showing a raw enum.
+   */
+  const ERROR_TEXT = {
+    zh: {
+      not_found: '找不到该资源',
+      invalid_request: '请求不合法',
+      bad_request: '请求参数有误',
+      save_failed: '保存失败',
+      create_failed: '创建失败',
+      copy_failed: '复制失败',
+      hibernate_failed: '恢复默认失败',
+      sync_failed: '同步模板失败',
+      action_failed: '操作失败',
+      patch_failed: '更新失败',
+      cancel_failed: '取消失败',
+      cancel_unavailable: '当前无法取消',
+      template_not_found: '模板不存在',
+      template_has_no_timing: '模板缺少调度时间',
+      template_create_failed: '从模板创建失败',
+      unknown_action: '不支持的操作',
+      no_report: '没有可推送的报告',
+      send_failed: '飞书推送失败',
+    },
+    en: {
+      not_found: 'Resource not found',
+      invalid_request: 'Invalid request',
+      bad_request: 'Bad request',
+      save_failed: 'Save failed',
+      create_failed: 'Create failed',
+      copy_failed: 'Copy failed',
+      hibernate_failed: 'Restore failed',
+      sync_failed: 'Sync failed',
+      action_failed: 'Action failed',
+      patch_failed: 'Update failed',
+      cancel_failed: 'Cancel failed',
+      cancel_unavailable: 'Cannot cancel right now',
+      template_not_found: 'Template not found',
+      template_has_no_timing: 'Template has no schedule',
+      template_create_failed: 'Creating from the template failed',
+      unknown_action: 'Unsupported action',
+      no_report: 'No report to send',
+      send_failed: 'Feishu push failed',
+    },
+  };
+  /** The localized sentence for a server error code. */
+  function errorText(code, fallback) {
+    const table = ERROR_TEXT[locale()] || ERROR_TEXT.zh;
+    return table[String(code || '')] || fallback || t('actionFailed');
+  }
+
   const t = (key, vars) => {
     let text = (COPY[locale()] || COPY.zh)[key] || key;
     if (!vars) return text;
@@ -307,10 +369,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /**
-   * Same design language as the settings card: 0.5px separators, 10px card
-   * radius, 12px tertiary meta. Kept in one stylesheet so list and detail agree.
+   * Design tokens and the page frame.
+   *
+   * One semantic layer (`--dti-*`) over the host aliases, so a component never
+   * reads a raw host token and one override block can retheme the page. The
+   * frame rules live here too: page box, header, scroll column, board grid.
    */
-  const CSS = `
+  const CSS_TOKENS = `
+
     /* Width and rhythm copied from CapGen's automation container so the two
        pages read as one product: 1080px cap, centred, fluid gutters. */
     /* Semantic token layer: components reference --dti-*, never a raw host alias,
@@ -459,6 +525,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       grid-template-columns: repeat(5, minmax(0, 1fr)); }
     @media (max-width: 1100px) { .dti-stats-full { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 640px) { .dti-stats-full { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  `;
+
+  /**
+   * Component styles: report list, brief cards, category palette, task rows,
+   * the run table, buttons and pills.
+   *
+   * Every rule reads `--dti-*` from the token block, never a host alias.
+   */
+  const CSS_COMPONENTS = `
     /* Report list: aligned columns like the run table, one row per report. */
     .dti-report-list { display: flex; flex-direction: column; border: 0.5px solid var(--dti-line-soft);
       border-radius: var(--dti-radius-panel); overflow: hidden; background: var(--dti-card); }
@@ -897,7 +972,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-skeleton-lg { width: 42%; }
     .dti-skeleton-sm { width: 68%; height: 8px; }
     @keyframes dti-shimmer { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
+  `;
 
+  /**
+   * Panels and the surfaces built on them: skeletons painted before the first
+   * fetch, the newspaper front page, the rail, health grid, heatmap, menus,
+   * forms, the trigger card and the empty state.
+   */
+  const CSS_PANELS = `
     /* Page skeletons: full-layout placeholders painted synchronously, before the
        first fetch resolves. Geometry is borrowed from the real classes (a
        placeholder row carries .dti-task-row or .dti-brief-card); only the paint
@@ -1495,6 +1577,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       padding-bottom: 6px; border-bottom: 0.5px solid var(--dti-line-soft); }
   `;
 
+  /**
+   * The page stylesheet, assembled from three complete blocks.
+   *
+   * Each block is a standalone template string, so the split follows what the
+   * rules do — tokens, components, panels — instead of cutting one string in
+   * half to fit a line count. `format.js` still reads one `CSS` value.
+   */
+  const CSS = CSS_TOKENS + CSS_COMPONENTS + CSS_PANELS;
+
 
   /** ISO timestamps are unreadable; show local date and time instead. */
   function formatTime(value) {
@@ -1655,21 +1746,33 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     document.head.appendChild(style);
   }
 
+  /** Persisted boolean: a preference the user sets should survive a reload. */
+  function usePersistedFlag(key, fallback) {
+    const [value, setValue] = React.useState(() => {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+        return raw === null ? fallback : raw === '1';
+      } catch { return fallback; }
+    });
+    const set = next => {
+      setValue(next);
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
+    };
+    return [value, set];
+  }
+
   /** Sidebar glyph. Must be the row's direct icon child: a wrapper lifts it above the label. */
   function DtiPanelIcon({ size }) {
     return h(IconClockOutlineRegular, { size });
   }
 
   // ---------------------------------------------------------------------------
-  // P6 lazy loading: page-level cache, revalidation, snapshots and warm-up.
+  // Offline snapshots: the last successful payload per path, kept in
+  // localStorage so a reload paints something before the first fetch resolves.
   //
-  // A tab keeps its own entry in PAGE_CACHE, so switching tabs repaints the last
-  // payload immediately and revalidates in the background. IN_FLIGHT is the
-  // in-flight request table: two components asking for the same path share one
-  // network read instead of racing each other.
+  // Only display fields are stored. SNAPSHOT_BLOCKED_KEY drops tokens, prompts,
+  // HTML and raw text: a snapshot is a cache, not a second copy of the data.
   // ---------------------------------------------------------------------------
-  const PAGE_CACHE = new Map(); // path -> { data, status, updatedAt }
-  const IN_FLIGHT = new Map(); // in-flight request per path (dedupe)
   const SNAPSHOT_VERSION = 1;
   const SNAPSHOT_KEY_PREFIX = 'dti.page.snapshot.v1';
   const SNAPSHOT_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -1764,6 +1867,17 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /** Memory cache first; a cold tab hydrates synchronously from its snapshot. */
+
+  // ---------------------------------------------------------------------------
+  // P6 lazy loading: page-level cache, revalidation, snapshots and warm-up.
+  //
+  // A tab keeps its own entry in PAGE_CACHE, so switching tabs repaints the last
+  // payload immediately and revalidates in the background. IN_FLIGHT is the
+  // in-flight request table: two components asking for the same path share one
+  // network read instead of racing each other.
+  // ---------------------------------------------------------------------------
+  const PAGE_CACHE = new Map(); // path -> { data, status, updatedAt }
+  const IN_FLIGHT = new Map(); // in-flight request per path (dedupe)
   function getPageCache(path) {
     const key = String(path || '');
     const hit = PAGE_CACHE.get(key);
@@ -1838,7 +1952,13 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           throw error;
         }
         const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.reason || body.error || ('HTTP ' + response.status));
+        if (!response.ok) {
+          // The server sends a code, never a sentence: translate it here so the
+          // page shows one language and an unmapped code cannot surface raw.
+          const error = new Error(errorText(body.error, body.reason));
+          error.code = String(body.error || '');
+          throw error;
+        }
         return body;
       })
       .then(body => {
@@ -2160,6 +2280,76 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return t('status');
   }
 
+  /**
+   * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that
+   * syncs from `value` when not focused, enforces maxLength, pastes as plain
+   * text, and reports committed text via onChange. Placeholder renders through
+   * CSS `:empty:before` reading `data-placeholder`.
+   */
+  function PlainTextEditor(props) {
+    const { value, onChange, onBlur, placeholder, disabled, ariaLabel, invalid, className, maxLength } = props
+    const ref = React.useRef(null)
+    const limit = typeof maxLength === 'number' ? maxLength : undefined
+    React.useEffect(() => {
+      const node = ref.current
+      if (node === null || node === undefined) return
+      const next = value ?? ''
+      if (document.activeElement !== node && node.innerText !== next) node.innerText = next
+    }, [value])
+    const read = node => (node.innerText ?? '').replace(/\r\n?/g, '\n')
+    const commit = node => {
+      let text = read(node)
+      if (limit !== undefined && Array.from(text).length > limit) {
+        text = Array.from(text).slice(0, limit).join('')
+        node.innerText = text
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        range.collapse(false)
+        const selection = window.getSelection()
+        if (selection) { selection.removeAllRanges(); selection.addRange(range) }
+      }
+      if (text.length === 0 && node.innerHTML !== '') node.innerHTML = ''
+      onChange(text)
+    }
+    return h('div', {
+      ref,
+      className,
+      contentEditable: disabled === true ? 'false' : 'true',
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-label': ariaLabel,
+      'aria-invalid': invalid ? 'true' : undefined,
+      'data-placeholder': placeholder,
+      spellCheck: false,
+      suppressContentEditableWarning: true,
+      onInput: event => commit(event.currentTarget),
+      onBlur: event => { commit(event.currentTarget); if (typeof onBlur === 'function') onBlur() },
+      onPaste: event => {
+        const text = event.clipboardData ? event.clipboardData.getData('text/plain') : undefined
+        if (typeof text !== 'string') return
+        event.preventDefault()
+        const selection = window.getSelection()
+        if (selection === null || selection.rangeCount === 0) return
+        selection.deleteFromDocument()
+        const range = selection.getRangeAt(0)
+        const node = document.createTextNode(text)
+        range.insertNode(node)
+        range.setStartAfter(node)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        commit(event.currentTarget)
+      },
+    })
+  }
+
+  // ---------------------------------------------------------------------------
+  // Skeletons: the placeholders painted before the first payload arrives.
+  //
+  // Geometry is borrowed from the real classes (a placeholder row carries
+  // .dti-task-row), so replacing a skeleton never shifts the layout. Colour
+  // belongs to the theme, never to these components.
+  // ---------------------------------------------------------------------------
   /** Small placeholder used by panels that are not a whole page. */
   function Skeleton({ rows }) {
     const count = Number(rows) || 3;
@@ -2393,68 +2583,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           h(SkeletonBlock, { width: '22%', height: 9 })),
         h('div', { className: 'dti-skel-columns' },
           column(0), column(1), column(2), column(3))));
-  }
-  /**
-   * Plain-text editor matching CapGen's PlainTextEditor: a contenteditable that
-   * syncs from `value` when not focused, enforces maxLength, pastes as plain
-   * text, and reports committed text via onChange. Placeholder renders through
-   * CSS `:empty:before` reading `data-placeholder`.
-   */
-  function PlainTextEditor(props) {
-    const { value, onChange, onBlur, placeholder, disabled, ariaLabel, invalid, className, maxLength } = props
-    const ref = React.useRef(null)
-    const limit = typeof maxLength === 'number' ? maxLength : undefined
-    React.useEffect(() => {
-      const node = ref.current
-      if (node === null || node === undefined) return
-      const next = value ?? ''
-      if (document.activeElement !== node && node.innerText !== next) node.innerText = next
-    }, [value])
-    const read = node => (node.innerText ?? '').replace(/\r\n?/g, '\n')
-    const commit = node => {
-      let text = read(node)
-      if (limit !== undefined && Array.from(text).length > limit) {
-        text = Array.from(text).slice(0, limit).join('')
-        node.innerText = text
-        const range = document.createRange()
-        range.selectNodeContents(node)
-        range.collapse(false)
-        const selection = window.getSelection()
-        if (selection) { selection.removeAllRanges(); selection.addRange(range) }
-      }
-      if (text.length === 0 && node.innerHTML !== '') node.innerHTML = ''
-      onChange(text)
-    }
-    return h('div', {
-      ref,
-      className,
-      contentEditable: disabled === true ? 'false' : 'true',
-      role: 'textbox',
-      'aria-multiline': 'true',
-      'aria-label': ariaLabel,
-      'aria-invalid': invalid ? 'true' : undefined,
-      'data-placeholder': placeholder,
-      spellCheck: false,
-      suppressContentEditableWarning: true,
-      onInput: event => commit(event.currentTarget),
-      onBlur: event => { commit(event.currentTarget); if (typeof onBlur === 'function') onBlur() },
-      onPaste: event => {
-        const text = event.clipboardData ? event.clipboardData.getData('text/plain') : undefined
-        if (typeof text !== 'string') return
-        event.preventDefault()
-        const selection = window.getSelection()
-        if (selection === null || selection.rangeCount === 0) return
-        selection.deleteFromDocument()
-        const range = selection.getRangeAt(0)
-        const node = document.createTextNode(text)
-        range.insertNode(node)
-        range.setStartAfter(node)
-        range.collapse(true)
-        selection.removeAllRanges()
-        selection.addRange(range)
-        commit(event.currentTarget)
-      },
-    })
   }
 
   /** Timed-brief style relative time; falls back to the report date. */
@@ -2905,21 +3033,6 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   function BoardView({ version, days, onOpenReport, onGotoTasks }) {
     return h('div', { className: 'dti-page-body' },
       h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
-  }
-
-  /** Persisted boolean: a preference the user sets should survive a reload. */
-  function usePersistedFlag(key, fallback) {
-    const [value, setValue] = React.useState(() => {
-      try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-        return raw === null ? fallback : raw === '1';
-      } catch { return fallback; }
-    });
-    const set = next => {
-      setValue(next);
-      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
-    };
-    return [value, set];
   }
 
   /**

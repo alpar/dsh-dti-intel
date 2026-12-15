@@ -466,19 +466,18 @@ test('hibernating a builtin removes it from the task list', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('syncing a builtin re-applies the template and keeps it in the list', async () => {
+test('syncing a builtin keeps real edits and drops copies of the template default', async () => {
   const { h, dir } = handler()
   try {
     const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
     const id = created.body.result.id
+    // A real edit must survive the sync: one click used to discard it.
     await call(h, 'POST', '/dti-page/task/save', { id, title: '改过的标题' })
-    const renamed = await call(h, 'GET', '/dti-page/tasks')
-    assert.equal(renamed.body.tasks[0].title, '改过的标题')
     const synced = await call(h, 'POST', '/dti-page/task/sync', { id })
     assert.equal(synced.statusCode, 200)
     const after = await call(h, 'GET', '/dti-page/tasks')
-    assert.equal(after.body.tasks[0].title, '数字孪生日报', 'template title flows back')
+    assert.equal(after.body.tasks[0].title, '改过的标题', 'a rewritten title is a decision, not a stale copy')
     assert.equal(after.body.tasks[0].state, 'active', 'sync keeps the task active')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -698,7 +697,7 @@ test('the rail toggle sits at the right end of the board filter row', async () =
 
 test('the page header stays fixed and only the body scrolls', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const shell = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const shell = page.slice(page.indexOf('const CSS_TOKENS ='), page.indexOf('function ensureStyle'))
   const pageRule = shell.slice(shell.indexOf('.dti-page {'), shell.indexOf('}', shell.indexOf('.dti-page {')))
   assert.equal(pageRule.includes('overflow'), false, 'the shell must not scroll the whole page')
   assert.ok(pageRule.includes('height: 100%'), 'the shell fills the host height')
@@ -754,7 +753,7 @@ test('the heatmap and day filter live on the runs page, not the board', async ()
   assert.equal(runs.includes('DayRuns'), false, 'the unreachable day-run list is removed')
   // The heatmap owns its own fragment, so assert against that file rather than
   // a slice of the assembled bundle (which spans the neighbouring fragments).
-  const board = await readFile(join(ROOT, 'plugin-page/client-src/40-board.js'), 'utf8')
+  const board = await readFile(join(ROOT, 'plugin-page/client-src/board.js'), 'utf8')
   assert.equal(board.includes('HeatmapSection'), false, 'the board must not render the heatmap')
   assert.equal(board.includes('DayRuns'), false, 'the board must not render day runs')
 })

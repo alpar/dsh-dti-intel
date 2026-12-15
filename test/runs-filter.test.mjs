@@ -45,7 +45,7 @@ test('filter result sizes equal the counts shown on each chip', () => {
 })
 
 test('each run row owns its error panel', async () => {
-  const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
+  const source = await readFile(join(ROOT, 'plugin-page/client-src/runs.js'), 'utf8')
   const runRow = source.slice(source.indexOf('function RunRow'), source.indexOf('/** Paged list state'))
   assert.ok(runRow.includes('const [errorsOpen, setErrorsOpen] = React.useState(false)'), 'each row needs its own error panel state')
   assert.ok(runRow.includes('const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };'), 'error panel must toggle independently')
@@ -53,7 +53,7 @@ test('each run row owns its error panel', async () => {
 })
 
 test('run detail card is gone; the row summary is not interactive', async () => {
-  const source = await readFile(join(ROOT, 'plugin-page/client-src/60-runs.js'), 'utf8')
+  const source = await readFile(join(ROOT, 'plugin-page/client-src/runs.js'), 'utf8')
   assert.equal(source.includes('dti-run-detail'), false, 'detail card markup must be removed')
   assert.equal(source.includes('dti-run-facts'), false, 'detail facts must be removed')
   assert.equal(source.includes('dti-run-message'), false, 'duplicate message block must be removed')
@@ -78,7 +78,7 @@ test('run history keeps CapGen error detail fields', async () => {
 })
 
 test('page load error banner can be dismissed and re-arms after recovery', async () => {
-  const source = await readFile(join(ROOT, 'plugin-page/client-src/30-atoms.js'), 'utf8')
+  const source = await readFile(join(ROOT, 'plugin-page/client-src/atoms.js'), 'utf8')
   assert.ok(source.includes('const [loadErrorDismissed, setLoadErrorDismissed] = React.useState(false)'), 'missing dismiss state')
   assert.ok(source.includes('if (!loadError) setLoadErrorDismissed(false)'), 'banner must re-arm after recovery')
   assert.ok(source.includes('loadError && !loadErrorDismissed'), 'dismissed banner must not render')

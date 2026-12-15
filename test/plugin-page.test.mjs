@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { memoryRunTable } from './helpers/memory-run-table.mjs'
+import { apply as applyRuntimeConfig } from '../lib/config/index.js'
 import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -279,7 +280,7 @@ test('short numeric fields sit in an auto-fit grid', async () => {
 
 test('the page reuses the same design tokens as the settings card', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const css = page.slice(page.indexOf('const CSS_TOKENS ='), page.indexOf('function ensureStyle'))
   // The page now routes every colour through a --dti-* semantic layer, so the
   // host tokens are required in the token definitions rather than in each rule.
   // The intent (no hard-coded colour, host palette only) is unchanged and
@@ -440,6 +441,37 @@ test('a JSON template keeps summary as the description and prompt as the order',
     assert.ok(prompt.body.assembled.includes('生成周度深度研究报告'), 'the order reaches the prompt')
     assert.equal(prompt.body.assembled.includes('核验上下文'), false, 'a JSON prompt must not be dumped into background context')
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a workspace picked on the template config page survives adding the template', async () => {
+  // The add button sends no workspace, and the profile has a configured default.
+  // Reading only the request body dropped the choice made while the template was
+  // dormant, so every added task silently landed in the default workspace.
+  const dir = fixture()
+  const previous = applyRuntimeConfig(undefined, {})
+  try {
+    applyRuntimeConfig(undefined, { defaultWorkspace: 'workspace-profile-default' })
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    writeFileSync(join(dir, 'templates/daily.json'), JSON.stringify({
+      title: '日报', prompt: '生成当日日报', trigger: '每天 08:00', builtin: true,
+    }))
+    const handler = host.createPageHandler({ workspaceRoot: dir })
+    const catalog = await callRoute(handler, 'GET', '/dti-page/templates')
+    const tpl = catalog.body.templates[0]
+    const picked = 'workspace-picked-on-template'
+    const saved = await callRoute(handler, 'POST', '/dti-page/task/save', {
+      id: tpl.id, workspace: picked, workspaceTitle: '模板里选的工作区',
+    })
+    assert.equal(saved.statusCode, 200, 'the template config page can store a workspace')
+    const added = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: tpl.sourceBuiltinId })
+    assert.equal(added.statusCode, 200)
+    assert.equal(added.body.result.workspace, picked, 'the picked workspace must survive the add')
+    assert.equal(added.body.result.workspaceTitle, '模板里选的工作区')
+    assert.notEqual(added.body.result.workspace, 'workspace-profile-default', 'the profile default must not win')
+  } finally {
+    applyRuntimeConfig(undefined, previous)
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('creating from an unknown template is a 404, not a silent success', async () => {
@@ -688,7 +720,7 @@ test('both dark tracks re-point the same token set', async () => {
 
 test('narrow screens get layout rules, not just a narrower page', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const css = page.slice(page.indexOf('const CSS_TOKENS ='), page.indexOf('function ensureStyle'))
   // The five-column row and the fixed-width key/value label both break on a
   // phone; the breakpoint has to exist and actually change them.
   assert.ok(css.includes('@media (max-width: 760px)'), 'task rows need a narrow breakpoint')
@@ -700,7 +732,7 @@ test('narrow screens get layout rules, not just a narrower page', async () => {
 
 test('stat cards share the panel family rule, radius and padding', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const css = page.slice(page.indexOf('const CSS_TOKENS ='), page.indexOf('function ensureStyle'))
   const rule = name => {
     const i = css.indexOf('.' + name + ' {')
     assert.ok(i > 0, 'missing rule: ' + name)
@@ -719,7 +751,7 @@ test('stat cards share the panel family rule, radius and padding', async () => {
 
 test('the heatmap is a full-width year calendar with a CapGen-style grid', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const css = page.slice(page.indexOf('const CSS_TOKENS ='), page.indexOf('function ensureStyle'))
   const grid = css.slice(css.indexOf('.dti-heat-grid {'), css.indexOf('}', css.indexOf('.dti-heat-grid {')))
   assert.ok(!grid.includes('grid-auto-flow'), 'cells are placed by explicit grid track, not auto-flow')
   assert.ok(grid.includes('grid-template-rows: repeat(7, auto)'), 'seven weekday rows')
@@ -785,7 +817,7 @@ test('the heatmap is built in the page render, not handed up by the board', asyn
 
 test('no stylesheet selector is declared twice', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const css = page.slice(page.indexOf('const CSS ='), page.indexOf('function ensureStyle'))
+  const css = page.slice(page.indexOf('const CSS_TOKENS ='), page.indexOf('function ensureStyle'))
   // A second declaration of the same selector silently drops the earlier one,
   // which is how the heat cells lost their minimum width and the stat hint lost
   // its margin. One selector, one rule.

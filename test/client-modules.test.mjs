@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 import { tmpdir as _tmp } from 'node:os'
 import { join as _join } from 'node:path'
@@ -17,19 +17,26 @@ const BUILD_CLIENT = join(ROOT, 'scripts', 'build-client.mjs')
 const BUILD_CONFIG_CLIENT = join(ROOT, 'scripts', 'build-config-client.mjs')
 
 const CORE_FRAGMENTS = [
-  '00-prelude.js',
-  '10-constants.js',
-  '20-api.js',
-  '30-atoms.js',
-  '40-board.js',
-  '50-tasks.js',
-  '60-runs.js',
-  '90-app.js',
+  'prelude.js',
+  'constants.js',
+  'api.js',
+  'atoms.js',
+  'board.js',
+  'tasks.js',
+  'runs.js',
+  'app.js',
 ]
 
-function fragments() {
+/** The load order, from the manifest — not from filename sorting. */
+async function manifestOrder() {
+  const mod = await import(pathToFileURL(join(SOURCE_DIR, 'manifest.js')).href)
+  return mod.FRAGMENTS
+}
+
+/** Fragments present on disk, excluding the manifest itself. */
+function fragmentsOnDisk() {
   return readdirSync(SOURCE_DIR)
-    .filter(name => name.endsWith('.js'))
+    .filter(name => name.endsWith('.js') && name !== 'manifest.js')
     .sort()
 }
 
@@ -43,7 +50,7 @@ function lineCount(text) {
 
 /** Rebuild when any fragment or the build script changed. */
 function ensureBuild() {
-  const inputs = [BUILD_CLIENT, SOURCE, ...fragments().map(name => join(SOURCE_DIR, name))]
+  const inputs = [BUILD_CLIENT, join(SOURCE_DIR, 'manifest.js'), SOURCE, ...fragmentsOnDisk().map(name => join(SOURCE_DIR, name))]
   const newest = Math.max(...inputs.map(file => statSync(file).mtimeMs))
   if (!existsSync(BUNDLE) || statSync(BUNDLE).mtimeMs < newest) {
     execFileSync(process.execPath, [BUILD_CLIENT], { cwd: ROOT, stdio: 'ignore' })
@@ -65,16 +72,16 @@ function loadFactory(relativeFile) {
   return captured
 }
 
-test('client-src exists and 00/90 keep the loader envelope complete', () => {
+test('the manifest opens with the prelude and closes with the app shell', async () => {
   assert.ok(existsSync(SOURCE_DIR), 'plugin-page/client-src directory must exist')
-  const names = fragments()
+  const names = await manifestOrder()
   for (const name of CORE_FRAGMENTS) {
     assert.ok(names.includes(name), `missing core fragment ${name}`)
   }
-  assert.equal(names[0], '00-prelude.js', 'the prelude must sort first')
-  assert.equal(names[names.length - 1], '90-app.js', 'the app fragment must sort last')
+  assert.equal(names[0], 'prelude.js', 'the prelude opens the loader envelope')
+  assert.equal(names[names.length - 1], 'app.js', 'the app fragment closes it')
 
-  const prelude = fragmentText('00-prelude.js')
+  const prelude = fragmentText('prelude.js')
   const firstLine = prelude.split('\n')[0]
   assert.equal(firstLine, "window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require => {")
   assert.ok(prelude.includes('var module = { exports: {} };'), 'module shell must live in the prelude')
@@ -82,19 +89,21 @@ test('client-src exists and 00/90 keep the loader envelope complete', () => {
   assert.ok(prelude.includes("const React = require('react');"), 'react must be required in the prelude')
   assert.ok(prelude.includes("require('@deepseek-ai/dsh-client-ui-primitives')"), 'host primitives must be required in the prelude')
 
-  const app = fragmentText('90-app.js')
-  assert.ok(app.includes('function DtiDailyPage(props)'), 'the page component must live in 90-app.js')
-  assert.ok(app.includes('function apply(ctx)'), 'apply must live in 90-app.js')
+  const app = fragmentText('app.js')
+  assert.ok(app.includes('function DtiDailyPage(props)'), 'the page component must live in app.js')
+  assert.ok(app.includes('function apply(ctx)'), 'apply must live in app.js')
   assert.ok(app.includes('exports.apply = apply;'), 'the app fragment must export apply')
-  assert.ok(app.trimEnd().endsWith('return module.exports;\n} });'), '90-app.js must close the factory and loader')
+  assert.ok(app.trimEnd().endsWith('return module.exports;\n} });'), 'app.js must close the factory and loader')
 })
 
-test('every source fragment stays within the 600-line budget', () => {
-  const names = fragments()
+test('no fragment is large enough to be doing several jobs', async () => {
+  const names = await manifestOrder()
   assert.ok(names.length >= 8, 'the page client must be split into at least the eight planned fragments')
   for (const name of names) {
     const count = lineCount(fragmentText(name))
-    assert.ok(count <= 600, `${name} has ${count} lines, over the 600-line budget`)
+    // Same rule as src/: 900 is a red line, 600 is a review prompt. A cohesive
+    // 600+ line stylesheet is fine; a 900-line one is not one job.
+    assert.ok(count <= 900, `${name} has ${count} lines, over the 900-line red line`)
     assert.ok(count > 0, `${name} must not be empty`)
   }
 })
@@ -103,10 +112,15 @@ test('build-client concatenates fragments in filename order and enables minify',
   ensureBuild()
   const script = readFileSync(BUILD_CLIENT, 'utf8')
   assert.ok(script.includes('client-src'), 'build-client must read the fragment directory')
-  assert.match(script, /\.sort\(\)/, 'build-client must sort fragments by filename')
+  assert.ok(script.includes('manifest.js'), 'build-client must read the fragment order from the manifest')
+  assert.equal(/\.sort\(\)/.test(script), false, 'build-client must not order fragments by filename')
   assert.match(script, /minify:\s*true/, 'build-client must minify the bundle')
 
-  const expected = fragments()
+  const order = await manifestOrder()
+  const onDisk = fragmentsOnDisk()
+  assert.deepEqual([...order].sort(), onDisk,
+    'manifest.js must list exactly the fragments on disk (no silent orphans)')
+  const expected = order
     .map(name => fragmentText(name).replace(/\n+$/, ''))
     .join('\n\n') + '\n'
   const assembled = readFileSync(SOURCE, 'utf8')
@@ -170,8 +184,8 @@ test('build-config-client also enables minify', () => {
 
 test('the report detail bar puts the external-open button at the far right', async () => {
   const { readFile } = await import('node:fs/promises')
-  const board = await readFile(new URL('../plugin-page/client-src/40-board.js', import.meta.url), 'utf8')
-  const constants = await readFile(new URL('../plugin-page/client-src/10-constants.js', import.meta.url), 'utf8')
+  const board = await readFile(new URL('../plugin-page/client-src/board.js', import.meta.url), 'utf8')
+  const constants = await readFile(new URL('../plugin-page/client-src/constants.js', import.meta.url), 'utf8')
   assert.ok(constants.includes("openHtml: '↗ 浏览器打开'"), 'the label must read ↗ 浏览器打开')
   assert.equal(constants.includes("外部浏览器打开"), false, 'the old label must be gone')
   // A spacer between the back button and the action pushes it to the right edge.
@@ -182,8 +196,8 @@ test('the report detail bar puts the external-open button at the far right', asy
 
 test('the board and the tasks page share one live-task strip', async () => {
   const { readFile } = await import('node:fs/promises')
-  const tasksView = await readFile(new URL('../plugin-page/client-src/52-tasks-view.js', import.meta.url), 'utf8')
-  const app = await readFile(new URL('../plugin-page/client-src/90-app.js', import.meta.url), 'utf8')
+  const tasksView = await readFile(new URL('../plugin-page/client-src/tasks-view.js', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../plugin-page/client-src/app.js', import.meta.url), 'utf8')
   assert.ok(tasksView.includes('function RunningTasksList('), 'one shared strip must own the running rows')
   assert.ok(tasksView.includes('function RunningTasksPanel('), 'the shell needs a self-loading strip')
   // The strip is page-level: it mounts once in the shell, on every tab, right

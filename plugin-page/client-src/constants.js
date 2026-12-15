@@ -17,8 +17,15 @@
     const text = String(prompt || '')
     if (!text.includes(ORDER_HEADER)) return text.trim()
     const afterHeader = text.slice(text.indexOf(ORDER_HEADER) + ORDER_HEADER.length)
-    let cut = afterHeader.indexOf(REQUIREMENTS_HEADER)
-    const contextAt = afterHeader.indexOf(CONTEXT_HEADER)
+    // The next section starts at a header that begins a line. Matching the bare
+    // phrase cut the order short whenever the user's own text contained it, and
+    // the form then wrote the truncated text back. Mirrors prompt-builder.js.
+    const boundary = header => {
+      const at = afterHeader.indexOf('\n' + header)
+      return at < 0 ? -1 : at
+    }
+    let cut = boundary(REQUIREMENTS_HEADER)
+    const contextAt = boundary(CONTEXT_HEADER)
     if (contextAt >= 0 && (cut < 0 || contextAt < cut)) cut = contextAt
     return (cut >= 0 ? afterHeader.slice(0, cut) : afterHeader).trim()
   }
@@ -262,6 +269,61 @@
       return String(lang).toLowerCase().startsWith('en') ? 'en' : 'zh';
     } catch { return 'zh'; }
   }
+  /**
+   * Server error codes in the user's language.
+   *
+   * The server returns a code and never a sentence: a message built there would
+   * be untranslatable and would leak internal wording. Anything unknown falls
+   * back to the generic failure line rather than showing a raw enum.
+   */
+  const ERROR_TEXT = {
+    zh: {
+      not_found: '找不到该资源',
+      invalid_request: '请求不合法',
+      bad_request: '请求参数有误',
+      save_failed: '保存失败',
+      create_failed: '创建失败',
+      copy_failed: '复制失败',
+      hibernate_failed: '恢复默认失败',
+      sync_failed: '同步模板失败',
+      action_failed: '操作失败',
+      patch_failed: '更新失败',
+      cancel_failed: '取消失败',
+      cancel_unavailable: '当前无法取消',
+      template_not_found: '模板不存在',
+      template_has_no_timing: '模板缺少调度时间',
+      template_create_failed: '从模板创建失败',
+      unknown_action: '不支持的操作',
+      no_report: '没有可推送的报告',
+      send_failed: '飞书推送失败',
+    },
+    en: {
+      not_found: 'Resource not found',
+      invalid_request: 'Invalid request',
+      bad_request: 'Bad request',
+      save_failed: 'Save failed',
+      create_failed: 'Create failed',
+      copy_failed: 'Copy failed',
+      hibernate_failed: 'Restore failed',
+      sync_failed: 'Sync failed',
+      action_failed: 'Action failed',
+      patch_failed: 'Update failed',
+      cancel_failed: 'Cancel failed',
+      cancel_unavailable: 'Cannot cancel right now',
+      template_not_found: 'Template not found',
+      template_has_no_timing: 'Template has no schedule',
+      template_create_failed: 'Creating from the template failed',
+      unknown_action: 'Unsupported action',
+      no_report: 'No report to send',
+      send_failed: 'Feishu push failed',
+    },
+  };
+  /** The localized sentence for a server error code. */
+  function errorText(code, fallback) {
+    const table = ERROR_TEXT[locale()] || ERROR_TEXT.zh;
+    return table[String(code || '')] || fallback || t('actionFailed');
+  }
+
   const t = (key, vars) => {
     let text = (COPY[locale()] || COPY.zh)[key] || key;
     if (!vars) return text;

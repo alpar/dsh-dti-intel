@@ -26,18 +26,3 @@
     return h('div', { className: 'dti-page-body' },
       h('div', { id: 'dti-anchor-reports' }, h(ReportsTab, { version, days, onOpen: onOpenReport, onGotoTasks })));
   }
-
-  /** Persisted boolean: a preference the user sets should survive a reload. */
-  function usePersistedFlag(key, fallback) {
-    const [value, setValue] = React.useState(() => {
-      try {
-        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-        return raw === null ? fallback : raw === '1';
-      } catch { return fallback; }
-    });
-    const set = next => {
-      setValue(next);
-      try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, next ? '1' : '0'); } catch {}
-    };
-    return [value, set];
-  }

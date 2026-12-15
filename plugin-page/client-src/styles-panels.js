@@ -1,3 +1,9 @@
+  /**
+   * Panels and the surfaces built on them: skeletons painted before the first
+   * fetch, the newspaper front page, the rail, health grid, heatmap, menus,
+   * forms, the trigger card and the empty state.
+   */
+  const CSS_PANELS = `
     /* Page skeletons: full-layout placeholders painted synchronously, before the
        first fetch resolves. Geometry is borrowed from the real classes (a
        placeholder row carries .dti-task-row or .dti-brief-card); only the paint
