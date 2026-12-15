@@ -6,13 +6,13 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 
 页面分看板、任务、运行三块。看板按日报/周报/月报聚合已产出的报告；任务管模板与调度；运行留每一次执行的会话入口和工具错误明细。
 
-| 看板 | 任务列表 | 任务概览 |
-| --- | --- | --- |
-| ![看板：报告卡片与运行健康](docs/images/dashboard.png) | ![任务列表：启用中的任务与可添加模板](docs/images/tasks-list.png) | ![任务详情概览：状态、下次运行、最近三次运行](docs/images/task-overview.png) |
+| 看板 | 任务列表 | 任务概览 | 任务配置 |
+| --- | --- | --- | --- |
+| ![看板：报告卡片与运行健康](docs/images/dashboard.png) | ![任务列表：启用中的任务与可添加模板](docs/images/tasks-list.png) | ![任务详情概览：状态、下次运行、最近三次运行](docs/images/task-overview.png) | ![任务配置：说明、指令、触发频率与通知开关](docs/images/task-config.png) |
 
-| 任务配置 | 运行记录 | 运行历史 |
-| --- | --- | --- |
-| ![任务配置：说明、指令、触发频率与通知开关](docs/images/task-config.png) | ![运行记录：工具错误逐条列出错误码](docs/images/task-runs.png) | ![运行历史：全年热力图与运行列表](docs/images/runs.png) |
+| 新建任务 | 报告阅读 | 任务运行记录 | 运行历史 |
+| --- | --- | --- | --- |
+| ![新建任务：标题、说明、触发频率与任务指令](docs/images/task-create.png) | ![报告阅读：报纸版式的分栏报告](docs/images/reports.png) | ![任务运行记录：角色耗时、时间线与历次运行](docs/images/task-runs.png) | ![运行历史：全年热力图与运行详情](docs/images/runs.png) |
 
 截图取自本地运行实例，任务名为示例数据。
 
