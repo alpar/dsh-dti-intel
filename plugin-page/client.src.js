@@ -1275,7 +1275,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-trig-btn:hover { border-color: var(--dti-brand); }
     .dti-trig-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--dti-brand) 22%, transparent);
       outline-offset: 0; border-color: var(--dti-brand); }
-    .dti-trig-value { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* The value sizes to its label: a fixed 150px cap clipped longer picks such
+       as a custom weekday set or a long time-zone name. */
+    .dti-trig-value { white-space: nowrap; }
     .dti-trig-caret { color: var(--dti-text-mute); font-size: 11px; flex: none; }
     .dti-trig-time { width: 118px; }
     @media (max-width: 900px) {
