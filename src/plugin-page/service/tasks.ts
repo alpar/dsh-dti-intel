@@ -70,7 +70,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       if (Object.keys(next).length === 0) throw badRequest('no known switch supplied')
       try {
         const resolved = await svc.patch(id, { notifications: next })
-        request.json(200, { id, notifications: resolved.notifications })
+        request.json(200, { ok: true, id, notifications: resolved.notifications })
       } catch (error) {
         request.json(400, { error: ERROR_CODES.patchFailed, reason: errorMessage(error) })
       }
@@ -107,7 +107,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       if (body.limits && typeof body.limits === 'object') wire.limits = body.limits
       try {
         const result = await (await ctx.getTaskService()).patch(id, wire)
-        request.json(200, { result })
+        request.json(200, { ok: true, task: result })
       } catch (error) {
         const code = errorCode(error)
         const status = statusForServiceError(code)
@@ -132,7 +132,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           notifications: body.notifications,
           limits: body.limits,
         })
-        request.json(200, { task: result })
+        request.json(200, { ok: true, task: result })
       } catch (error) {
         const code = errorCode(error)
         const status = code === 'INVALID_INPUT' ? 400 : 422
@@ -186,10 +186,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
           },
         })
         const paused = await svc.setState(created.id, 'paused')
-        request.json(200, {
-          id: paused.id, carrierId: paused.carrierId, title: paused.title,
-          origin: paused.origin, state: paused.state,
-        })
+        request.json(200, { ok: true, task: paused })
       } catch (error) {
         request.json(422, { error: errorCode(error) || ERROR_CODES.copyFailed })
       }
@@ -203,10 +200,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       if (!id) throw badRequest('id is required')
       try {
         const copied = await svc.copy(id)
-        request.json(200, {
-          id: copied.id, carrierId: copied.carrierId, title: copied.title,
-          origin: copied.origin, state: copied.state,
-        })
+        request.json(200, { ok: true, task: copied })
       } catch (error) {
         request.json(statusForServiceError(errorCode(error)), {
           error: codeForServiceError(errorCode(error)),
@@ -222,7 +216,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       if (!id) throw badRequest('id is required')
       try {
         const task = await svc.hibernate(id)
-        request.json(200, { id: task.id, title: task.title, state: task.state })
+        request.json(200, { ok: true, task })
       } catch (error) {
         request.json(statusForServiceError(errorCode(error)), {
           error: codeForServiceError(errorCode(error)),
@@ -238,7 +232,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       if (!id) throw badRequest('id is required')
       try {
         const task = await svc.syncTemplate(id)
-        request.json(200, { id: task.id, title: task.title, state: task.state })
+        request.json(200, { ok: true, task })
       } catch (error) {
         request.json(statusForServiceError(errorCode(error)), {
           error: codeForServiceError(errorCode(error)),
@@ -255,7 +249,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
       try {
         if (action === 'run') {
           const result = await svc.run(id)
-          request.json(200, { result })
+          request.json(200, { ok: true, task: result })
           return
         }
         if (action === 'duplicate') {
@@ -283,17 +277,17 @@ export function createTasksService(ctx: PageContext): PageHandlers {
             limits: source.limits,
           })
           const paused = await svc.setState(result.id, 'paused')
-          request.json(200, { result: paused })
+          request.json(200, { ok: true, task: paused })
           return
         }
         if (action === 'pause' || action === 'resume') {
           const result = await svc.setState(id, action === 'resume' ? 'active' : 'paused')
-          request.json(200, { result })
+          request.json(200, { ok: true, task: result })
           return
         }
         if (action === 'delete') {
           const result = await svc.remove(id)
-          request.json(200, { result })
+          request.json(200, { ok: true, task: result })
           return
         }
         request.json(400, { error: ERROR_CODES.unknownAction, action })
@@ -375,7 +369,7 @@ export function createTasksService(ctx: PageContext): PageHandlers {
         }))
         const result = await svc.get(patched.id)
         const RUN_VARS = ['date', 'week', 'month', 'runId', 'issue', 'issueNo', 'workspaceRoot', 'reportRoot']
-        request.json(200, { result, templateId, unresolved: unresolvedPlaceholders(instruction).filter(k => !RUN_VARS.includes(k)) })
+        request.json(200, { ok: true, task: result, templateId, unresolved: unresolvedPlaceholders(instruction).filter(k => !RUN_VARS.includes(k)) })
       } catch (error) {
         const code = errorCode(error)
         request.json(statusForServiceError(code), {

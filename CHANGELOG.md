@@ -2,6 +2,14 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [1.4.12] - 2026-12-15
+
+写接口响应形状统一。此前三种外壳并存：`{result}`（6 处）、`{task}`（2 处）、`{id, carrierId, title, origin, state}`（4 处），客户端每调一个写接口都要单独记形状，新增接口只能抄最近的一个。现统一为 `{ok: true, task}`，`tasks.ts` 的 12 处与 `runs.ts` 的一处一并收口；`runs.ts` 最后一处 `message` 也清掉，服务端不再返回整句。
+
+客户端 `task-create.js` 里的 `created.task || created.result` 兼容写法随之简化——契约固定后留着它只会误导。
+
+新增一条契约测试：create / save / action / copy / from-template 五个写接口都断言 `ok === true`、任务在 `task` 下、且旧 `result` 键不再出现。实测经真实 UI 新建任务并暂停，返回体只有 `{ok, task}` 两个字段，控制台零错误。
+
 ## [1.4.11] - 2026-12-15
 
 服务端不再返回整句，只回契约码。`tasks.ts` 的 7 处与 `feishu.ts` 的 2 处此前把 `errorMessage(error)` 或中文字面量发给前端，客户端再塞进 `t('loadFailed', {message})` 的模板里——这违反「服务端只返回结构化字段」的约定，且英文原句无法翻译。现在统一回 `{error: <code>}`，客户端新增 `errorText()` 按词条翻译，未知码回落到通用失败文案，不会露出原始枚举。实测：对自定义任务调 sync，修复前 422 加 `INVALID_ORIGIN` 加英文句子，修复后 409 加 `invalid_request`，响应体只有 `error` 一个字段。

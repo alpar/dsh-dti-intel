@@ -409,7 +409,7 @@ test('a template is turned into a local task with derived timing', async () => {
     const handler = host.createPageHandler({ workspaceRoot: dir })
     const res = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'weekly' })
     assert.equal(res.statusCode, 200)
-    const created = res.body.result
+    const created = res.body.task
     assert.equal(created.id, 'builtin_weekly')
     assert.equal(created.title, '周度研究')
     assert.equal(created.trigger.cadence, 'weekly')
@@ -465,9 +465,9 @@ test('a workspace picked on the template config page survives adding the templat
     assert.equal(saved.statusCode, 200, 'the template config page can store a workspace')
     const added = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: tpl.sourceBuiltinId })
     assert.equal(added.statusCode, 200)
-    assert.equal(added.body.result.workspace, picked, 'the picked workspace must survive the add')
-    assert.equal(added.body.result.workspaceTitle, '模板里选的工作区')
-    assert.notEqual(added.body.result.workspace, 'workspace-profile-default', 'the profile default must not win')
+    assert.equal(added.body.task.workspace, picked, 'the picked workspace must survive the add')
+    assert.equal(added.body.task.workspaceTitle, '模板里选的工作区')
+    assert.notEqual(added.body.task.workspace, 'workspace-profile-default', 'the profile default must not win')
   } finally {
     applyRuntimeConfig(undefined, previous)
     rmSync(dir, { recursive: true, force: true })
@@ -519,7 +519,7 @@ test('the detail page exposes delete, and the endpoint supports it', async () =>
     const handler = host.createPageHandler({ workspaceRoot: dir })
     const deleted = await callRoute(handler, 'POST', '/dti-page/task/action', { id: 'dti_task_1', action: 'delete' })
     assert.equal(deleted.statusCode, 200)
-    assert.equal(deleted.body.result, true)
+    assert.equal(deleted.body.task, true)
     const listed = await callRoute(handler, 'GET', '/dti-page/tasks')
     assert.equal(listed.body.total, 0)
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -589,7 +589,7 @@ test('creating from a markdown template renders its variables', async () => {
     const res = await callRoute(handler, 'POST', '/dti-page/task/from-template', { templateId: 'daily-news' })
     assert.equal(res.statusCode, 200)
     assert.deepEqual(res.body.unresolved, [])
-    const created = res.body.result
+    const created = res.body.task
     const prompt = await callRoute(handler, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.id))
     assert.equal(prompt.statusCode, 200)
     const text = prompt.body.assembled

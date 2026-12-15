@@ -105,7 +105,8 @@
           },
           notifications: notify,
         });
-        onCreated && onCreated(created.task || created.result || null);
+        // Every write endpoint answers `{ ok: true, task }`.
+        onCreated && onCreated(created.task || null);
       } catch (failure) {
         setError(failure.message || t('createFailed'));
       } finally { setBusy(false); }

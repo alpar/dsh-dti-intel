@@ -110,7 +110,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         const result = sessionController.cancel({ sessionId })
         request.json(200, { ok: true, result })
       } catch (error) {
-        request.json(422, { error: ERROR_CODES.cancelFailed, message: error instanceof Error ? error.message : String(error) })
+        request.json(422, { error: ERROR_CODES.cancelFailed })
       }
     },
 

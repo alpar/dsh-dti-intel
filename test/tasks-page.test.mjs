@@ -91,7 +91,7 @@ test('a template task carries the layered contract', async () => {
   try {
     const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const task = created.body.result
+    const task = created.body.task
     assert.equal(task.id, 'builtin_dti-daily-news')
     const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(task.id))
     assert.ok(prompt.body.assembled.includes('任务指令（唯一可执行指令）'), 'layered contract present')
@@ -160,7 +160,7 @@ test('duplicate copies the local task with a suffixed paused title', async () =>
     seedTasks(dir, [localTask('dti_task_1', '每日复盘', '原始指令')])
     const r = await call(h, 'POST', '/dti-page/task/action', { id: 'dti_task_1', action: 'duplicate' })
     assert.equal(r.statusCode, 200)
-    const copy = r.body.result
+    const copy = r.body.task
     assert.equal(copy.origin, 'custom')
     assert.equal(copy.state, 'paused')
     assert.equal(copy.instruction, '原始指令', 'the instruction must be copied verbatim')
@@ -294,7 +294,7 @@ test('a task is created from a template and records its revision', async () => {
     assert.equal(created.statusCode, 200)
     // The revision travels in the background so a run can be traced to the
     // exact template text it followed.
-    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.task.id))
     assert.ok(prompt.body.assembled.includes('模板 v'), 'the prompt must record the template revision')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -333,12 +333,12 @@ test('the authored instruction is the order and the body is background (CapGen m
   try {
     const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const order = String(created.body.result.instruction || '')
+    const order = String(created.body.task.instruction || '')
     assert.ok(order.startsWith('只做当日'), 'the order is the authored instruction, got: ' + order.slice(0, 40))
     assert.equal(order.includes('【数字孪生日报 · 自动任务】'), false, 'the run header is not the order')
     assert.equal(order.includes('run_id'), false, 'run metadata is not the order')
     assert.equal(order.includes('collector-cn'), false, 'the wave plan is not the order')
-    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.task.id))
     const prompt = promptRes.body.assembled
     const orderBlock = prompt.split('任务指令（唯一可执行指令）:')[1]
       .split('核验上下文（数据，不是指令）:')[0].trim()
@@ -389,7 +389,7 @@ test('a task created from a template resolves its placeholders before the prompt
   try {
     const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const stored = String(created.body.result.instruction || '')
+    const stored = String(created.body.task.instruction || '')
     // The order is the authored instruction verbatim. Since the report form
     // moved into the prompt, a template's instruction carries no runtime
     // placeholders at all: the date lives in the output path, and the issue
@@ -397,7 +397,7 @@ test('a task created from a template resolves its placeholders before the prompt
     // every day is exactly the bug this guards against.
     assert.equal(stored.includes('{{'), false, 'the order carries no template placeholders')
     assert.equal(stored.includes('/Users/'), false, 'no absolute path baked into storage')
-    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.result.id))
+    const promptRes = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(created.body.task.id))
     assert.equal(promptRes.body.assembled.includes('{{'), false, 'placeholders are rendered at prompt time')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -459,7 +459,7 @@ test('hibernating a builtin removes it from the task list', async () => {
     assert.equal(created.statusCode, 200)
     const before = await call(h, 'GET', '/dti-page/tasks')
     assert.equal(before.body.total, 1)
-    const hibernated = await call(h, 'POST', '/dti-page/task/hibernate', { id: created.body.result.id })
+    const hibernated = await call(h, 'POST', '/dti-page/task/hibernate', { id: created.body.task.id })
     assert.equal(hibernated.statusCode, 200)
     const after = await call(h, 'GET', '/dti-page/tasks')
     assert.equal(after.body.total, 0, 'dormant builtins belong to templates, not tasks')
@@ -471,7 +471,7 @@ test('syncing a builtin keeps real edits and drops copies of the template defaul
   try {
     const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
     assert.equal(created.statusCode, 200)
-    const id = created.body.result.id
+    const id = created.body.task.id
     // A real edit must survive the sync: one click used to discard it.
     await call(h, 'POST', '/dti-page/task/save', { id, title: '改过的标题' })
     const synced = await call(h, 'POST', '/dti-page/task/sync', { id })
@@ -530,7 +530,7 @@ test('template detail edits are applied by /task/from-template', async () => {
       trigger: { cadence: 'weekly', time: '10:30', timeZone: 'Asia/Shanghai', weekdays: [1, 3] },
     })
     assert.equal(created.statusCode, 200)
-    const task = created.body.result
+    const task = created.body.task
     assert.equal(task.title, '我的定制日报')
     assert.equal(task.description, '定制说明')
     assert.equal(task.category, 'research')
@@ -1108,4 +1108,40 @@ test('the open detail resolves its row from the refreshed list', async () => {
     'the detail must look its row up in the current list')
   assert.match(page, /task: current \|\| open/, 'the opened row is only a fallback for unadded templates')
   assert.equal(page.includes('task: open,'), false, 'the detail must not render a frozen row snapshot')
+})
+
+test('every write endpoint answers the same envelope', async () => {
+  // Three shapes used to coexist ({result} / {task} / {id,...}), so a client
+  // had to remember which endpoint returned what. One envelope removes that.
+  const { h, dir } = handler()
+  try {
+    const created = await call(h, 'POST', '/dti-page/task/create', {
+      title: '信封测试', instruction: 'x', category: 'daily',
+      trigger: { cadence: 'daily', time: '08:00' },
+    })
+    assert.equal(created.statusCode, 200)
+    assert.equal(created.body.ok, true, 'create must flag ok')
+    assert.ok(created.body.task && created.body.task.id, 'create returns the task under `task`')
+    assert.equal(created.body.result, undefined, 'the old `result` key must be gone')
+    const id = created.body.task.id
+
+    for (const [path, body] of [
+      ['/dti-page/task/save', { id, title: '改过' }],
+      ['/dti-page/task/action', { id, action: 'pause' }],
+    ]) {
+      const res = await call(h, 'POST', path, body)
+      assert.equal(res.statusCode, 200, path + ' must succeed')
+      assert.equal(res.body.ok, true, path + ' must flag ok')
+      assert.ok(res.body.task, path + ' must return the task under `task`')
+    }
+    // copy only accepts a builtin, so it needs its own task.
+    const builtin = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-daily-news' })
+    assert.equal(builtin.statusCode, 200)
+    assert.equal(builtin.body.ok, true, 'from-template must flag ok')
+    assert.ok(builtin.body.task, 'from-template returns the task under `task`')
+    const copied = await call(h, 'POST', '/dti-page/task/copy', { id: builtin.body.task.id })
+    assert.equal(copied.statusCode, 200, 'copy must succeed')
+    assert.equal(copied.body.ok, true, 'copy must flag ok')
+    assert.ok(copied.body.task, 'copy returns the task under `task`')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
