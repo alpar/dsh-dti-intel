@@ -1,0 +1,47 @@
+#!/bin/sh
+#
+# pre-push: block a push whose tree does not build or test.
+#
+# Why only these two gates: `pre-push` runs on every push, including the many
+# small ones during development. `npm test` takes ~14s; the full five-gate
+# `verify` adds compat, layout, pack and rubric on top, and those matter at
+# RELEASE time, not at every push. The trade is deliberate — this hook catches
+# "I broke the build" and "I broke a test", which are the two failures that make
+# a pushed branch useless to everyone else. Everything else is caught by CI and
+# by `npm run verify` before a release.
+#
+# `npm test` already runs `npm run build` (package.json: "test": "npm run build
+# && node --test ..."), so this hook runs `npm test` alone. Adding an explicit
+# build first would compile the whole tree twice on every push.
+#
+# Escape hatch: `RELEASE_FLOW_SKIP_HOOK=1 git push` skips this run. It exists for
+# a genuine emergency and for pushing a branch whose commits are known-broken WIP.
+# Using it does not weaken CI: the pull_request run still checks everything.
+#
+# Installed by `npm run hooks:install`; see scripts/install-hooks.mjs.
+
+if [ "${RELEASE_FLOW_SKIP_HOOK:-0}" = "1" ]; then
+  echo "pre-push: skipped (RELEASE_FLOW_SKIP_HOOK=1)"
+  exit 0
+fi
+
+if [ ! -f package.json ]; then
+  # A push that does not happen at the repo root is not ours to judge.
+  exit 0
+fi
+
+echo "pre-push: build + test (~15s, skip with RELEASE_FLOW_SKIP_HOOK=1)"
+if npm test >/tmp/dti-pre-push.log 2>&1; then
+  echo "pre-push: ok"
+  exit 0
+fi
+
+echo ""
+echo "pre-push: BLOCKED — build or test failed."
+echo "----------------------------------------"
+tail -n 40 /tmp/dti-pre-push.log
+echo "----------------------------------------"
+echo "Full log: /tmp/dti-pre-push.log"
+echo ""
+echo "Fix it, or skip once with: RELEASE_FLOW_SKIP_HOOK=1 git push"
+exit 1
