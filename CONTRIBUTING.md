@@ -330,6 +330,7 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 | offset 分页翻页重复一行 | 新记录从顶部插入会平移窗口；用 `before` 游标 |
 | claim-first 前没过就绪门 | 宿主未就绪时想跑会浪费一个调度点且不重试 |
 | `ctx.remote.pluginManager.listBundles()` 无参 | 远程要求恰好 1 个参数，无参会抛 `expected 1 argument(s), got 0`，被 catch 吞掉就变成「什么都没装」；统一传 `{}` |
+| 目录重构后任务工作区的脚本副本引用旧 `lib` 路径 | 运行会话自建的副本住在工作区 `tools/`、`runs/`、`.tmp/`，用 `file://` 绝对路径 import 插件包内模块，构建与测试都照不到；重构迁移模块后 grep `file://` 引用逐个 `-f` 核对目标存在，统一替换新路径（1.4.14 重构遗留 12 处，2026-12-17 全部修复） |
 
 ---
 
