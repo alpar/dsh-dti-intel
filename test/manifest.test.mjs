@@ -59,3 +59,20 @@ test('every schema is actually validated somewhere, not just parsed', async () =
   // And the validator must be the real one, not a stub call.
   assert.ok(pipeline.includes('validate_packets.py'), 'run_pipeline must call the validator')
 })
+
+test('the release-flow script has one implementation, not two drifting copies', async () => {
+  // The script lives in `scripts/` (so `npm run verify` and CI can run it) and in
+  // the dti-release skill (so the skill is self-contained). Both copies are in the
+  // repo, so this needs no environment variable and runs on every clone: two
+  // copies of a 12 KB script WILL drift the moment one is edited, and this catches
+  // it. Keeping both inside the repo is what makes the check unconditional.
+  const inRepo = await readFile(join(ROOT, 'scripts/release-flow.mjs'), 'utf8')
+  const skillPath = join(ROOT, '.dsh', 'skills', 'dti-release', 'scripts', 'release-flow.mjs')
+  const skill = await readFile(skillPath, 'utf8')
+  assert.equal(
+    skill,
+    inRepo,
+    'the skill copy of release-flow.mjs has drifted from scripts/release-flow.mjs; '
+    + 'copy the repo version over the skill one',
+  )
+})
