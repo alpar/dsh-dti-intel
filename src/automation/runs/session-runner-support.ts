@@ -51,6 +51,38 @@ export interface TaskRecord {
   notifications?: unknown
 }
 
+/**
+ * The flat task view the scheduler hands to the runner.
+ *
+ * One function so the field list has a single home and a single test: dropping
+ * `notifications` here once made every scheduled run read the task switch as
+ * "on" (the runner's absent-field fallback), so a task with Feishu delivery
+ * switched off still pushed — while the manual run path, which resolves the
+ * full row, was never affected.
+ */
+export function schedulerTaskView(task: Record<string, unknown>, lastFiredAt?: unknown): Record<string, unknown> {
+  return {
+    id: task.id,
+    carrierId: task.carrierId,
+    state: task.state,
+    createdAt: task.createdAt,
+    trigger: task.trigger,
+    lastFiredAt,
+    title: task.title,
+    description: task.description,
+    instruction: task.instruction,
+    category: task.category,
+    workspace: task.workspace,
+    workspaceTitle: task.workspaceTitle,
+    mode: task.mode,
+    context: task.context,
+    templateVersion: task.templateVersion,
+    effectiveLimits: task.effectiveLimits,
+    limits: task.limits,
+    notifications: task.notifications,
+  }
+}
+
 export interface WorkspaceInfo {
   id: string
   title: string

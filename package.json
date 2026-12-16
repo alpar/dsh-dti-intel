@@ -1,6 +1,6 @@
 {
   "name": "@alpar/dsh-dti-intel",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "DTi 新闻情报站（DTi）：通用情报站插件，多角色编排，产出日报与周期性研究报告",
   "type": "module",
   "engines": {

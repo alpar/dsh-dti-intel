@@ -67,9 +67,73 @@ test('markdown text is escaped; only data-uri and http images pass through', () 
   assert.equal(html.includes('src="file:///etc/passwd"'), false, 'local file refs must not leak into the page')
 })
 
+test('art embeds inside the prose and the text wraps around it', () => {
+  const art = 'data:image/svg+xml;base64,eHNz'
+  const html = renderPictorialHtml({
+    title: 'T',
+    markdown: ['### 今晚的故事', '正文段落。', `![窗台小景](${art})`, '后续段落。'].join('\n'),
+    date: '2026-12-16',
+  })
+  // The default placement floats right inside the story text — the prose wraps
+  // the picture instead of the picture splitting the page.
+  assert.match(html, /<figure class="sp-fig"><div class="sp-art"><img src="data:image\/svg\+xml;base64,eHNz"/)
+  assert.match(html, /class="sp-text"[\s\S]*<figure class="sp-fig"/, 'the art rides inside the prose block')
+  // The picture sits between paragraphs: prose follows it, or nothing wraps it.
+  assert.match(html, /<\/figure><p>/, 'a paragraph follows the picture inside the prose flow')
+  const tail = renderPictorialHtml({
+    title: 'T',
+    markdown: ['### 今晚的故事', '第一段。', '第二段。', '第三段。', `![节尾插画](${art})`].join('\n'),
+    date: '2026-12-16',
+  })
+  // A reference left on the section's last line has no prose after it; the
+  // renderer hoists it above the final paragraph so the last sentences wrap it.
+  // (Prose text is per-character ruby, so assert on positions, not literals.)
+  const figAt = tail.indexOf('<figure class="sp-fig"')
+  const lastPAt = tail.lastIndexOf('<p>')
+  assert.ok(figAt > 0 && lastPAt > figAt, 'a trailing art is hoisted above the final paragraph')
+  assert.match(tail, /<\/figure><p>/, 'and the final paragraph then wraps around it')
+  // The caption decides where the picture lands: it moves to the front fifth
+  // of the paragraph its caption describes, wherever the reference line sat.
+  const matched = renderPictorialHtml({
+    title: 'T',
+    markdown: ['### 今晚的故事', '小棠趴在窗台往外看，院子里一片白。', '雪地上留下一小串脚印。', `![雪地脚印](${art})`].join('\n'),
+    date: '2026-12-16',
+  })
+  const firstP = matched.indexOf('<p>')
+  const secondP = matched.indexOf('<p>', firstP + 1)
+  const figPos = matched.indexOf('<figure class="sp-fig"')
+  assert.ok(figPos > firstP && figPos < secondP, 'the picture lands at the front of the paragraph its caption describes')
+  // The moral section always opens with its picture, before any sentence.
+  const moral = renderPictorialHtml({
+    title: 'T',
+    markdown: ['### 今晚的寓意', '慢慢来的事情，最后都会开成花。', `![寓意插画](${art})`].join('\n'),
+    date: '2026-12-16',
+  })
+  const moralCard = moral.slice(moral.indexOf('sp-moral'))
+  assert.ok(moralCard.indexOf('<figure') < moralCard.indexOf('<p>'), 'the moral picture leads its section')
+  assert.equal(tail.includes('class="sp-fig-wide"'), false, 'bare references never go full-width')
+  // Placement markers ride in the alt text.
+  const left = renderPictorialHtml({ title: 'T', markdown: `![场景|左](${art})`, date: '2026-12-16' })
+  assert.match(left, /<figure class="sp-fig sp-fig-sp-left">/, 'the 左 marker floats the art left')
+  assert.equal(left.includes('alt="场景|左"'), false, 'the marker never leaks into the caption')
+  const wide = renderPictorialHtml({ title: 'T', markdown: `![雪原全景|通栏](${art})`, date: '2026-12-16' })
+  assert.match(wide, /<figure class="sp-fig-wide">/, 'the 通栏 marker spans the column')
+  assert.equal(wide.includes('alt="雪原全景|通栏"'), false, 'the marker never leaks into the alt')
+})
+
+test('the footer is the deep-night card with the shipped whale vector', () => {
+  const html = renderPictorialHtml({ title: 'T', markdown: SAMPLE, date: '2026-12-16' })
+  assert.match(html, /<div class="sp-foot-card">/, 'the footer renders as the deep-night card')
+  assert.match(html, /sp-foot-decor/, 'the candle glow and stars ride behind the copy')
+  assert.match(html, /🌙 晚安时间/, 'the good-night badge opens the copy column')
+  assert.match(html, /class="sp-foot-art"/, 'the whale sits in its own column')
+  assert.match(html, /鲸鱼女仆|aria-label="DSH 大肥鱼"/, 'the mascot ships detailed, or falls back built-in')
+  assert.match(html, /sp-foot-meta">DSH 大肥鱼 · 2026-12-16/)
+})
+
 test('the toolbar ships the pinyin toggle and the moon progress meter', () => {
   const html = renderPictorialHtml({ title: 'T', markdown: SAMPLE, date: '2026-12-16' })
   assert.match(html, /<button class="sp-pinyin"[^>]*>拼音<i>开<\/i><\/button>/)
   assert.match(html, /id="spLitRect"/, 'the moon progress meter rides the toolbar')
-  assert.match(html, /aria-label="DSH 大肥鱼"/, 'the footer carries the built-in mascot')
+  assert.match(html, /aria-label="DSH 大肥鱼/, 'the footer carries the shipped mascot vector')
 })

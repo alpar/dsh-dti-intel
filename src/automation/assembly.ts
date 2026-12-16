@@ -23,7 +23,7 @@ import type { TaskService, TaskServiceOptions } from './tasks/task-service.js'
 import { createScheduler } from './scheduling/scheduler.js'
 import type { Scheduler, SchedulerStateInput } from './scheduling/scheduler.js'
 import { runTaskInNewSession, isTaskRunning, taskRunState, bindSchedulerState } from './runs/session-runner.js'
-import { runWorkspaceFor } from './runs/session-runner-support.js'
+import { runWorkspaceFor, schedulerTaskView } from './runs/session-runner-support.js'
 import type { TaskRecord } from './runs/session-runner.js'
 import { nextFireAt, isDue } from './scheduling/schedule-calc.js'
 import { notConfigured } from './errors.js'
@@ -427,25 +427,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
         .filter(Boolean)
         .sort()
         .pop()
-      return {
-        id,
-        carrierId: task.carrierId,
-        state: task.state,
-        createdAt: task.createdAt,
-        trigger: task.trigger,
-        lastFiredAt,
-        title: task.title,
-        description: task.description,
-        instruction: task.instruction,
-        category: task.category,
-        workspace: task.workspace,
-        workspaceTitle: task.workspaceTitle,
-        mode: task.mode,
-        context: task.context,
-        templateVersion: task.templateVersion,
-        effectiveLimits: task.effectiveLimits,
-        limits: task.limits,
-      }
+      return schedulerTaskView(task as unknown as Record<string, unknown>, lastFiredAt)
     })
   }
   // One process per profile owns the schedule; the rest stand by. The lease
