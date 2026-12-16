@@ -36,7 +36,23 @@ import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+/**
+ * The repository to operate on.
+ *
+ * Resolved from the CURRENT DIRECTORY first, so the same file behaves identically
+ * whether it is run from this checkout or copied into a skill directory. Falls
+ * back to this file's parent (the normal `scripts/` case) when git is unavailable,
+ * which keeps it working in an environment where the cwd is not a checkout.
+ */
+function resolveRepoRoot() {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  } catch {
+    return join(dirname(fileURLToPath(import.meta.url)), '..')
+  }
+}
+
+const ROOT = resolveRepoRoot()
 
 /** Print a step header so the log reads as a sequence, not a wall of output. */
 function step(title) {
