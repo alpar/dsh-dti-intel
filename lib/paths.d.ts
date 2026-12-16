@@ -89,5 +89,17 @@ export declare function displayPath(path: unknown, home?: string): string;
  * @returns the absolute script path; it is not checked for existence here.
  */
 export declare function sendScriptPath(): string;
+/**
+ * Absolute path of the pictorial footer whale SVG this package ships.
+ *
+ * The detailed vector is ~220 KB of path data, far too large to keep as a
+ * source constant, so it ships as an asset next to the preset and the pictorial
+ * renderer inlines it at render time (with a small built-in fallback when the
+ * file is missing). Same derivation rule as `sendScriptPath`: from this
+ * module's own location, so checkout, symlinked install and packaged profile
+ * all resolve to the same file.
+ * @returns the absolute asset path; it is not checked for existence here.
+ */
+export declare function pictorialWhalePath(): string;
 export declare const __test__: TestHooks;
 export {};

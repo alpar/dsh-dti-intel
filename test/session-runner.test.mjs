@@ -50,6 +50,17 @@ function fakeContext(overrides = {}) {
   }
 }
 
+test('the scheduler task view carries the notification switches through to the runner', async () => {
+  const { schedulerTaskView } = await import('../lib/automation/runs/session-runner-support.js')
+  const view = schedulerTaskView({
+    id: 'builtin_t', title: 'T', state: 'active',
+    notifications: { inApp: true, onFailure: true, onSuccess: false, feishu: false },
+  }, '2026-12-16T12:00:00Z')
+  assert.equal(view.notifications?.feishu, false,
+    'a dropped notifications field made scheduled runs read the task switch as on and push anyway')
+  assert.equal(view.lastFiredAt, '2026-12-16T12:00:00Z')
+})
+
 test('runTaskInNewSession creates a workspace session and records the layered prompt', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-session-run-'))
   try {
