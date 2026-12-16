@@ -15,13 +15,8 @@
  * only be open once per host.
  */
 import { DOMAIN_NAME, domainSpec } from './storage-domain.js'
-import { openJsonDomain, type JsonDomain } from './json-domain.js'
-import {
-  LEGACY_DOMAIN_NAME,
-  migrateBuiltinIds,
-  migrateLockDirectory,
-  migrateNamespaceDocument,
-} from './namespace-migration.js'
+import { openJsonDomain, storagesDir, type JsonDomain } from './json-domain.js'
+import { runMigrations } from './migration-registry.js'
 
 /** The structural slice of a host table this plugin uses. */
 export interface DomainTable {
@@ -58,11 +53,16 @@ export interface DomainAccess {
   /**
    * One table from the already-opened domain, or undefined.
    *
+   * The name says `OrUndefined` because that is the whole contract: a domain
+   * that has not opened yet answers undefined rather than throwing. Callers
+   * must handle it — the bug this replaced read `tables.runs` off an unopened
+   * domain, got undefined, and reported zero runs while the file held them.
+   *
    * Synchronous on purpose: a store constructed before the open settles must
    * not be handed a handle that swaps underneath it, or its first read would
    * see an empty table and its first write would replace real data.
    */
-  tableNow(name: string): unknown
+  tableOrUndefined(name: string): unknown
 
   /** False when the host has no `storageDomain` service or opening failed. */
   readonly available: boolean
@@ -116,21 +116,15 @@ export function openDomainAccess(ctx: DomainHostContext): DomainAccess {
   const start = (): void => {
     if (started || disposed) return
     started = true
-    // 命名空间回退（ddi → dti）：先把旧文档搬到新名字下再打开，否则打开的人
-    // 会看到一张空表，而真实记录还躺在旧文件里。幂等，第二次启动即空转。
-    const migration = migrateNamespaceDocument(DOMAIN_NAME)
-    if (migration.migrated) {
-      ctx.logger?.warn?.(`dti: storage domain migrated from '${LEGACY_DOMAIN_NAME}' to '${DOMAIN_NAME}'`)
-    } else if (migration.reason === 'failed') {
-      ctx.logger?.warn?.(`dti: storage domain migration failed: ${migration.message ?? 'unknown'}`)
-    }
-    // 内置任务 id 去掉命名空间前缀：`dti_builtin_x` → `builtin_x`。同样在
-    // 打开之前完成，并按 tasks / runs / scheduler 三处精确改写，不动 runId。
-    const builtin = migrateBuiltinIds(DOMAIN_NAME)
-    if (builtin.changed) {
-      ctx.logger?.warn?.(`dti: builtin task ids migrated (${builtin.tasks} task keys, ${builtin.runs} runs, ${builtin.scheduler} scheduler entries)`)
-    }
-    migrateLockDirectory(DOMAIN_NAME)
+    // All three legacy-shape migrations now live in a registry with a watermark,
+    // so a machine can answer "which of these already ran" and a finished
+    // migration can eventually be archived. They must still run BEFORE the domain
+    // is opened: the namespace move relocates the document the open would create.
+    //
+    // Never throws; a failure is logged and retried next boot. The watermark is a
+    // sibling file (`migrations.json`), not a key in the domain document — see
+    // migration-registry.ts for the measurement that ruled the other design out.
+    runMigrations(storagesDir(), message => ctx.logger?.warn?.(message))
     const facility = lookup(ctx)
     hostServed = facility !== undefined
     if (facility === undefined) {
@@ -174,7 +168,7 @@ export function openDomainAccess(ctx: DomainHostContext): DomainAccess {
     get served() { return hostServed },
     get available() { return handle !== undefined },
     get domain() { return handle },
-    tableNow(name: string): unknown {
+    tableOrUndefined(name: string): unknown {
       if (handle === undefined) return undefined
       if (typeof handle.table === 'function') return handle.table(name)
       return handle.tables?.[name]

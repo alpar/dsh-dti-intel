@@ -31,7 +31,7 @@ async function fixture() {
   await writeFile(analysis, JSON.stringify({
     date: '2026-12-03', source_stats: '测试源',
     clusters: [{ cluster_id: 'cl-01', title: '新事件测试标题', emoji: '🏭', item_ids: ['cn-0001'], summary: '测试摘要，包含具体事实。' }],
-    themes: [{ title: '测试主题', emoji: '🔗', event_chain: '事件链', evidence: '证据', impact: '影响', counterpoints: '反例', watch_next: '观察' }],
+    research_themes: [{ title: '测试主题', emoji: '🔗', event_chain: '事件链', evidence: '证据', impact: '影响', counterpoints: '反例', watch_next: '观察' }],
   }))
   return { dir, run, dedup, analysis }
 }
@@ -151,7 +151,12 @@ test('build_analysis produces themes from verified items', async () => {
 
 test('run_pipeline completes verify-analyze-render-lint', async () => {
   const f = await fixture()
-  execFileSync('python3', [join(ROOT, 'pipeline/run_pipeline.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03'], { cwd: ROOT })
+  // --no-bounds: this fixture carries one item to keep the test small, and the
+  // pipeline's default is the production policy (daily 15-25). The point here is
+  // that the four steps chain and produce a manifest, not that a toy report
+  // would pass a real acceptance gate. The bounds themselves are covered by the
+  // linter tests, which call --bounds explicitly.
+  execFileSync('python3', [join(ROOT, 'pipeline/run_pipeline.py'), '--run-dir', f.run, '--dedup-db', f.dedup, '--today', '2026-12-03', '--no-bounds'], { cwd: ROOT })
   const manifest = JSON.parse(await readFile(join(f.run, 'run_manifest.json'), 'utf8'))
   assert.equal(manifest.status, 'passed')
   assert.ok(await readFile(join(f.run, 'daily.md'), 'utf8'))

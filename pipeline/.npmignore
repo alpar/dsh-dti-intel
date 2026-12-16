@@ -1,0 +1,8 @@
+# npm does not apply the root .npmignore to a subtree that package.json "files"
+# lists by name, so `**/__pycache__` in the repo-root .npmignore never covered
+# `pipeline/`. Any script that imports a sibling module (p5_switch_drill,
+# p4_shadow_real, token_meter, build_seed_candidates) writes bytecode here, and
+# it then shipped in the tarball and failed check:pack. A .npmignore inside the
+# listed directory IS honoured, which is why this file exists.
+**/__pycache__
+**/*.pyc

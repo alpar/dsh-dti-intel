@@ -31,7 +31,7 @@ export interface WorkspaceMigrationOptions {
     /** New workspace path, absolute. */
     to: string;
     /** Opens one domain table by name; undefined when the table is unavailable. */
-    tableNow: (name: 'reports' | 'runs' | 'tasks') => unknown;
+    tableOrUndefined: (name: 'reports' | 'runs' | 'tasks') => unknown;
     /** Host workspace registry, used to map the task's workspace id. */
     registry?: WorkspaceRegistryLike;
     log: (level: string, message: string, detail?: unknown) => void;

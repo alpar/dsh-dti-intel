@@ -5,6 +5,7 @@
 | 文档 | 内容 |
 | :-- | :-- |
 | [layout.md](layout.md) | 目录地图、模块归属、依赖方向与新增目录门槛（现行规范） |
+| [deprecations.md](deprecations.md) | 兼容代码的弃用时间表：每条移除项的可测量前置条件与安全删除时机 |
 | [report-format-and-error-pipeline.md](report-format-and-error-pipeline.md) | 报告格式契约与运行错误管线（现行规范） |
 | [engineering-lessons-2026-12-09.md](engineering-lessons-2026-12-09.md) | 界面验证、宿主组件、多语言、游标分页、缓存与重启恢复 |
 | [engineering-lessons-2026-12-14.md](engineering-lessons-2026-12-14.md) | 配置卡环境检测与插件设置入口 |

@@ -31,11 +31,16 @@ export interface DomainAccess {
     /**
      * One table from the already-opened domain, or undefined.
      *
+     * The name says `OrUndefined` because that is the whole contract: a domain
+     * that has not opened yet answers undefined rather than throwing. Callers
+     * must handle it — the bug this replaced read `tables.runs` off an unopened
+     * domain, got undefined, and reported zero runs while the file held them.
+     *
      * Synchronous on purpose: a store constructed before the open settles must
      * not be handed a handle that swaps underneath it, or its first read would
      * see an empty table and its first write would replace real data.
      */
-    tableNow(name: string): unknown;
+    tableOrUndefined(name: string): unknown;
     /** False when the host has no `storageDomain` service or opening failed. */
     readonly available: boolean;
     /** The opened domain, or undefined when unavailable. */

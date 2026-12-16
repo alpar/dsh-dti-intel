@@ -1,26 +1,23 @@
-  /** Compact per-row menu: the frequent actions without opening the detail page. */
-  const MENU_GLYPHS = {
-    edit: 'M4 20h4l10-10-4-4L4 16v4Zm10-14 2-2 4 4-2 2',
-    pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6',
-    play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9l5 3-5 3V9Z',
-    copy: 'M9 9h9v9H9V9ZM6 15V6h9',
-    sync: 'M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M18 4v4h-4M6 20v-4h4',
-    hibernate: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
-    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13',
-  };
+  // The per-row menu's glyphs come from the host icon set (`IconEditOutlineRegular`
+  // and friends, imported in prelude.js). A local path table used to live here;
+  // it was removed with the hand-built menu so there is one icon source, not two.
 
-  function MenuGlyph({ name }) {
-    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
-      h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-        h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
-  }
-
-  function TaskRowMenu({ task, onOpen, onRefresh }) {
-    const [open, setOpen] = React.useState(false);
+  /**
+   * The row's action menu, built on the host's `Menu` primitive — the same one
+   * `trigger.js` uses. It used to be hand-built from divs with a
+   * `stopPropagation` guard, which meant clicking anywhere else on the page left
+   * it hanging open: the close only ever happened through its own button or by
+   * picking an item. The primitive owns outside-click, Escape, focus return and
+   * portalling, so none of that has to be reimplemented (and cannot drift).
+   *
+   * `open` is owned by the list, not by this row, so exactly one menu can be
+   * expanded across the table.
+   */
+  function TaskRowMenu({ task, open, onToggle, onClose, onOpen, onRefresh }) {
     const [busy, setBusy] = React.useState('');
     const [error, setError] = React.useState('');
     const act = async (action, label) => {
-      setBusy(label); setOpen(false); setError('');
+      setBusy(label); setError('');
       try {
         if (action === 'open') { onOpen(task); setBusy(''); return; }
         if (action === 'hibernate') {
@@ -42,39 +39,59 @@
         setBusy('');
       }
     };
-    const item = (glyph, label, onClick, extraClass) => h('button', {
-      type: 'button',
-      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
-      onClick,
-    }, h(MenuGlyph, { name: glyph }), h('span', null, label));
-    const parts = [
-      h('button', {
-        className: 'dti-menu-btn', type: 'button', title: t('more'),
-        'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
-        onClick: event => { event.stopPropagation(); setOpen(v => !v); },
-      }, busy || '⋯'),
+    const items = [
+      { id: 'open', label: t('editTask'), icon: h(IconEditOutlineRegular, { size: 14 }) },
+      { id: 'toggle', label: task.status === 'active' ? t('pause') : t('resume'),
+        icon: h(task.status === 'active' ? IconPauseOutlineRegular : IconPlayOutlineRegular, { size: 14 }) },
+      { id: 'run', label: t('runNow'), icon: h(IconPlayOutlineRegular, { size: 14 }) },
+      { id: 'duplicate', label: t('duplicate'), icon: h(IconCopyOutlineRegular, { size: 14 }) },
     ];
-    if (open) {
-      const menuItems = [
-        item('edit', t('editTask'), () => act('open')),
-        item(task.status === 'active' ? 'pause' : 'play', task.status === 'active' ? t('pause') : t('resume'),
-          () => act(task.status === 'active' ? 'pause' : 'resume')),
-        item('play', t('runNow'), () => act('run')),
-        item('copy', t('duplicate'), () => act('duplicate')),
-      ];
-      if (task.origin === 'builtin') {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
-        menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
-        menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
-      } else {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
-        menuItems.push(item('trash', t('deleteTask'), () => {
+    // The second group is separated by the host's own divider (`separatorBefore`)
+    // rather than a hand-drawn hairline, so the destructive entry reads the same
+    // as every other menu in the app.
+    const children = [];
+    if (task.origin === 'builtin') {
+      children.push(h(MenuItemButton, {
+        key: 'sync', separatorBefore: true,
+        icon: h(IconRefreshOutlineRegular, { size: 14 }),
+        onSelect: () => { onClose(); act('sync'); },
+      }, t('syncTemplate')));
+      children.push(h(MenuItemButton, {
+        key: 'hibernate',
+        icon: h(IconRefreshOutlineRegular, { size: 14 }),
+        onSelect: () => { onClose(); act('hibernate'); },
+      }, t('hibernate')));
+    } else {
+      children.push(h(MenuItemButton, {
+        key: 'delete', danger: true, separatorBefore: true,
+        icon: h(IconTrashOutlineRegular, { size: 14 }),
+        onSelect: () => {
+          onClose();
           if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
           act('delete', '…');
-        }, 'dti-menu-danger'));
-      }
-      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
+        },
+      }, t('deleteTask')));
     }
+    const parts = [
+      h(Menu, {
+        open,
+        anchor: h('button', {
+          className: 'dti-menu-btn', type: 'button', title: t('more'),
+          'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
+          onClick: onToggle,
+        }, busy || h(IconEllipsisOutlineRegular, { size: 16 })),
+        items,
+        children,
+        onSelect: id => {
+          onClose();
+          if (id === 'toggle') { act(task.status === 'active' ? 'pause' : 'resume'); return; }
+          act(id);
+        },
+        onClose,
+        align: 'end',
+        portal: true,
+      }),
+    ];
     if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
     return h('div', { className: 'dti-menu-wrap' }, parts);
   }
@@ -90,7 +107,7 @@
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
-  function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
+  function TaskRow({ task, onOpen, picked, onPick, onRefresh, menuOpen, onMenuToggle, onMenuClose }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
     const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
     const open = () => onOpen(task);
@@ -118,7 +135,7 @@
         task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
       h('div', { className: 'dti-task-statuscell' },
         h(Pill, { className: 'dti-pill' + pillClass }, statusLabel),
-        h(TaskRowMenu, { task, onOpen, onRefresh })));
+        h(TaskRowMenu, { task, open: menuOpen === true, onToggle: onMenuToggle, onClose: onMenuClose, onOpen, onRefresh })));
   }
 
 

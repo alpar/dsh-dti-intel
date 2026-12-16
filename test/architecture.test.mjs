@@ -24,6 +24,27 @@ async function sourceFiles() {
   return (await walk(SRC)).filter(file => file.endsWith('.ts') && !file.endsWith('.d.ts'))
 }
 
+/**
+ * The exported binding names of a module.
+ *
+ * Used to tell whether `lib/` was built from the current `src/`. Exported names
+ * are the right signal because they are the one thing that reliably survives
+ * compilation: a stale lib is missing a name the source just added. Two weaker
+ * signals were tried and rejected — string literals, because tsc legitimately
+ * rewrites import paths and string quoting, and local identifiers, because
+ * interface/type names are erased and produced false reports on every module
+ * that declares one.
+ *
+ * A changed function *body* keeps the same export name and is therefore NOT
+ * caught here; CI catches it with `git diff --exit-code -- lib` after a build,
+ * which compares the bytes this cannot.
+ */
+function exportedNames(text) {
+  // Line-anchored so prose in a comment ("... export function ...") cannot match.
+  return new Set([...text.matchAll(/^[ \t]*export\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|var|class|enum)\s+([A-Za-z_$][\w$]*)/gm)]
+    .map(m => m[1]))
+}
+
 test('src is TypeScript-only and every module emits js + d.ts', async () => {
   const all = await walk(SRC)
   const nonTs = all.filter(file => !file.endsWith('.ts'))
@@ -37,7 +58,7 @@ test('src is TypeScript-only and every module emits js + d.ts', async () => {
   }
 })
 
-test('strict-source hygiene: no ts escapes and at most 20 anys', async () => {
+test('strict-source hygiene: no ts escapes and no any types', async () => {
   const files = await sourceFiles()
   let anys = 0
   const offenders = []
@@ -45,11 +66,20 @@ test('strict-source hygiene: no ts escapes and at most 20 anys', async () => {
     const text = await readFile(file, 'utf8')
     if (/@ts-nocheck|@ts-ignore/.test(text)) offenders.push(relative(SRC, file))
     const withoutComments = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-    const matches = withoutComments.match(/\bany\b/g)
+    // Match the `any` TYPE only. A bare /\bany\b/ also counted the string
+    // literal 'any' — `report-contract.ts` uses it as a sentinel meaning "every
+    // level", so the old check was counting three non-types and the <=20 cap it
+    // enforced was measuring nothing. An `any` appears as a type when it follows
+    // a type position: `: any`, `<any`, `=> any`, `| any`, `any[]`, `any,`,
+    // `any)`, `any>`, `as any`, or `any;`.
+    const typeAny = /(?:[:<|,(\[]\s*|\bas\s+|\breturn\s+)\bany\b|\bany\b(?=\s*[\[\]>,);=|])/g
+    const matches = withoutComments.match(typeAny)
     if (matches) anys += matches.length
   }
   assert.deepEqual(offenders, [], 'no @ts-nocheck/@ts-ignore allowed')
-  assert.ok(anys <= 20, `expected <=20 any, found ${anys}`)
+  // Zero, not 20. The cap was written when `any` was common; there are none
+  // left, so any new one is a regression rather than a budget.
+  assert.equal(anys, 0, `expected 0 any types, found ${anys}`)
 })
 
 /**
@@ -102,17 +132,29 @@ test('build entry produces the server and both client bundles from source', asyn
   }
 })
 
-test('the compiled tree contains no hand-written duplicate of a source module', async () => {
-  // A source module edited only in lib/ would drift. Every lib file must be
-  // newer than or equal to its source (the build just ran) and the source tree
-  // must be the only place with real implementation text.
+test('the compiled tree is up to date with src', async () => {
+  // A source module edited without rebuilding leaves lib/ describing old
+  // behaviour, and nothing else in the suite notices: every test imports the
+  // built lib/ either way. Only an added/renamed export is detectable from the
+  // source text alone (see exportedNames for why, and for what this cannot see).
+  //
+  // This replaced an mtimeMs comparison, which proved nothing: `git checkout`
+  // stamps every file at once, so after a clone the ordering is arbitrary and
+  // the old assertion passed by luck — including for the drift it was for.
   const files = await sourceFiles()
-  for (const file of files.slice(0, 5)) {
+  const drifted = []
+  for (const file of files) {
     const rel = relative(SRC, file).replace(/\.ts$/, '.js')
-    const libStat = await stat(join(LIB, rel))
-    const srcStat = await stat(file)
-    assert.ok(libStat.mtimeMs >= srcStat.mtimeMs - 1000, `${rel} is stale relative to source`)
+    const libFile = join(LIB, rel)
+    if (!existsSync(libFile)) { drifted.push(rel + ' (no build output)'); continue }
+    const src = exportedNames(await readFile(file, 'utf8'))
+    const lib = exportedNames(await readFile(libFile, 'utf8'))
+    const missing = [...src].filter(name => !lib.has(name)).sort()
+    if (missing.length > 0) {
+      drifted.push(rel + ': not built -> ' + missing.slice(0, 4).join(', '))
+    }
   }
+  assert.deepEqual(drifted, [], 'lib/ is stale relative to src/; run npm run build')
 })
 
 test('nothing writes the host storages directory directly', async () => {
@@ -160,27 +202,43 @@ test('runtime assets and the Python pipeline keep one home at the repo root', ()
 })
 
 test('top-level directories stay within the documented layout', async () => {
-  // Local runtime directories are not part of the source layout.
-  const runtimeOnly = new Set(['node_modules', 'runs', 'shadow'])
-  const allowed = [
-    'config', 'config-ui', 'docs', 'lib', 'locale', 'pipeline',
-    'plugin-page', 'preset', 'scripts', 'src', 'templates', 'test',
-  ]
+  // The list of directories and the runtime-only exceptions live in
+  // docs/layout.manifest.json, because the same facts are also consumed by
+  // build-server.mjs and check-pack.mjs. scripts/check-layout.mjs compares the
+  // manifest against package.json, docs/layout.md and the filesystem; this guard
+  // covers the one thing a script cannot: that the tree on disk is the declared
+  // one.
+  const manifest = JSON.parse(await readFile(join(ROOT, 'docs', 'layout.manifest.json'), 'utf8'))
+  const runtimeOnly = new Set(manifest.runtimeOnly)
+  const allowed = manifest.directories.map(entry => entry.name)
   const entries = await readdir(ROOT, { withFileTypes: true })
   const dirs = entries
     .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !runtimeOnly.has(entry.name))
     .map(entry => entry.name)
     .sort()
-  assert.deepEqual(dirs, [...allowed].sort(), 'a new top-level directory needs docs/layout.md, build/package wiring and this whitelist')
+  assert.deepEqual(dirs, [...allowed].sort(), 'a new top-level directory needs docs/layout.manifest.json, build/package wiring and docs/layout.md')
   const doc = await readFile(join(ROOT, 'docs', 'layout.md'), 'utf8')
   for (const dir of allowed) {
     assert.ok(doc.includes('`' + dir + '/`'), 'docs/layout.md must describe top-level ' + dir + '/')
   }
 })
-
 test('the layout doc stays reachable from the contributor entry points', async () => {
   for (const rel of ['CONTRIBUTING.md', 'AGENTS.md', 'docs/README.md']) {
     const text = await readFile(join(ROOT, rel), 'utf8')
     assert.ok(text.includes('layout.md'), rel + ' must link docs/layout.md')
   }
+})
+
+test('RUBRIC.md states no hand-written score totals', async () => {
+  // The per-section totals used to be written twice: once by hand in the prose
+  // and once by scripts/score-rubric.mjs in the `## 总览` table. They disagreed —
+  // the prose said 主页 96.4% and 视觉规格 44.4% while the table said 100% for
+  // both — and nothing checked the prose, so `score-rubric --check` passed on a
+  // document contradicting itself. Scores now live only in the generated table.
+  const text = await readFile(join(ROOT, 'RUBRIC.md'), 'utf8')
+  const offenders = text.split('\n')
+    .map((line, index) => ({ line, number: index + 1 }))
+    .filter(({ line }) => /\*\*[^*]*得分\*\*\s*[:：]/.test(line))
+    .map(({ number }) => number)
+  assert.deepEqual(offenders, [], 'scores live only in the generated ## 总览 table (RUBRIC.md lines: ' + offenders.join(', ') + ')')
 })

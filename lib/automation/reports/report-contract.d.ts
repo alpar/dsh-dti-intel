@@ -1,14 +1,3 @@
-/**
- * The report format contract: one definition of what a DTI report looks like.
- *
- * Before this module the same rules lived in three places — the acceptance gate,
- * the HTML renderer and the writing skill — and they drifted (the skill said a
- * research topic has five sections while the persona said four). Any surface that
- * needs to know the shape of a report imports it from here, so changing a rule is
- * one edit instead of three or four.
- *
- * Pure data and pure functions: no DSH imports, no I/O.
- */
 /** One of the four categories a daily report must cover. */
 export interface ReportCategory {
     /** Stable key used by the analysis JSON. */
@@ -34,14 +23,14 @@ export declare function categoriesForDomain(domain: unknown): readonly ReportCat
 /** Which domain a report filename belongs to; unknown names default to digital-twin. */
 export declare function domainOfReportFile(file: unknown): string;
 /** Daily report entry bounds. */
-export declare const DAILY_MIN_ITEMS = 15;
-export declare const DAILY_MAX_ITEMS = 25;
+export declare const DAILY_MIN_ITEMS: number;
+export declare const DAILY_MAX_ITEMS: number;
 /** Report kinds, matching the filename families the page lists. */
 export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research';
 /** The emoji a document title may open with; kept beside the templates. */
 export declare const TITLE_EMOJI: readonly string[];
 /** The emoji that opens every report title and every Feishu card title. */
-export declare const REPORT_TITLE_EMOJI = "\uD83D\uDCF0";
+export declare const REPORT_TITLE_EMOJI: string;
 /**
  * ISO week token for a calendar date: `YYYY-Www`, with the ISO week-year.
  *

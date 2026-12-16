@@ -3,6 +3,7 @@
  * status so the route layer never invents a status from a message string.
  */
 import { ERROR_CODES, ERROR_STATUS, type ErrorCode } from './contract.js'
+import { errorMessageOf } from '../shared/errors.js'
 
 export interface PageErrorOptions {
   status?: number
@@ -54,6 +55,15 @@ export function errorResponse(error: unknown): { status: number; body: Record<st
   const candidate = error as { status?: unknown; code?: unknown; message?: unknown } | undefined
   const status = Number(candidate?.status) || 500
   const code = status === 500 ? ERROR_CODES.readFailed : String(candidate?.code || ERROR_CODES.badRequest)
-  const reason = candidate?.message === undefined ? String(error) : String(candidate.message)
-  return { status, body: { error: code, reason } }
+  // Extract the message through the shared helper rather than `String(...)`.
+  // `String(null)` is the literal text "null" and `String(undefined)` is
+  // "undefined", so a thrown null used to surface as the word "undefined" in the
+  // user's browser — noise with no diagnostic value. The helper answers '' and
+  // the reason is then omitted, which the response shape already allows.
+  //
+  // Deliberately NOT sanitised on the way out: this body is rendered in the
+  // user's own browser on the same machine, and redacting the path they just
+  // mistyped would defeat the purpose. See the guard in test/error-digest.test.mjs.
+  const reason = errorMessageOf(error)
+  return { status, body: { error: code, ...(reason.length === 0 ? {} : { reason }) } }
 }

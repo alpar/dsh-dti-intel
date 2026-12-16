@@ -8,6 +8,7 @@
 
 import { normalizeRunStatus, type RunStatus } from '../../automation/runs/run-status.js'
 import { canonRuns, type CanonRun, type RunLike } from './run-model.js'
+import { runsSnapshot } from './run-snapshot.js'
 
 export type { CanonRun, RunLike } from './run-model.js'
 
@@ -238,13 +239,20 @@ export function readRunHistory(
   limit = 40,
 ): RunRow[] {
   if (runTable === undefined || typeof runTable.entries !== 'function') return []
-  const rows: RunRow[] = []
-  for (const [, value] of runTable.entries()) {
-    if (!value || typeof value !== 'object') continue
-    rows.push(normalizeRun(value as RunLike))
-  }
-  rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
-  return rows.slice(0, Math.max(1, Number(limit) || 40))
+  // One board request reads this three times (summary, aggregate, notices), and
+  // each pass normalized up to `runScanLimit` rows. The memo reuses the previous
+  // result only when the table's *content* is unchanged — a run is written twice
+  // under the same key (running, then terminal), so a length check would serve
+  // stale rows. See run-snapshot.ts for why this is not a TTL cache.
+  return runsSnapshot(runTable, limit, () => {
+    const rows: RunRow[] = []
+    for (const [, value] of runTable.entries()) {
+      if (!value || typeof value !== 'object') continue
+      rows.push(normalizeRun(value as RunLike))
+    }
+    rows.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0))
+    return rows.slice(0, Math.max(1, Number(limit) || 40))
+  })
 }
 
 /** The slice of dsh-cost-meter's service this page needs. */

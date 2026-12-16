@@ -165,6 +165,10 @@
       handledRequest.current = at;
       setOpen(found);
     }, [openTaskRequest, state.data]);
+    // Which row's action menu is open, held here rather than inside the row.
+    // One id means one menu: two rows can never be expanded at once, and the
+    // host Menu can dismiss it from outside without the row having to notice.
+    const [menuTaskId, setMenuTaskId] = React.useState(null);
     if (open) {
       // Resolve the row from the freshest list the view already holds, so an
       // autosave that bumps `version` reaches the detail too. The copied row
@@ -297,7 +301,10 @@
             h('span', null, sortHead(t('status'), 'status')))];
           for (const task of tasks.slice(0, shown)) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
-              picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
+              picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh,
+              menuOpen: menuTaskId === (task.id || task.title),
+              onMenuToggle: () => setMenuTaskId(current => (current === (task.id || task.title) ? null : (task.id || task.title))),
+              onMenuClose: () => setMenuTaskId(null) }));
           }
           bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
           if (tasks.length > shown) {

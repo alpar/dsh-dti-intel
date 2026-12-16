@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, access } from 'node:fs/promises'
+import { readFile, access, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -36,4 +36,26 @@ test('bundle declares host config row and config entry exists', async () => {
   assert.ok(patch.includes('dti-config'))
   await access(join(ROOT, 'lib/config/index.js'))
   await access(join(ROOT, 'config/plugin-config.schema.json'))
+})
+
+test('every schema is actually validated somewhere, not just parsed', async () => {
+  // `test/manifest.test.mjs` used to be the only consumer of these four schemas,
+  // and it only did JSON.parse — a shape assertion. Three of them had drifted
+  // from what the pipeline wrote, and nothing noticed: a schema nothing checks
+  // reads as verified and is not.
+  const pipeline = await readFile(join(ROOT, 'pipeline/run_pipeline.py'), 'utf8')
+  const names = (await readdir(join(ROOT, 'pipeline/schemas')))
+    .filter(file => file.endsWith('.schema.json'))
+    .map(file => file.replace('.schema.json', ''))
+  assert.ok(names.length >= 4, 'expected the four data schemas, found ' + names.length)
+  for (const name of names) {
+    // `verified`/`analysis` are passed directly; `candidates` comes from the
+    // per-batch CLI arguments; `run-manifest` is validated after it is written.
+    const passed = pipeline.includes(`"${name}="`)
+      || pipeline.includes(`"${name}=" +`)
+      || pipeline.includes(`'--packet', "${name}="`)
+    assert.ok(passed, `${name}.schema.json is never handed to validate_packets.py in run_pipeline.py`)
+  }
+  // And the validator must be the real one, not a stub call.
+  assert.ok(pipeline.includes('validate_packets.py'), 'run_pipeline must call the validator')
 })

@@ -8,10 +8,20 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   // Host primitives first: modal, switch and the common icons come from the
   // same package the reference plugin uses, so the look and keyboard behaviour
   // stay host-native instead of being rebuilt here.
+  // The row menu's own icons (`IconEditOutlineRegular` and friends) join the
+  // list below. It draws the same actions CapGen does, so it uses the same host
+  // glyphs rather than a second hand-drawn path table.
+  // Keep this comment OUTSIDE the braces: plugin-page.test.mjs reads the
+  // destructure by splitting on commas, so a comma inside the braces would glue
+  // the next name onto the comment and report it as a component without a
+  // definition.
   const {
     IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular,
     IconClockOutlineRegular, IconSearchOutlineRegular,
-    Button, Menu, Modal, SegmentedControl, Switch, Tag,
+    IconCopyOutlineRegular, IconEditOutlineRegular, IconEllipsisOutlineRegular,
+    IconPauseOutlineRegular, IconPlayOutlineRegular, IconRefreshOutlineRegular,
+    IconTrashOutlineRegular,
+    Button, Menu, MenuItemButton, Modal, SegmentedControl, Switch, Tag,
   } = require('@deepseek-ai/dsh-client-ui-primitives');
 
   /** Sidebar row id and main-panel id must agree, or clicking the icon opens nothing. */
@@ -1125,24 +1135,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       border: 0; border-radius: 6px; background: transparent; cursor: pointer;
       font-size: 15px; line-height: 1; color: var(--dti-text-mute); padding: 0 4px; transition: background .15s, color .15s; }
     .dti-menu-btn:hover, .dti-menu-btn[aria-expanded="true"] { background: var(--dti-hover); color: var(--dti-text); }
-    /* Dropdown menu, CapGen style: a rounded card of icon+label rows, a hairline
-       divider before the destructive/hibernate group, and a hover tint per row. */
-    .dti-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px;
-      display: flex; flex-direction: column; padding: 6px;
-      background: var(--dti-card); border: 0.5px solid var(--dti-line-soft);
-      border-radius: 12px; box-shadow: 0 12px 32px rgba(15,17,21,.16), 0 2px 6px rgba(15,17,21,.08); }
-    .dti-menu-item { display: flex; align-items: center; gap: 10px; width: 100%;
-      border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit;
-      font-size: 13px; line-height: 20px; color: var(--dti-text); padding: 8px 10px; border-radius: 8px;
-      transition: background .15s, color .15s; }
-    .dti-menu-item:hover, .dti-menu-item:focus-visible { background: var(--dti-hover); outline: none; }
-    .dti-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--dti-text-mute); }
-    .dti-menu-icon svg { width: 18px; height: 18px; display: block; }
-    .dti-menu-item:hover .dti-menu-icon { color: var(--dti-text); }
-    .dti-menu-sep { height: 1px; margin: 6px 6px; background: var(--dti-line-soft); }
-    .dti-menu-danger { color: var(--dti-err); }
-    .dti-menu-danger .dti-menu-icon { color: var(--dti-err); }
-    .dti-menu-danger:hover, .dti-menu-danger:focus-visible { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
+    /* The dropdown itself is the host Menu primitive (see tasks.js): it
+       portals to the body and brings its own card, item rows, divider and
+       danger styling, so no .dti-menu* rules are needed here — the old
+       hand-built list's card/item/icon/divider/danger classes were removed
+       with it. Portalling is also why the table can stop worrying about
+       clipping: the panel is no longer a child of the scrolling row. */
     .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
     /* Table container mirrors CapGen's .capital-automation-table: one card with
        a single outer border, the header ruled by the soft line. */
@@ -1251,7 +1249,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-prompt-editor:empty:before { content: attr(data-placeholder); color: var(--dti-caption); pointer-events: none; }
     .dti-prompt-editor[contenteditable="false"] { color: var(--dti-text-mute); opacity: .8; cursor: not-allowed; }
     /* Keyboard focus was invisible on the card and button surfaces. */
-    .dti-stat-btn:focus-visible, .dti-filter:focus-visible, .dti-menu-btn:focus-visible, .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
+    .dti-stat-btn:focus-visible, .dti-filter:focus-visible, .dti-menu-btn:focus-visible, .dti-heat-cell:focus-visible {
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
     .dti-select { width: 120px; }
@@ -3356,29 +3354,26 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           }))));
   }
 
-  /** Compact per-row menu: the frequent actions without opening the detail page. */
-  const MENU_GLYPHS = {
-    edit: 'M4 20h4l10-10-4-4L4 16v4Zm10-14 2-2 4 4-2 2',
-    pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9v6M14 9v6',
-    play: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 9l5 3-5 3V9Z',
-    copy: 'M9 9h9v9H9V9ZM6 15V6h9',
-    sync: 'M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M18 4v4h-4M6 20v-4h4',
-    hibernate: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
-    trash: 'M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13',
-  };
+  // The per-row menu's glyphs come from the host icon set (`IconEditOutlineRegular`
+  // and friends, imported in prelude.js). A local path table used to live here;
+  // it was removed with the hand-built menu so there is one icon source, not two.
 
-  function MenuGlyph({ name }) {
-    return h('span', { className: 'dti-menu-icon', 'aria-hidden': 'true' },
-      h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-        h('path', { d: MENU_GLYPHS[name] || MENU_GLYPHS.edit })));
-  }
-
-  function TaskRowMenu({ task, onOpen, onRefresh }) {
-    const [open, setOpen] = React.useState(false);
+  /**
+   * The row's action menu, built on the host's `Menu` primitive — the same one
+   * `trigger.js` uses. It used to be hand-built from divs with a
+   * `stopPropagation` guard, which meant clicking anywhere else on the page left
+   * it hanging open: the close only ever happened through its own button or by
+   * picking an item. The primitive owns outside-click, Escape, focus return and
+   * portalling, so none of that has to be reimplemented (and cannot drift).
+   *
+   * `open` is owned by the list, not by this row, so exactly one menu can be
+   * expanded across the table.
+   */
+  function TaskRowMenu({ task, open, onToggle, onClose, onOpen, onRefresh }) {
     const [busy, setBusy] = React.useState('');
     const [error, setError] = React.useState('');
     const act = async (action, label) => {
-      setBusy(label); setOpen(false); setError('');
+      setBusy(label); setError('');
       try {
         if (action === 'open') { onOpen(task); setBusy(''); return; }
         if (action === 'hibernate') {
@@ -3400,39 +3395,59 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         setBusy('');
       }
     };
-    const item = (glyph, label, onClick, extraClass) => h('button', {
-      type: 'button',
-      className: 'dti-menu-item' + (extraClass ? ' ' + extraClass : ''),
-      onClick,
-    }, h(MenuGlyph, { name: glyph }), h('span', null, label));
-    const parts = [
-      h('button', {
-        className: 'dti-menu-btn', type: 'button', title: t('more'),
-        'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
-        onClick: event => { event.stopPropagation(); setOpen(v => !v); },
-      }, busy || '⋯'),
+    const items = [
+      { id: 'open', label: t('editTask'), icon: h(IconEditOutlineRegular, { size: 14 }) },
+      { id: 'toggle', label: task.status === 'active' ? t('pause') : t('resume'),
+        icon: h(task.status === 'active' ? IconPauseOutlineRegular : IconPlayOutlineRegular, { size: 14 }) },
+      { id: 'run', label: t('runNow'), icon: h(IconPlayOutlineRegular, { size: 14 }) },
+      { id: 'duplicate', label: t('duplicate'), icon: h(IconCopyOutlineRegular, { size: 14 }) },
     ];
-    if (open) {
-      const menuItems = [
-        item('edit', t('editTask'), () => act('open')),
-        item(task.status === 'active' ? 'pause' : 'play', task.status === 'active' ? t('pause') : t('resume'),
-          () => act(task.status === 'active' ? 'pause' : 'resume')),
-        item('play', t('runNow'), () => act('run')),
-        item('copy', t('duplicate'), () => act('duplicate')),
-      ];
-      if (task.origin === 'builtin') {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
-        menuItems.push(item('sync', t('syncTemplate'), () => act('sync')));
-        menuItems.push(item('hibernate', t('hibernate'), () => act('hibernate')));
-      } else {
-        menuItems.push(h('div', { key: 'sep', className: 'dti-menu-sep' }));
-        menuItems.push(item('trash', t('deleteTask'), () => {
+    // The second group is separated by the host's own divider (`separatorBefore`)
+    // rather than a hand-drawn hairline, so the destructive entry reads the same
+    // as every other menu in the app.
+    const children = [];
+    if (task.origin === 'builtin') {
+      children.push(h(MenuItemButton, {
+        key: 'sync', separatorBefore: true,
+        icon: h(IconRefreshOutlineRegular, { size: 14 }),
+        onSelect: () => { onClose(); act('sync'); },
+      }, t('syncTemplate')));
+      children.push(h(MenuItemButton, {
+        key: 'hibernate',
+        icon: h(IconRefreshOutlineRegular, { size: 14 }),
+        onSelect: () => { onClose(); act('hibernate'); },
+      }, t('hibernate')));
+    } else {
+      children.push(h(MenuItemButton, {
+        key: 'delete', danger: true, separatorBefore: true,
+        icon: h(IconTrashOutlineRegular, { size: 14 }),
+        onSelect: () => {
+          onClose();
           if (typeof window !== 'undefined' && !window.confirm(t('deleteTaskConfirm', { title: task.title || task.id }))) return;
           act('delete', '…');
-        }, 'dti-menu-danger'));
-      }
-      parts.push(h('div', { className: 'dti-menu', role: 'menu', onClick: event => event.stopPropagation() }, menuItems));
+        },
+      }, t('deleteTask')));
     }
+    const parts = [
+      h(Menu, {
+        open,
+        anchor: h('button', {
+          className: 'dti-menu-btn', type: 'button', title: t('more'),
+          'aria-haspopup': 'menu', 'aria-expanded': open ? 'true' : 'false',
+          onClick: onToggle,
+        }, busy || h(IconEllipsisOutlineRegular, { size: 16 })),
+        items,
+        children,
+        onSelect: id => {
+          onClose();
+          if (id === 'toggle') { act(task.status === 'active' ? 'pause' : 'resume'); return; }
+          act(id);
+        },
+        onClose,
+        align: 'end',
+        portal: true,
+      }),
+    ];
     if (error) parts.push(h('span', { className: 'dti-action-error' }, error));
     return h('div', { className: 'dti-menu-wrap' }, parts);
   }
@@ -3448,7 +3463,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /** One task row: the six columns the list needs, plus an inline action menu. */
-  function TaskRow({ task, onOpen, picked, onPick, onRefresh }) {
+  function TaskRow({ task, onOpen, picked, onPick, onRefresh, menuOpen, onMenuToggle, onMenuClose }) {
     const statusLabel = task.status === 'active' ? t('enabled') : task.status === 'paused' ? t('paused') : t('ended');
     const pillClass = task.status === 'active' ? ' dti-pill-ok' : task.status === 'ended' ? ' dti-pill-err' : '';
     const open = () => onOpen(task);
@@ -3476,7 +3491,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         task.nextRunAt ? h('div', { className: 'dti-task-next-rel' }, relativeDay(task.nextRunAt)) : null),
       h('div', { className: 'dti-task-statuscell' },
         h(Pill, { className: 'dti-pill' + pillClass }, statusLabel),
-        h(TaskRowMenu, { task, onOpen, onRefresh })));
+        h(TaskRowMenu, { task, open: menuOpen === true, onToggle: onMenuToggle, onClose: onMenuClose, onOpen, onRefresh })));
   }
 
 
@@ -4347,6 +4362,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       handledRequest.current = at;
       setOpen(found);
     }, [openTaskRequest, state.data]);
+    // Which row's action menu is open, held here rather than inside the row.
+    // One id means one menu: two rows can never be expanded at once, and the
+    // host Menu can dismiss it from outside without the row having to notice.
+    const [menuTaskId, setMenuTaskId] = React.useState(null);
     if (open) {
       // Resolve the row from the freshest list the view already holds, so an
       // autosave that bumps `version` reaches the detail too. The copied row
@@ -4479,7 +4498,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
             h('span', null, sortHead(t('status'), 'status')))];
           for (const task of tasks.slice(0, shown)) {
             tableParts.push(h(TaskRow, { key: task.id || task.title, task, onOpen: setOpen, onToggle: toggle,
-              picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh }));
+              picked: picked.has(task.id), onPick: () => togglePick(task.id), onRefresh,
+              menuOpen: menuTaskId === (task.id || task.title),
+              onMenuToggle: () => setMenuTaskId(current => (current === (task.id || task.title) ? null : (task.id || task.title))),
+              onMenuClose: () => setMenuTaskId(null) }));
           }
           bodyParts.push(h('div', { className: 'dti-table' }, tableParts));
           if (tasks.length > shown) {

@@ -133,3 +133,25 @@ test('every automation tool has a render function', () => {
     assert.ok(content[0].text.includes('ok'))
   }
 })
+
+test('storagesDir reads the legacy DDI_ name, not the same DTI_ name twice', async () => {
+  const { storagesDir } = await import('../lib/automation/storage/json-domain.js')
+  // The bug this guards: `env.DTI_STORAGE_DIR || env.DTI_STORAGE_DIR` — the same
+  // variable written twice — while the comment promised the legacy name still
+  // worked. A launcher exporting only DDI_STORAGE_DIR fell through to the real
+  // `.dsh/storages`, which for an isolated run means writing into live data.
+  assert.equal(
+    storagesDir({ DDI_STORAGE_DIR: '/legacy-scratch' }),
+    '/legacy-scratch',
+    'the legacy DDI_ name must still select the storages directory',
+  )
+  assert.equal(
+    storagesDir({ DTI_STORAGE_DIR: '/new', DDI_STORAGE_DIR: '/old' }),
+    '/new',
+    'the current name wins when both are set',
+  )
+  assert.equal(storagesDir({ DSH_HOME: '/home/x' }), '/home/x/storages', 'falls back to DSH_HOME')
+  // With no override at all the path is <home>/.dsh/storages; assert the shape
+  // rather than a machine-specific absolute path.
+  assert.match(storagesDir({}), /[/\\]\.dsh[/\\]storages$/, 'no override lands in <home>/.dsh/storages')
+})

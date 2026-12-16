@@ -9,7 +9,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { notConfigured } from '../errors.js'
-import { digestLongMessage, ERROR_DIGEST_TRIGGER } from '../reports/error-digest.js'
+import { sanitizeRunMessage } from '../../shared/errors.js'
 import { isObjectLike } from '../../shared/guards.js'
 import { latestRunTreeEventAt, type SessionsLike } from './run-role-backfill.js'
 export { isObjectLike, messageOf } from '../../shared/guards.js'
@@ -373,52 +373,12 @@ export function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runI
   return (stamp + ' ' + name + ' ' + hash).slice(0, 120)
 }
 
-/** How much of a failure message is kept; CapGen keeps 2000, so long stack traces survive. */
-export const MAX_ERROR_MESSAGE_CHARS = 2000
+// The single-flight cap, redaction and digest live in `src/shared/errors.ts`.
+// They are re-exported here because this module was their home and callers (and
+// the tests) import them from this path; a second copy would be the very drift
+// the move exists to prevent.
+export { MAX_ERROR_MESSAGE_CHARS, sanitizeRunMessage } from '../../shared/errors.js'
 
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi,
-  /\bsk-[A-Za-z0-9_-]{8,}/g,
-  // A bare long token is only redacted when it looks like a key (mixed case and
-  // digits); a plain run of one character is more likely test text or padding.
-  /\b(?=[A-Za-z0-9_-]{32,}\b)(?=[^\s]*[A-Z])(?=[^\s]*[a-z])(?=[^\s]*\d)[A-Za-z0-9_-]+\b/g,
-]
-
-/**
- * Only an absolute path is redacted, and only up to its last separator: a stack
- * trace keeps its file name and line number, which is the useful part. Matching
- * to end-of-line would swallow the rest of the frame.
- */
-const HOST_PATH_PATTERN = /(?:[A-Za-z]:\\|\/(?:Users|home|app|var|tmp|opt)\/)[^\s"'`:()]+[\\/][^\s"'`:()]*/g
-
-/**
- * Error text crossing the storage boundary. Keep the readable cause, drop
- * credentials, control bytes and host paths. A short message tells the reader
- * nothing about what the run actually did, so the cap is generous.
- */
-export function sanitizeRunMessage(value: unknown): string {
-  let text = typeof value === 'string' ? value : String(value ?? '')
-  text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-  text = text.replace(/\r\n?/g, '\n')
-  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]')
-  text = text.replace(HOST_PATH_PATTERN, '[path]')
-  const trimmed = text.trim()
-  // Compact long tool dumps before the length cap, so the cap never truncates
-  // the cause. Short messages (SSRF, one-line errors) pass through untouched.
-  let compact = trimmed
-  if (trimmed.length > ERROR_DIGEST_TRIGGER || /\[exit code: [1-9]\d*\]/.test(trimmed)) {
-    // Bound the scan first so a multi-megabyte dump does not cost a full pass;
-    // the head names the source, the tail holds the crash.
-    const scan = trimmed.length > 200000
-      ? trimmed.slice(0, 8000) + '\n…\n' + trimmed.slice(-8000)
-      : trimmed
-    const digest = digestLongMessage(scan)
-    if (digest.length < compact.length) compact = digest
-  }
-  return compact.length > MAX_ERROR_MESSAGE_CHARS
-    ? compact.slice(0, MAX_ERROR_MESSAGE_CHARS - 3) + '...'
-    : compact
-}
 
 /** Push one CapGen-shaped failure entry, deduplicated by phase + code + message. */
 export function pushRunError(errors: RunErrorEntry[], input: RunErrorInput): void {

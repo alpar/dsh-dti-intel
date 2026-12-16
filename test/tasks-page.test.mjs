@@ -131,7 +131,7 @@ test('the once trigger uses the host LocalAtInput shape, not a nested object', a
 
 test('the task row exposes an inline action menu', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  for (const marker of ['TaskRowMenu', 'dti-menu-btn', 'dti-menu-item', 'more']) {
+  for (const marker of ['TaskRowMenu', 'dti-menu-btn', 'MenuItemButton', 'more']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
 })
@@ -184,7 +184,10 @@ test('duplicate reports a missing source instead of creating an empty task', asy
 test('the task row menu offers duplicate', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
-  assert.ok(menu.includes("act('duplicate'"), 'the row menu must expose duplicate')
+  // The host Menu reports the picked id through `onSelect`, so the id is
+  // declared in `items` and dispatched from there — not written as a literal
+  // `act('duplicate')` call site any more.
+  assert.ok(menu.includes("id: 'duplicate'"), 'the row menu must expose duplicate')
   assert.ok(menu.includes("t('duplicate')"), 'the entry needs a label')
 })
 
@@ -242,7 +245,7 @@ test('a task can be deleted from its row menu, with a confirmation', async () =>
   assert.ok(menu.includes("act('delete'"), 'the menu must offer delete')
   assert.ok(menu.includes('window.confirm'), 'deleting is irreversible, so it must ask first')
   assert.ok(menu.includes('deleteTaskConfirm'), 'the confirmation needs its own copy')
-  assert.ok(page.includes('dti-menu-danger'), 'the destructive entry is styled apart')
+  assert.ok(menu.includes('danger: true'), 'the destructive entry is styled apart by the host')
 })
 
 test('rows show the category tag and the next run', async () => {
@@ -759,17 +762,25 @@ test('the heatmap and day filter live on the runs page, not the board', async ()
   assert.equal(board.includes('DayRuns'), false, 'the board must not render day runs')
 })
 
-test('task row menu is an icon menu and the row has no inline pause button', async () => {
+test('task row menu is the host Menu, so outside-click closes it', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   const menu = page.slice(page.indexOf('function TaskRowMenu'), page.indexOf('function TaskRow('))
-  assert.ok(menu.includes('MenuGlyph'), 'menu items carry an icon')
-  assert.ok(page.includes('MENU_GLYPHS') && page.includes('dti-menu-icon'), 'icons come from one glyph table')
-  assert.ok(menu.includes('dti-menu-sep'), 'a divider separates the destructive group')
+  // The primitive owns outside-click, Escape and focus return. Rebuilding the
+  // list by hand (the old `dti-menu-item` divs) is what let the menu stay open
+  // after a click anywhere else, so the presence of `h(Menu` IS the fix.
+  assert.ok(menu.includes('h(Menu'), 'the row menu must be the host primitive')
+  assert.ok(menu.includes('onClose'), 'the host Menu needs onClose so it can dismiss itself')
+  assert.ok(menu.includes('portal: true'), 'portalling escapes the table clip and owns outside-click')
+  assert.equal(menu.includes('dti-menu-item'), false, 'the hand-built item DOM must be gone')
+  assert.equal(menu.includes('MenuGlyph'), false, 'the local glyph table must be gone with it')
+  // Icons now come from the host set, declared once in prelude.js.
+  assert.ok(page.includes('IconEllipsisOutlineRegular'), 'the trigger uses the host ellipsis glyph')
+  assert.ok(menu.includes('MenuItemButton'), 'the destructive/hibernate group uses host menu rows')
+  assert.ok(menu.includes('danger: true') && menu.includes('separatorBefore'), 'delete is styled and separated by the host')
   assert.ok(menu.includes("t('editTask')") && menu.includes("t('runNow')") && menu.includes("t('duplicate')"), 'expected menu actions')
-  assert.ok(menu.includes('hibernate') && menu.includes('dti-menu-danger'), 'hibernate for builtins, delete for custom')
+  assert.ok(menu.includes('hibernate'), 'hibernate stays available for builtins')
   const row = page.slice(page.indexOf('function TaskRow('), page.indexOf('const WEEKDAYS = ['))
   assert.equal(row.includes("t('pause')"), false, 'the row must not render an inline pause button')
-  assert.equal(row.includes('onToggle'), false, 'the row no longer toggles state inline')
   assert.ok(row.includes('dti-task-statuscell') && row.includes('TaskRowMenu'), 'status cell holds the menu')
 })
 

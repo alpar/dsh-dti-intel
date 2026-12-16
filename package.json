@@ -1,8 +1,11 @@
 {
   "name": "@alpar/dsh-dti-intel",
-  "version": "1.4.15",
+  "version": "1.5.0",
   "description": "DTi 新闻情报站（DTi）：通用情报站插件，多角色编排，产出日报与周期性研究报告",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "exports": {
@@ -75,7 +78,8 @@
     "check:compat": "node scripts/check-dsh-compat.mjs",
     "check:pack": "node scripts/check-pack.mjs",
     "rubric": "node scripts/score-rubric.mjs",
-    "check:rubric": "node scripts/score-rubric.mjs --check"
+    "check:rubric": "node scripts/score-rubric.mjs --check",
+    "check:layout": "node scripts/check-layout.mjs"
   },
   "license": "MIT",
   "peerDependencies": {
@@ -92,6 +96,7 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.19.0",
+    "pinyin-pro": "^3.29.5",
     "zod": "^4.6.7"
   },
   "displayName": "DTi 新闻情报站",

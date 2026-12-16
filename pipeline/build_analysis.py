@@ -82,12 +82,15 @@ def main():
         "source_stats": "候选验收包",
         "clusters": clusters,
         "selected_order": [c["cluster_id"] for c in clusters],
+        # One key only. `themes` used to be written alongside this as a second
+        # spelling; the renderer read *that* one, so removing it without touching
+        # the renderer would have silently produced theme-less research reports.
+        # See render_report.py — both sides moved together.
         "research_themes": themes[:5],
-        "themes": themes[:5],
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     json.dump(result, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    print(json.dumps({"ok": True, "out": args.out, "clusters": len(clusters), "themes": len(themes[:5])}, ensure_ascii=False))
+    print(json.dumps({"ok": True, "out": args.out, "clusters": len(clusters), "research_themes": len(themes[:5])}, ensure_ascii=False))
     return 0
 
 

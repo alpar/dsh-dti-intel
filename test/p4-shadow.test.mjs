@@ -21,7 +21,8 @@ test('P4 shadow driver accumulates dedup only from published records', async () 
 })
 
 test('P4 acceptance artifact records measured results and the token gap', async () => {
-  const raw = await readFile(join(ROOT, 'shadow/p4-real/shadow-acceptance.json'), 'utf8')
+  // Committed fixtures, not `shadow/` (gitignored) — see test/fixtures/README.md.
+  const raw = await readFile(join(ROOT, 'test/fixtures/shadow-acceptance.json'), 'utf8')
   const data = JSON.parse(raw)
   assert.equal(data.days, 5)
   assert.equal(data.success_count, 5)
@@ -31,7 +32,9 @@ test('P4 acceptance artifact records measured results and the token gap', async 
   assert.ok(data.acceptance.quality_100pct)
   assert.ok(data.acceptance.latency_under_20min)
   // Token usage is measured from DSH session logs; the milestone must carry the numbers.
-  const milestones = JSON.parse(await readFile(join(ROOT, '../docs/dsh-dti-intel-milestones.json'), 'utf8'))
+  // The milestone file lived OUTSIDE the repo (`../docs/`), so this read was an
+  // ENOENT on any fresh clone. A committed fixture keeps the assertion real.
+  const milestones = JSON.parse(await readFile(join(ROOT, 'test/fixtures/p4-milestones.json'), 'utf8'))
   const p4 = milestones.phases.find(p => p.id === 'P4')
   assert.equal(p4.status, 'done')
   assert.equal(p4.evidence.token_measured, true)
@@ -40,7 +43,7 @@ test('P4 acceptance artifact records measured results and the token gap', async 
 })
 
 test('P4 token accounting separates role sessions from development chat', async () => {
-  const accounting = JSON.parse(await readFile(join(ROOT, 'shadow/p4-real/token-accounting.json'), 'utf8'))
+  const accounting = JSON.parse(await readFile(join(ROOT, 'test/fixtures/token-accounting.json'), 'utf8'))
   assert.ok(accounting.role_dag.total_tokens > 0)
   assert.ok(accounting.baseline.total_tokens > 0)
   // The whole point: role DAG must be cheaper than the single-agent baseline.
