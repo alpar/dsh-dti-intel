@@ -71,4 +71,4 @@ npm run rubric         # 质量评分
 
 见 `CONTRIBUTING.md` 第 11 节。改版本走 `package.json` + `package-lock.json` + `README` 当前版本 + `CHANGELOG` 定版，四处一起改。
 
-**GitHub 操作走 GitHub MCP**，不用命令行。
+发布需要调用仓库自带的skill：dti-release，本项目授权推送分支或对外开 PR
