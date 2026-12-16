@@ -86,6 +86,11 @@ function requireGh() {
   }
 }
 
+/** Block synchronously for N seconds. Only used to await CI's arrival, not its verdict. */
+function sleepSeconds(seconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000)
+}
+
 function currentBranch() {
   return capture('git', ['rev-parse', '--abbrev-ref', 'HEAD'])
 }
@@ -207,10 +212,20 @@ function commandPublish() {
  * seconds of wall clock to cover 105 seconds of CI.
  */
 function waitForCi(branch) {
-  const runId = latestRunId(branch)
+  // A run does not exist the instant the PR is created: GitHub has to receive the
+  // event, queue the workflow and allocate runners. Querying immediately finds
+  // nothing, which looks exactly like "CI is not configured" — the first version
+  // of this script reported that and was wrong. So poll for the run to APPEAR
+  // (bounded), and only then block on it.
+  let runId = latestRunId(branch)
+  for (let waited = 0; runId === undefined && waited < 90; waited += 5) {
+    step('waiting for CI to start (' + waited + 's)')
+    sleepSeconds(5)
+    runId = latestRunId(branch)
+  }
   if (runId === undefined) {
-    fail('no CI run found for ' + branch,
-      'check that .github/workflows/ci.yml triggers on pull_request, then push again')
+    fail('no CI run appeared for ' + branch + ' within 90s',
+      'check that .github/workflows/ci.yml triggers on pull_request, then run: gh run list --branch ' + branch)
   }
   step('waiting for CI run ' + runId)
   const code = tryRun('gh', ['run', 'watch', String(runId), '--exit-status', '--interval', '10'])
