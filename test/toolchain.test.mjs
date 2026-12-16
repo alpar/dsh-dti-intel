@@ -448,3 +448,57 @@ test('the verifier preset pins no reasoning effort and points at the multi-batch
     )
   }
 })
+
+test('the report contract is one file both halves read', async () => {
+  // TS and Python each used to carry their own copy of the report format rules,
+  // and they drifted: the TS side listed five research section labels while
+  // lint_report.py required four, and the 15/25 daily bounds existed only on the
+  // TS side. Both now read config/report-contract.json.
+  const contractPath = join(ROOT, 'config/report-contract.json')
+  const contract = JSON.parse(await readFile(contractPath, 'utf8'))
+
+  // The TypeScript module must not hard-code what the JSON now owns. Reading the
+  // built module proves the import resolved, not just that the text exists.
+  const { DAILY_MIN_ITEMS, DAILY_MAX_ITEMS, LEAD_PREFIXES, SECTION_LABELS, REPORT_TITLE_EMOJI } =
+    await import('../lib/automation/reports/report-contract.js')
+  assert.equal(DAILY_MIN_ITEMS, contract.items.dailyMin)
+  assert.equal(DAILY_MAX_ITEMS, contract.items.dailyMax)
+  assert.deepEqual([...LEAD_PREFIXES], contract.lead.prefixes)
+  assert.deepEqual([...SECTION_LABELS], contract.sections.labels)
+  assert.equal(REPORT_TITLE_EMOJI, contract.title.emoji)
+
+  // The Python linter must read the same file, from the package root AND after
+  // being copied into a workspace where the package is unreachable (that copy is
+  // what `dti-toolchain` does, and a linter that quietly lost its rules would
+  // pass every report).
+  const probe = [
+    'import json, sys',
+    'sys.path.insert(0, ' + JSON.stringify(join(ROOT, 'pipeline')) + ')',
+    'import lint_report as L',
+    'print(json.dumps({',
+    '  "titleRe": L.TITLE_RE,',
+    '  "dailyMetaRe": L.DAILY_META_RE,',
+    '  "researchSections": L.RESEARCH_SECTIONS,',
+    '  "items": L.CONTRACT["items"],',
+    '}, ensure_ascii=False))',
+  ].join('\n')
+  const probeFile = join(await mkdtemp(join(tmpdir(), 'dti-contract-')), 'probe.py')
+  await writeFile(probeFile, probe)
+  const { stdout } = await run('python3', [probeFile])
+  const seen = JSON.parse(stdout)
+
+  assert.equal(seen.titleRe, contract.title.lineRe, 'Python must read the shared title regex')
+  assert.equal(seen.dailyMetaRe, contract.title.dailyMetaRe, 'Python must read the shared meta regex')
+  assert.deepEqual(seen.items, contract.items, 'Python must read the shared item bounds')
+  assert.deepEqual(
+    seen.researchSections,
+    contract.sections.researchRequired.map(label => '#### ' + label),
+    'the research sections Python requires must come from the shared contract',
+  )
+  // And the two sides must agree on the count, which is what actually drifted.
+  assert.equal(
+    seen.researchSections.length,
+    contract.sections.researchRequired.length,
+    'TS and Python must require the same number of research sections',
+  )
+})

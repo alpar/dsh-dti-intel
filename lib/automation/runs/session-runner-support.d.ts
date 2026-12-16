@@ -190,14 +190,7 @@ export declare function runWorkspaceFor(ctx: DshContext, task: TaskRecord, fallb
 export declare function sessionControllerOf(ctx: DshContext): SessionControllerLike;
 /** MM-DD + task name + a stable 8-hex run hash. */
 export declare function sessionTitle(task: TaskRecord | undefined, startedAt: Date, runId: string): string;
-/** How much of a failure message is kept; CapGen keeps 2000, so long stack traces survive. */
-export declare const MAX_ERROR_MESSAGE_CHARS = 2000;
-/**
- * Error text crossing the storage boundary. Keep the readable cause, drop
- * credentials, control bytes and host paths. A short message tells the reader
- * nothing about what the run actually did, so the cap is generous.
- */
-export declare function sanitizeRunMessage(value: unknown): string;
+export { MAX_ERROR_MESSAGE_CHARS, sanitizeRunMessage } from '../../shared/errors.js';
 /** Push one CapGen-shaped failure entry, deduplicated by phase + code + message. */
 export declare function pushRunError(errors: RunErrorEntry[], input: RunErrorInput): void;
 /** Back-compat helper used by turn-level error paths. */

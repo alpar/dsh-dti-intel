@@ -1,0 +1,134 @@
+{
+  "$comment": "顶层目录与打包事实的单一源。消费方：test/architecture.test.mjs（directories/runtimeOnly）、scripts/build-server.mjs（copies）、scripts/check-pack.mjs（packRequired/packForbidden）、scripts/check-layout.mjs（校验 package.json 的 files 与 docs/layout.md 的目录表）。packFiles 是 package.json files 的唯一来源，别在 directories 里再写一遍。改目录结构先改这里，再跑 npm run check:layout。",
+  "version": 1,
+  "runtimeOnly": [
+    "node_modules",
+    "runs",
+    "shadow"
+  ],
+  "directories": [
+    {
+      "name": "src",
+      "purpose": "TypeScript 宿主源码"
+    },
+    {
+      "name": "lib",
+      "purpose": "tsc 与客户端构建产物，不手改"
+    },
+    {
+      "name": "templates",
+      "purpose": "内置 Markdown 任务模板"
+    },
+    {
+      "name": "pipeline",
+      "purpose": "角色复制进工作区 tools/ 的 Python 规范脚本"
+    },
+    {
+      "name": "config",
+      "purpose": "宿主配置的 JSON schema 与报告契约"
+    },
+    {
+      "name": "config-ui",
+      "purpose": "配置卡源码与构建产物"
+    },
+    {
+      "name": "plugin-page",
+      "purpose": "页面宿主入口与客户端分片"
+    },
+    {
+      "name": "preset",
+      "purpose": "agent 预设、人设、角色技能与守卫脚本"
+    },
+    {
+      "name": "locale",
+      "purpose": "中英文词条 JSON"
+    },
+    {
+      "name": "scripts",
+      "purpose": "构建、检查、运维脚本"
+    },
+    {
+      "name": "test",
+      "purpose": "node:test 用例、fixtures 与 helpers"
+    },
+    {
+      "name": "docs",
+      "purpose": "现行规范、工程复盘与文档索引"
+    }
+  ],
+  "copies": [
+    {
+      "from": "templates",
+      "to": "lib/automation/templates",
+      "recursive": true
+    },
+    {
+      "from": "config/plugin-config.schema.json",
+      "to": "lib/config/plugin-config.schema.json",
+      "recursive": false
+    },
+    {
+      "from": "config-ui/client.js",
+      "to": "lib/client.js",
+      "recursive": false,
+      "note": "兼容产物：配置卡客户端已迁到 config-ui/，但脚本与测试仍按历史路径 lib/client.js 解析"
+    }
+  ],
+  "packRequired": [
+    "package.json",
+    "cordis.patch.yml",
+    "lib/index.js",
+    "lib/index.d.ts",
+    "lib/automation/index.js",
+    "lib/automation/errors.js",
+    "lib/automation/runs/session-runner.js",
+    "lib/plugin-page/index.js",
+    "plugin-page/client.js",
+    "config-ui/client.js",
+    "lib/config/index.js",
+    "config/plugin-config.schema.json",
+    "config/report-contract.json",
+    "pipeline/verify_candidates.py",
+    "scripts/check-dsh-compat.mjs",
+    "README.md",
+    "CHANGELOG.md",
+    "plugin-page/README.zh.md",
+    "plugin-page/README.en.md"
+  ],
+  "packForbidden": [
+    "__pycache__",
+    "\\.pyc$",
+    "^shadow/",
+    "^\\.tmp/",
+    "node_modules",
+    "\\.tgz$",
+    "probe-subagent-api\\.mjs$",
+    "e0-probe-plugin\\.mjs$"
+  ],
+  "packFiles": [
+    "lib",
+    "preset",
+    "config",
+    "config-ui/client.js",
+    "pipeline",
+    "scripts",
+    "locale",
+    "cordis.patch.yml",
+    "README.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "docs/images",
+    "plugin-page/index.js",
+    "plugin-page/client.js",
+    "plugin-page/package.json",
+    "plugin-page/README.zh.md",
+    "plugin-page/README.en.md"
+  ],
+  "docRequired": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "AGENTS.md",
+    "docs/README.md",
+    "docs/layout.md"
+  ]
+}

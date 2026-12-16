@@ -11,27 +11,30 @@ const SAMPLE = [
   '### 今晚的故事',
   '冬至这天，小狐狸阿栗趴在木屋的窗台上。',
   '> 插画位：小狐狸趴在窗台看雪花',
-  '它数着院子里的梅花，一瓣，两瓣。',
+  '它数着院子里的梅花，数了好一会儿。他说：“春天一定会来。”',
   '### 今晚的寓意',
-  '> 耐心等一等，春天会自己把花送来。',
+  '耐心等一等，春天会自己把花送来。',
 ].join('\n')
 
-test('the pictorial category picks the picture-card layout, others keep the front page', () => {
+test('the pictorial category picks the storybook layout, others keep the front page', () => {
   const card = renderReportHtml({ title: 'T', markdown: SAMPLE, date: '2026-12-16', category: 'pictorial' })
-  assert.ok(card.includes('article class="dti-pictorial"'), 'pictorial must render the card')
-  assert.ok(card.includes('dti-pictorial-head'), 'front page columns must not appear')
+  assert.ok(card.includes('class="sp" id="sp"'), 'pictorial must render the storybook page')
+  assert.ok(card.includes('sp-sec'), 'chapters must render as storybook sections')
   const front = renderReportHtml({ title: 'T', markdown: SAMPLE, date: '2026-12-16' })
-  assert.equal(front.includes('dti-pictorial'), false, 'a daily report keeps the newspaper front page')
+  assert.equal(front.includes('class="sp"'), false, 'a daily report keeps the newspaper front page')
 })
 
-test('the card renders the three bands with the title, sections and mascot footer', () => {
+test('prose carries ruby pinyin and dialogue is tinted for read-aloud', () => {
   const html = renderPictorialHtml({ title: '🌙 一瓣一瓣的春天', markdown: SAMPLE, date: '2026-12-16', issue: '第 3 期' })
-  assert.match(html, /<h1 class="dti-pictorial-title">[^<]*一瓣一瓣的春天/)
-  assert.match(html, /dti-pictorial-meta">2026-12-16 · 第 3 期/)
-  assert.match(html, /<h2 class="dti-pictorial-section-name">今晚的故事</)
-  assert.match(html, /<h2 class="dti-pictorial-section-name">今晚的寓意</)
-  assert.ok(html.includes('aria-label="DSH 大肥鱼"'), 'the footer carries the built-in mascot')
-  assert.match(html, /DSH 大肥鱼 · 讲个晚安故事给你/)
+  assert.match(html, /<h1 class="sp-title">[^<]*一瓣一瓣的春天/)
+  assert.match(html, /sp-head-meta">2026-12-16 · 第 3 期/)
+  assert.match(html, /<ruby>冬<rt>dōng<\/rt><\/ruby>/, 'every story character gets its reading')
+  assert.match(html, /<ruby>了<rt>le<\/rt><\/ruby>/, 'the particle 了 stays neutral')
+  assert.match(html, /<rt>zhe<\/rt>/, '数着 keeps the neutral 着')
+  assert.match(html, /<rt>huìr<\/rt>/, '一会儿 merges the r-coloring')
+  assert.match(html, /<span class="sp-say">/, 'dialogue quotes are tinted')
+  assert.match(html, /<h2 class="sp-h">[\s\S]*?今晚的故事/)
+  assert.match(html, /sp-moral/, 'the moral section renders as the moral card')
 })
 
 test('a writer placeholder renders as a soft frame, an image as real art', () => {
@@ -40,17 +43,16 @@ test('a writer placeholder renders as a soft frame, an image as real art', () =>
     markdown: '> 插画位：小狐狸趴在窗台看雪花\n\n![场景插画](data:image/svg+xml;base64,eHNz)',
     date: '2026-12-16',
   })
-  assert.match(html, /dti-pictorial-placeholder">插画位：小狐狸趴在窗台看雪花/)
+  assert.match(html, /sp-placeholder">插画位：小狐狸趴在窗台看雪花/)
   assert.match(html, /<img src="data:image\/svg\+xml;base64,eHNz" alt="场景插画"/)
 })
 
-test('the content band has no height cap: a long story stretches the card', () => {
+test('the content band has no height cap: a long story stretches the page', () => {
   const html = renderPictorialHtml({ title: 'T', markdown: SAMPLE, date: '2026-12-16' })
-  // The user asked for a card whose middle band grows without limit; a height
-  // cap or a clipping container would silently cut the tale.
-  assert.equal(/dti-pictorial-body\{[^}]*max-height/.test(html), false, 'no max-height on the content band')
-  assert.equal(/article\.dti-pictorial\{[^}]*max-height/.test(html), false, 'no max-height on the card')
-  assert.equal(/article\.dti-pictorial\{[^}]*overflow:\s*hidden(?!;})/.test(html), false)
+  // The card grows with the story; a height cap or a clipping container would
+  // silently cut the tale.
+  assert.equal(/\.sp-main\{[^}]*max-height/.test(html), false, 'no max-height on the content band')
+  assert.equal(/\.sp-standalone\{[^}]*max-height/.test(html), false, 'no max-height on the page frame')
 })
 
 test('markdown text is escaped; only data-uri and http images pass through', () => {
@@ -63,4 +65,11 @@ test('markdown text is escaped; only data-uri and http images pass through', () 
   assert.ok(html.includes('&lt;script&gt;'))
   // A file:// src is not an understood image and must not become an <img>.
   assert.equal(html.includes('src="file:///etc/passwd"'), false, 'local file refs must not leak into the page')
+})
+
+test('the toolbar ships the pinyin toggle and the moon progress meter', () => {
+  const html = renderPictorialHtml({ title: 'T', markdown: SAMPLE, date: '2026-12-16' })
+  assert.match(html, /<button class="sp-pinyin"[^>]*>拼音<i>开<\/i><\/button>/)
+  assert.match(html, /id="spLitRect"/, 'the moon progress meter rides the toolbar')
+  assert.match(html, /aria-label="DSH 大肥鱼"/, 'the footer carries the built-in mascot')
 })

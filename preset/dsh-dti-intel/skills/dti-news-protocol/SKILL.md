@@ -42,7 +42,7 @@ event_date：从正文提取的事件日期；publishedAt 只是搜索字段，�
 
 历史语料按日期取窗口内的全部报告标题（日期取文件名，缺日期用文件 mtime），再加去重库。按文件名倒序取最近几份会取到 `operation-log.md` 与周报，反而取不到当日日报，这是旧版本的缺陷。
 
-别名表 `tools/entity_aliases.json` 可扩展，中英同义写在同一组；用 `--aliases` 指到别的文件也可。
+别名表在包内 `pipeline/entity_aliases.json`，脚本按自身目录读取它。要用自定义表，先 `cp "$PKG/pipeline/entity_aliases.json" tools/`，或用 `--aliases` 指到别的文件。
 
 ## 5. 日期窗口
 - 基准窗口最近 24 小时；`date` 只是文件名与标题用的日期标签，不是窗口起点。

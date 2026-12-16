@@ -81,12 +81,14 @@
         "required": [
           "theme",
           "item_ids",
-          "thesis",
           "counterpoints",
           "watch_next"
         ],
         "properties": {
           "theme": {
+            "type": "string"
+          },
+          "emoji": {
             "type": "string"
           },
           "item_ids": {
@@ -96,6 +98,15 @@
             }
           },
           "thesis": {
+            "type": "string"
+          },
+          "event_chain": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "impact": {
             "type": "string"
           },
           "counterpoints": {

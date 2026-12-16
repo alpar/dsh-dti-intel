@@ -1,0 +1,120 @@
+{
+  "generated_at": "2026-12-03T14:17:06+08:00",
+  "mode": "p5_switch_rollback_drill",
+  "run_dir": "shadow/p4-real/2026-12-03",
+  "elapsed_sec": 0.13,
+  "checks": {
+    "backup": {
+      "ok": true,
+      "dir": "shadow/p5-drill/backup-20261203-141706",
+      "files": [
+        {
+          "name": "task-definition.json",
+          "bytes": 7977,
+          "sha256": "130abff64c75b073b43554ec469bc374964f0e8835fbd5230cf0e00c67c20f2f"
+        },
+        {
+          "name": "task-prompt.md",
+          "bytes": 10144,
+          "sha256": "edea3bcd80383408d95943c7c7cb6a89c1ec74f89f2a3639dcf10e98e583448b"
+        },
+        {
+          "name": "RUNBOOK.md",
+          "bytes": 13148,
+          "sha256": "f1d51e1f585f156d4ae24d9229472c45278afa5f5f6d4331f80096d79031b1a0"
+        },
+        {
+          "name": "VERIFICATION.md",
+          "bytes": 4594,
+          "sha256": "2a60793f7d0f9ecf07acdfb34daeaf9cb7271aea9cb80ebfbeb04e34b1e94192"
+        },
+        {
+          "name": "README.md",
+          "bytes": 1809,
+          "sha256": "4348f1708c1ab139466ac2502a21c0a65ec6aa7b63a28f6d22c6ee860d51d76a"
+        },
+        {
+          "name": "scripts/collect_news.py",
+          "bytes": 61016,
+          "sha256": "cfaaad2de14cc8648f604dd9297ef4a3f6b280f94e7bfdfe2b60a54f8d3de53d"
+        },
+        {
+          "name": "scripts/collect_news.py.bak-20261203",
+          "bytes": 55777,
+          "sha256": "369ec64e1b95f675e82b9cb20d427431ae08714d73f0389169e65bd20aefb7e9"
+        },
+        {
+          "name": "scripts/dsh_feishu_send.mjs",
+          "bytes": 3009,
+          "sha256": "9ff85753aa1bc90613fd4b194dfc937142a56598a5dad1a9d482988a863786d4"
+        },
+        {
+          "name": "scripts/feishu_wiki_publish.py",
+          "bytes": 14675,
+          "sha256": "1f16c2c6c7e3795b62a8aa8a123d6276439255afc39bad6a6a1cfb93c3444693"
+        },
+        {
+          "name": "bin/collect.sh",
+          "bytes": 163,
+          "sha256": "698ad02f256e021c9141443ee09bb47cf76d60a4501138e9a1a33e9e89eee395"
+        },
+        {
+          "name": "bin/feishu-publish.sh",
+          "bytes": 198,
+          "sha256": "ce6948d92bba49f7452c4815b96c3853084dc30d101a82e66ab440ac9682224d"
+        },
+        {
+          "name": "bin/update-dedup.sh",
+          "bytes": 195,
+          "sha256": "fb7130db3ce0c670eebf9aec9489ef15aa20607a175e2e8650bb680b875ed16d"
+        }
+      ]
+    },
+    "candidate": {
+      "ok": true,
+      "files": {
+        "daily": true,
+        "research": true,
+        "verified": true
+      }
+    },
+    "lint": {
+      "ok": true,
+      "detail": {
+        "daily": {
+          "ok": true,
+          "errors": [],
+          "item_count": 16,
+          "kind": "daily"
+        },
+        "research": {
+          "ok": true,
+          "errors": [],
+          "item_count": 4,
+          "kind": "research"
+        }
+      }
+    },
+    "rollback": {
+      "ok": true,
+      "mismatched": [],
+      "dir": "shadow/p5-drill/rollback-drill"
+    },
+    "dedup": {
+      "ok": true,
+      "path": "/Users/alpar.wen/.dsh/automation/digital-twin-intel-pipeline/data/news-pipeline/cache.json",
+      "dates": 27,
+      "items": 6160,
+      "latest": "2026-12-03"
+    },
+    "feishu": {
+      "ok": true,
+      "sent": false,
+      "homeChatMasked": "oc_a88...",
+      "note": "delivery requires explicit user authorisation; nothing was sent"
+    }
+  },
+  "blocking": [],
+  "switch_ready": true,
+  "feishu_sent": false
+}

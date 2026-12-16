@@ -128,22 +128,22 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
 
   const memoryRuns = new Map<string, unknown>()
   const runTableProxy: RunTableLike = {
-    get: key => (domain.tableNow('runs') as RunTableLike | undefined)?.get(key) ?? memoryRuns.get(key),
+    get: key => (domain.tableOrUndefined('runs') as RunTableLike | undefined)?.get(key) ?? memoryRuns.get(key),
     put: async (key, value) => {
-      const host = domain.tableNow('runs') as RunTableLike | undefined
+      const host = domain.tableOrUndefined('runs') as RunTableLike | undefined
       if (host !== undefined) { await host.put(key, value); return }
       memoryRuns.set(key, value)
     },
     delete: async key => {
-      const host = domain.tableNow('runs') as RunTableLike | undefined
+      const host = domain.tableOrUndefined('runs') as RunTableLike | undefined
       if (host !== undefined) { await host.delete(key); return }
       memoryRuns.delete(key)
     },
-    entries: () => (domain.tableNow('runs') as RunTableLike | undefined)?.entries() ?? memoryRuns.entries(),
+    entries: () => (domain.tableOrUndefined('runs') as RunTableLike | undefined)?.entries() ?? memoryRuns.entries(),
   }
   /** The domain's `scheduler` table: occurrence watermarks and leases. */
   function schedulerTable(): { get(key: string): unknown; put(key: string, value: unknown): Promise<void> } | undefined {
-    return domain.tableNow('scheduler') as { get(key: string): unknown; put(key: string, value: unknown): Promise<void> } | undefined
+    return domain.tableOrUndefined('scheduler') as { get(key: string): unknown; put(key: string, value: unknown): Promise<void> } | undefined
   }
   function runTable(): RunTableLike {
     return runTableProxy
@@ -183,7 +183,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     entries: () => hostTaskTable()?.entries() ?? memoryTasks.entries(),
   }
   function hostTaskTable(): TaskTable | undefined {
-    return domain.tableNow('tasks') as TaskTable | undefined
+    return domain.tableOrUndefined('tasks') as TaskTable | undefined
   }
   function taskTable(): TaskTable {
     return taskTableProxy
@@ -192,14 +192,14 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   /** Read the persisted scheduler state from the domain, if it has one. */
   async function domainState(): Promise<Record<string, unknown> | undefined> {
     await domain.ready()
-    const stored = (domain.tableNow('scheduler') as { get(key: string): unknown } | undefined)?.get('state')
+    const stored = (domain.tableOrUndefined('scheduler') as { get(key: string): unknown } | undefined)?.get('state')
     return isObjectLike(stored) ? stored : undefined
   }
 
   /** Persist scheduler state into the domain. */
   async function writeDomainState(value: Record<string, unknown>): Promise<void> {
     await domain.ready()
-    await (domain.tableNow('scheduler') as { put(key: string, value: unknown): Promise<void> } | undefined)?.put('state', value)
+    await (domain.tableOrUndefined('scheduler') as { put(key: string, value: unknown): Promise<void> } | undefined)?.put('state', value)
   }
 
   /**
@@ -331,7 +331,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     return migrateWorkspaceRecords({
       from: String(resolved.workspaceMigrationFrom || '').trim(),
       to: String(resolved.workspaceMigrationTo || '').trim(),
-      tableNow: name => domain.tableNow(name),
+      tableOrUndefined: name => domain.tableOrUndefined(name),
       registry: getWorkspaceRegistry(),
       log,
     })

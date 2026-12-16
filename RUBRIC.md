@@ -32,8 +32,6 @@
 | B13 | 语义 CSS 变量层 + 亮暗双套 | client.src.cjs:562-563 | 1 | --dti-* 完整 token 层 + dark 覆盖，层外零裸用（测试断言） |
 | B14 | 侧栏导航 + 主页注册 + openSession 注入 | client.src.cjs:6645-6655 | 1 | inject openSession 走官方 uiWorkspace.openSession |
 
-**主页得分**：13.5 / 14 = **96.4%**
-
 ## 二、任务页（Tasks）
 
 | # | 能力 | CapGen 依据 | 得分 | DTI 现状 / 缺口 |
@@ -54,8 +52,6 @@
 | T14 | 空态分级 CTA | client.src.cjs:2780-2790 | 1 | 分级空态：新建 + 模板引导 |
 | T15 | 骨架屏 | client.src.cjs:2681-2690 | 1 | 全局 Skeleton 组件，StateBlock 已接入 |
 
-**任务页得分**：15 / 15 = **100%**
-
 ## 三、运行页（Runs）
 
 | # | 能力 | CapGen 依据 | 得分 | DTI 现状 / 缺口 |
@@ -69,8 +65,6 @@
 | R7 | 运行交付历史（saved prompt） | schedule.history | 1 | /run/history 代理 schedule.history，详情展示 saved prompt |
 | R8 | 时间范围筛选 | board query days | 1 | 运行页 7天/30天/全部 + filterRuns |
 | R9 | 游标分页 | store.listRunsPage | 1 | /runs offset+limit + 加载更多 |
-
-**运行页得分**：9 / 9 = **100%**
 
 ---
 
@@ -123,8 +117,6 @@
 | V17 | 面板容器感 | 卡片背景+边框 | 已修 | 1 |
 | V18 | token 角色完整 | 11 个 | 已修 | 1 |
 
-**视觉规格得分**：8 / 18 = **44.4%**
-
 ## 五、功能能力对齐
 
 | ID | 项 | capgen | DTI 现状 | 分 |
@@ -171,8 +163,6 @@
 | F36 | 飞书开关在任务详情 | 必须 | notifications.feishu | 1 |
 | F37 | 任务记录不含凭据 | 必须 | 开关只存布尔 | 1 |
 | F38 | 飞书失败可判定 | 必须 | code 非 0 视为失败 | 1 |
-
-**功能能力得分**：42 / 42 = **100.0%**
 
 ## 迭代日志
 

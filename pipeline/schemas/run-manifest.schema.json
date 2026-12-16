@@ -28,6 +28,9 @@
         "failed"
       ]
     },
+    "mode": {
+      "type": "string"
+    },
     "artifacts": {
       "type": "array",
       "items": {
@@ -39,6 +42,9 @@
       "items": {
         "type": "string"
       }
+    },
+    "validation": {
+      "type": "string"
     }
   },
   "additionalProperties": false

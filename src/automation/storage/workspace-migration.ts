@@ -31,7 +31,7 @@ export interface WorkspaceMigrationOptions {
   /** New workspace path, absolute. */
   to: string
   /** Opens one domain table by name; undefined when the table is unavailable. */
-  tableNow: (name: 'reports' | 'runs' | 'tasks') => unknown
+  tableOrUndefined: (name: 'reports' | 'runs' | 'tasks') => unknown
   /** Host workspace registry, used to map the task's workspace id. */
   registry?: WorkspaceRegistryLike
   log: (level: string, message: string, detail?: unknown) => void
@@ -53,7 +53,7 @@ export async function migrateWorkspaceRecords(options: WorkspaceMigrationOptions
   let changed = 0
 
   for (const name of ['reports', 'runs'] as const) {
-    const table = options.tableNow(name) as WorkspaceTableLike | undefined
+    const table = options.tableOrUndefined(name) as WorkspaceTableLike | undefined
     if (table === undefined) continue
     for (const [key, row] of table.entries()) {
       if (!isRecord(row) || row.workspacePath !== from) continue
@@ -66,7 +66,7 @@ export async function migrateWorkspaceRecords(options: WorkspaceMigrationOptions
   const fromEntry = list.find(entry => String(entry.path || '') === from)
   const toEntry = list.find(entry => String(entry.path || '') === to)
   if (fromEntry?.id !== undefined && toEntry?.id !== undefined && String(fromEntry.id) !== String(toEntry.id)) {
-    const taskTable = options.tableNow('tasks') as WorkspaceTableLike | undefined
+    const taskTable = options.tableOrUndefined('tasks') as WorkspaceTableLike | undefined
     if (taskTable !== undefined) {
       for (const [key, row] of taskTable.entries()) {
         if (!isRecord(row) || !isRecord(row.overrides)) continue
@@ -89,7 +89,7 @@ export async function migrateWorkspaceRecords(options: WorkspaceMigrationOptions
   // `workspacePath` already points at the new directory, yet its `workspace`
   // id is not the new one. Those rows are moved onto the new registration.
   if (toEntry?.id !== undefined) {
-    const runTable = options.tableNow('runs') as WorkspaceTableLike | undefined
+    const runTable = options.tableOrUndefined('runs') as WorkspaceTableLike | undefined
     if (runTable !== undefined) {
       for (const [key, row] of runTable.entries()) {
         if (!isRecord(row)) continue

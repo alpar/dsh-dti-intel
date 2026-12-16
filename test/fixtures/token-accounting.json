@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-03T14:40:00+08:00",
+  "method": "DSH session log usage events (data.usage), scanned by tools/token_meter.py",
+  "role_dag": {
+    "sessions": 12,
+    "total_tokens": 1597350,
+    "by_role": [
+      {
+        "preset": "dti-verifier",
+        "events": 25,
+        "tokens": 1117477
+      },
+      {
+        "preset": "dti-daily-writer",
+        "events": 17,
+        "tokens": 249258
+      },
+      {
+        "preset": "dti-analyst",
+        "events": 9,
+        "tokens": 109589
+      },
+      {
+        "preset": "dti-collector-cn",
+        "events": 3,
+        "tokens": 34426
+      },
+      {
+        "preset": "dti-collector-en",
+        "events": 4,
+        "tokens": 44884
+      },
+      {
+        "preset": "dti-research-writer",
+        "events": 4,
+        "tokens": 41716
+      }
+    ]
+  },
+  "baseline": {
+    "description": "2026-12-02 single-agent daily run",
+    "session": "session-aefa675c-21ff-4633-9b40-f5dbbfff43e0",
+    "total_tokens": 29008790,
+    "evidence": {
+      "report_file_mentions": 96,
+      "dedup_mentions": 1668,
+      "collect_news_mentions": 428,
+      "feishu_mentions": 1610,
+      "output": "23 条日报"
+    }
+  },
+  "ratio": 0.0551,
+  "ratio_limit": 2.5,
+  "within_limit": true,
+  "savings_percent": 94.5,
+  "notes": [
+    "role_dag 只统计 agentPreset 以 dti- 开头的会话，不含开发对话。",
+    "baseline 是旧单 Agent 真实日报运行，已按产出特征取证。",
+    "usage 取自 data.usage；早期日志若嵌在 data.message.usage 亦兼容。"
+  ]
+}

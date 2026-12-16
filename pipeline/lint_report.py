@@ -2,15 +2,76 @@
 """Lint a digital-twin daily or research report for template and format compliance."""
 import argparse
 import json
+import os
 import re
 import sys
+from pathlib import Path
 
-TITLE_RE = r"^## 📰 .+? \d{4}-(?:\d{2}-\d{2}|W\d{2}|\d{2})$"
-EMOJI_RE = r"([🏭🤖🌍🔗])(?:\ufe0f)?"
-LINK_RE = r"\[[^\]]+\]\(https?://[^)]+\)"
-LEAD_PREFIX_RE = r"^\s*>?\s*(?:今日判断|核心判断|结论先行|一句话结论)\s*[:：]"
-STANDALONE_SOURCE_RE = r"^\s*[-*+]\s*\*\*来源：\*\*"
-RESEARCH_SECTIONS = ["#### 事件链", "#### 影响判断", "#### 反例与不确定性", "#### 下周观察指标"]
+# The format rules that this linter and the TypeScript report contract must agree
+# on live in ONE file, `config/report-contract.json`. They had already drifted:
+# the TS side listed five research section labels while this file required four,
+# and the 15/25 daily bounds existed only on the TS side. Reading the same file
+# makes a change to either side a change to both.
+_CONTRACT_ENV = "DTI_REPORT_CONTRACT"
+
+# Embedded defaults, used when the JSON cannot be found. This is not decoration:
+# `dti-toolchain` copies these scripts into a task workspace's `tools/`, where the
+# package root is not reachable, and a linter that silently lost its rules would
+# pass every report. Keep in sync with config/report-contract.json.
+_FALLBACK = {
+    "title": {
+        "lineRe": r"^## 📰 .+? \d{4}-(?:\d{2}-\d{2}|W\d{2}|\d{2})$",
+        "dailyMetaRe": r"^> .* \| 共 (\d+) 条 \| 数据源：.+",
+        "researchMetaRe": r"^> .* \| 共 (\d+) 个主题 \| 数据源：.+",
+    },
+    "items": {"dailyMin": 15, "dailyMax": 25, "researchMin": 3, "researchMax": 5},
+    "lead": {"lineRe": r"^\s*>?\s*(?:今日判断|核心判断|结论先行|一句话结论)\s*[:：]"},
+    "sections": {"researchRequired": ["事件链", "影响判断", "反例与不确定性", "下周观察指标"]},
+    "source": {
+        "linkRe": r"\[[^\]]+\]\(https?://[^)]+\)",
+        "standaloneRe": r"^\s*[-*+]\s*\*\*来源：\*\*",
+    },
+    "emoji": {"classRe": r"([🏭🤖🌍🔗])(?:\ufe0f)?"},
+}
+
+
+def _contract_candidates():
+    """Where the shared contract may live, most explicit first."""
+    explicit = os.environ.get(_CONTRACT_ENV)
+    if explicit:
+        yield Path(explicit)
+    here = Path(__file__).resolve()
+    for base in here.parents:
+        yield base / "config" / "report-contract.json"
+        yield base / "pipeline" / "config" / "report-contract.json"
+
+
+def load_contract():
+    for candidate in _contract_candidates():
+        try:
+            if candidate.is_file():
+                data = json.loads(candidate.read_text(encoding="utf-8"))
+                # Merge over the defaults so a partially-written contract cannot
+                # silently drop a rule; the fallback stays the floor.
+                merged = {}
+                for key, value in _FALLBACK.items():
+                    merged[key] = {**value, **data.get(key, {})} if isinstance(value, dict) else data.get(key, value)
+                return merged
+        except (OSError, ValueError):
+            # A contract that cannot be parsed must not turn the linter green.
+            continue
+    return _FALLBACK
+
+
+CONTRACT = load_contract()
+TITLE_RE = CONTRACT["title"]["lineRe"]
+DAILY_META_RE = CONTRACT["title"]["dailyMetaRe"]
+RESEARCH_META_RE = CONTRACT["title"]["researchMetaRe"]
+EMOJI_RE = CONTRACT["emoji"]["classRe"]
+LINK_RE = CONTRACT["source"]["linkRe"]
+LEAD_PREFIX_RE = CONTRACT["lead"]["lineRe"]
+STANDALONE_SOURCE_RE = CONTRACT["source"]["standaloneRe"]
+RESEARCH_SECTIONS = ["#### " + label for label in CONTRACT["sections"]["researchRequired"]]
 
 
 def numbered_headings(lines, errors):
@@ -50,37 +111,55 @@ def check_block(block, num, errors, require_source=True):
         errors.append("missing_summary:" + num)
 
 
-def lint_daily(lines):
+def lint_daily(lines, bounds=False):
     errors = []
     title = next((line for line in lines if line.startswith("## ")), "")
     if not re.match(TITLE_RE, title):
         errors.append("title_format_invalid")
     meta = next((line for line in lines if line.startswith("> ")), "")
-    meta_match = re.match(r"^> .* \| 共 (\d+) 条 \| 数据源：.+", meta)
+    meta_match = re.match(DAILY_META_RE, meta)
     expected = int(meta_match.group(1)) if meta_match else None
     if not meta_match:
         errors.append("meta_line_invalid")
     headings = numbered_headings(lines, errors)
     if expected is not None and expected != len(headings):
         errors.append("count_mismatch:meta=" + str(expected) + ",headings=" + str(len(headings)))
+    # The 15/25 bound lives in the shared contract and used to exist only on the
+    # TypeScript side, so a report with three entries passed lint here and failed
+    # the acceptance gate there. Off by default because `--bounds` is a policy
+    # check, not a format check: a hand-written report or a small test fixture is
+    # still well-formed, and failing it would make the linter unusable for them.
+    # The pipeline passes --bounds so a real run cannot ship a thin report.
+    if bounds:
+        if len(headings) < CONTRACT["items"]["dailyMin"]:
+            errors.append("too_few_items:" + str(len(headings)) + "<" + str(CONTRACT["items"]["dailyMin"]))
+        if len(headings) > CONTRACT["items"]["dailyMax"]:
+            errors.append("too_many_items:" + str(len(headings)) + ">" + str(CONTRACT["items"]["dailyMax"]))
     for idx, num, title_text, emoji in headings:
         check_block(block_for(lines, idx), num, errors)
     return errors, len(headings)
 
 
-def lint_research(lines):
+def lint_research(lines, bounds=False):
     errors = []
     title = next((line for line in lines if line.startswith("## ")), "")
     if not re.match(TITLE_RE, title):
         errors.append("title_format_invalid")
     meta = next((line for line in lines if line.startswith("> ")), "")
-    meta_match = re.match(r"^> .* \| 共 (\d+) 个主题 \| 数据源：.+", meta)
+    meta_match = re.match(RESEARCH_META_RE, meta)
     expected = int(meta_match.group(1)) if meta_match else None
     if not meta_match:
         errors.append("meta_line_invalid")
     headings = numbered_headings(lines, errors)
     if expected is not None and expected != len(headings):
         errors.append("count_mismatch:meta=" + str(expected) + ",headings=" + str(len(headings)))
+    # See lint_daily: the 3/5 theme bound is shared with the TypeScript contract
+    # and only enforced when the caller asks for the policy check.
+    if bounds:
+        if len(headings) < CONTRACT["items"]["researchMin"]:
+            errors.append("too_few_themes:" + str(len(headings)) + "<" + str(CONTRACT["items"]["researchMin"]))
+        if len(headings) > CONTRACT["items"]["researchMax"]:
+            errors.append("too_many_themes:" + str(len(headings)) + ">" + str(CONTRACT["items"]["researchMax"]))
     for idx, num, title_text, emoji in headings:
         block = block_for(lines, idx)
         check_block(block, num, errors, require_source=False)
@@ -95,6 +174,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", required=True)
     ap.add_argument("--kind", choices=["auto", "daily", "research"], default="auto")
+    ap.add_argument("--bounds", action="store_true",
+                    help="also enforce the shared item-count policy (daily 15-25, research 3-5)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -111,9 +192,9 @@ def main():
     if kind == "auto":
         kind = "research" if "研究" in title else "daily"
     if kind == "research":
-        more, count = lint_research(lines)
+        more, count = lint_research(lines, bounds=args.bounds)
     else:
-        more, count = lint_daily(lines)
+        more, count = lint_daily(lines, bounds=args.bounds)
     errors.extend(more)
     result = {"ok": len(errors) == 0, "errors": errors, "item_count": count, "kind": kind}
     if args.json:

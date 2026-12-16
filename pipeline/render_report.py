@@ -50,7 +50,11 @@ def main():
             lines.append(summary)
             lines.append("")
     else:
-        themes = analysis.get("themes", [])
+        # `research_themes` is the only key the analysis packet carries now; the
+        # old `themes` alias was removed together with this read (see
+        # build_analysis.py). Reading the alias here would return [] and ship a
+        # theme-less report that still lints as malformed rather than obviously.
+        themes = analysis.get("research_themes", [])
         lines.append("## 📰 " + report_name + " " + period)
         lines.append("")
         lines.append("> " + period + " | 共 " + str(len(themes)) + " 个主题 | 数据源：" + source_stats)

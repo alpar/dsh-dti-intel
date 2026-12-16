@@ -8,7 +8,15 @@
  * one edit instead of three or four.
  *
  * Pure data and pure functions: no DSH imports, no I/O.
+ *
+ * The values that both this module and the Python linter must agree on come from
+ * `config/report-contract.json` rather than being written twice. They had already
+ * drifted: this file listed five research section labels while
+ * `pipeline/lint_report.py` required four, and the 15/25 daily bounds existed only
+ * here. Importing the shared file is the same pattern `automation/i18n.ts` uses
+ * for `locale/*.json`.
  */
+import contract from '../../../config/report-contract.json' with { type: 'json' }
 
 /** One of the four categories a daily report must cover. */
 export interface ReportCategory {
@@ -74,17 +82,17 @@ export function domainOfReportFile(file: unknown): string {
 }
 
 /** Daily report entry bounds. */
-export const DAILY_MIN_ITEMS = 15
-export const DAILY_MAX_ITEMS = 25
+export const DAILY_MIN_ITEMS: number = contract.items.dailyMin
+export const DAILY_MAX_ITEMS: number = contract.items.dailyMax
 
 /** Report kinds, matching the filename families the page lists. */
 export type ReportKind = 'daily' | 'weekly' | 'monthly' | 'research'
 
 /** The emoji a document title may open with; kept beside the templates. */
-export const TITLE_EMOJI: readonly string[] = ['📰', '📊']
+export const TITLE_EMOJI: readonly string[] = contract.title.allowedLeadingEmoji
 
 /** The emoji that opens every report title and every Feishu card title. */
-export const REPORT_TITLE_EMOJI = '📰'
+export const REPORT_TITLE_EMOJI: string = contract.title.emoji
 
 /**
  * ISO week token for a calendar date: `YYYY-Www`, with the ISO week-year.
@@ -125,13 +133,10 @@ export function buildReportTitle(name: unknown, period: string, emoji: string = 
  * Prefixes a writer may still put on a conclusion. They are stripped before
  * rendering, because the position of the paragraph already says it is the lead.
  */
-export const LEAD_PREFIXES: readonly string[] = ['今日判断', '核心判断', '结论先行', '一句话结论']
+export const LEAD_PREFIXES: readonly string[] = contract.lead.prefixes
 
 /** The quote prefixes that select a secondary block. */
-export const SECONDARY_PREFIXES: Readonly<Record<string, string>> = {
-  影响: 'impact',
-  旁注: 'note',
-}
+export const SECONDARY_PREFIXES: Readonly<Record<string, string>> = contract.secondary
 
 /**
  * The research section labels a topic may carry (事件链 / 影响判断 / …).
@@ -143,13 +148,7 @@ export const SECONDARY_PREFIXES: Readonly<Record<string, string>> = {
  * so a monthly writer that writes 「影响判断（置信度 medium）：…」 as prose still
  * lands in the same ladder as one that wrote a real h4.
  */
-export const SECTION_LABELS: readonly string[] = [
-  '事件链',
-  '影响判断',
-  '反例与不确定性',
-  '下周观察指标',
-  '观察指标',
-]
+export const SECTION_LABELS: readonly string[] = contract.sections.labels
 
 /** Whether an h4 text is a section label rather than a content heading. */
 export function isSectionLabel(text: unknown): boolean {

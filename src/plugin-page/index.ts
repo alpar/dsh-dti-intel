@@ -167,7 +167,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
    * open through the page's `taskReady` gate before touching the table.
    */
   const tableProxy = (name: 'runs' | 'reports' | 'tasks' | 'scheduler') => {
-    const table = () => domain.tableNow(name) as {
+    const table = () => domain.tableOrUndefined(name) as {
       get(key: string): unknown
       put(key: string, value: unknown): Promise<void>
       delete(key: string): Promise<void>
@@ -210,7 +210,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
       return await migrateWorkspaceRecords({
         from: String(readSetting(settings, 'workspaceMigrationFrom', '')),
         to: String(readSetting(settings, 'workspaceMigrationTo', '')),
-        tableNow: name => domain.tableNow(name),
+        tableOrUndefined: name => domain.tableOrUndefined(name),
         registry: lookupWorkspaceRegistry(),
         log: (_level, message) => ctx.logger?.info?.('dti-daily-page: ' + message),
       })

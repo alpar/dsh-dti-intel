@@ -9,41 +9,17 @@
  */
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-const REQUIRED = [
-  'package.json',
-  'cordis.patch.yml',
-  'lib/index.js',
-  'lib/index.d.ts',
-  'lib/automation/index.js',
-  'lib/automation/errors.js',
-  'lib/automation/runs/session-runner.js',
-  'lib/plugin-page/index.js',
-  'plugin-page/client.js',
-  'config-ui/client.js',
-  'lib/config/index.js',
-  'config/plugin-config.schema.json',
-  'pipeline/verify_candidates.py',
-  'scripts/check-dsh-compat.mjs',
-  'README.md',
-  'CHANGELOG.md',
-  'plugin-page/README.zh.md',
-  'plugin-page/README.en.md',
-]
-
-const FORBIDDEN = [
-  /__pycache__/,
-  /\.pyc$/,
-  /^shadow\//,
-  /^\.tmp\//,
-  /node_modules/,
-  /\.tgz$/,
-  /probe-subagent-api\.mjs$/,
-  /e0-probe-plugin\.mjs$/,
-]
+// Both lists come from docs/layout.manifest.json so a new required file or a new
+// forbidden pattern is one edit, not three (this script, build-server.mjs and the
+// architecture guard all describe the same package).
+const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'docs', 'layout.manifest.json'), 'utf8'))
+const REQUIRED = MANIFEST.packRequired
+const FORBIDDEN = MANIFEST.packForbidden.map(pattern => new RegExp(pattern))
 
 function listTarball() {
   const raw = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT, encoding: 'utf8' })

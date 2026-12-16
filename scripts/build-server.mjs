@@ -7,7 +7,7 @@
  * `src/` and run `npm run build`.
  */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,20 +25,21 @@ mkdirSync(LIB, { recursive: true })
 console.log('[build-server] tsc')
 run(join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), ['-p', join(ROOT, 'tsconfig.json')])
 
-// Assets copied next to their compiled consumers.
-const COPIES = [
-  ['templates', 'lib/automation/templates'],
-  ['config/plugin-config.schema.json', 'lib/config/plugin-config.schema.json'],
-  // Compatibility artifact: the config client now lives in config-ui/, but
-  // scripts and tests still resolve the historical lib/client.js path.
-  ['config-ui/client.js', 'lib/client.js'],
-]
+// Assets copied next to their compiled consumers. The list lives in
+// docs/layout.manifest.json because the architecture guard and check-pack
+// describe the same package; a copy added here and forgotten there used to be
+// invisible.
+const MANIFEST = JSON.parse(readFileSync(join(ROOT, 'docs', 'layout.manifest.json'), 'utf8'))
+const COPIES = MANIFEST.copies.map(entry => [entry.from, entry.to, entry.recursive === true])
 
-for (const [from, to] of COPIES) {
+for (const [from, to, recursive] of COPIES) {
   const source = join(ROOT, from)
   if (!existsSync(source)) continue
   console.log(`[build-server] copy ${from} -> ${to}`)
-  cpSync(source, join(ROOT, to), { recursive: true })
+  // `recursive` decides: a directory needs it, a single file must not pass it
+  // (Node throws on a file with recursive: true). The manifest states which each
+  // entry is, so the two cannot disagree.
+  cpSync(source, join(ROOT, to), { recursive })
 }
 
 console.log('[build-server] done')

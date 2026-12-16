@@ -43,3 +43,44 @@ test('the digest opens with the failure line, not a header or section label', ()
   assert.ok(!out.includes('关键行'), 'no section label: ' + out)
   assert.ok(!out.includes('开头：'), 'no section label: ' + out)
 })
+
+test('the page error response is NOT redacted, on purpose', async () => {
+  // The two text paths look similar and must not be merged. `sanitizeRunMessage`
+  // protects a run row that outlives the process; `errorResponse` renders an
+  // error in the user's own browser, on the same machine, where hiding the path
+  // they just mistyped would be actively unhelpful. A refactor that "tidies up"
+  // by routing one through the other would break that, so it is pinned here.
+  const { errorResponse } = await import('../lib/plugin-page/errors.js')
+  const { sanitizeRunMessage } = await import('../lib/shared/errors.js')
+
+  const thrown = new Error('cannot open /Users/alpar.wen/private/config.json')
+  const response = errorResponse(thrown)
+  assert.equal(
+    response.body.reason,
+    'cannot open /Users/alpar.wen/private/config.json',
+    'the browser must see the real path; only storage-bound text is redacted',
+  )
+
+  // And confirm the storage path really does differ, so the assertion above is
+  // not vacuous.
+  const stored = sanitizeRunMessage('cannot open /Users/alpar.wen/private/config.json')
+  assert.equal(stored, 'cannot open [path]', 'storage-bound text must redact the path')
+  assert.notEqual(response.body.reason, stored, 'the two paths must not collapse into one')
+})
+
+test('a thrown null or undefined does not surface as the word "undefined"', async () => {
+  // `String(null)` is the literal text "null". Before this, a rejection carrying
+  // no value showed the user the word "undefined" — noise with no diagnostic
+  // value. The reason is now omitted instead, which the response shape allows.
+  const { errorResponse } = await import('../lib/plugin-page/errors.js')
+  for (const [label, thrown] of [['null', null], ['undefined', undefined]]) {
+    const body = errorResponse(thrown).body
+    assert.equal(body.reason, undefined, `${label} must not produce a reason`)
+    assert.equal(typeof body.error, 'string', 'the error code is still present')
+    assert.equal(JSON.stringify(body).includes('undefined'), false, `${label} leaked the word "undefined"`)
+    assert.equal(JSON.stringify(body).includes('null'), false, `${label} leaked the word "null"`)
+  }
+  // A real message still comes through untouched, including a host path.
+  const body = errorResponse(new Error('cannot open /Users/x/private.json')).body
+  assert.equal(body.reason, 'cannot open /Users/x/private.json')
+})

@@ -18,8 +18,13 @@ from datetime import datetime, timedelta, timezone
 from dti_paths import default_pipeline_root, feishu_state
 
 CST = timezone(timedelta(hours=8))
+# Two different roots, deliberately. `PIPELINE` is the DATA root (cache and run
+# snapshots); `TOOLS` is where this script's sibling scripts live inside the
+# package. The package's script directory is `pipeline/`, and it has been since
+# 1.4.14 — the old `tools/` here pointed at a directory that no longer exists, so
+# the lint step never ran and every drill was judged failed.
 PIPELINE = default_pipeline_root()
-PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.abspath(__file__))
 
 
 def sha256_file(path):
@@ -88,14 +93,21 @@ def main():
     lint_results = {}
     for kind, path in (("daily", candidate["daily"]), ("research", candidate["research"])):
         if os.path.exists(path):
-            proc = subprocess.run([sys.executable, os.path.join(PLUGIN, "tools", "lint_report.py"),
+            proc = subprocess.run([sys.executable, os.path.join(TOOLS, "lint_report.py"),
                                    "--report", path, "--kind", kind, "--json"],
                                   capture_output=True, text=True)
             try:
                 lint_results[kind] = json.loads(proc.stdout)
             except Exception:
                 lint_results[kind] = {"ok": False, "raw": (proc.stdout + proc.stderr)[-400:]}
-    checks["lint"] = {"ok": all(v.get("ok") for v in lint_results.values()) and bool(lint_results), "detail": lint_results}
+    # `ran` names the reports lint actually saw. Without it a path failure and a
+    # real lint failure look identical in the manifest — which is exactly how the
+    # broken `tools/` path went unnoticed.
+    checks["lint"] = {
+        "ok": bool(lint_results) and len(lint_results) == 2 and all(v.get("ok") for v in lint_results.values()),
+        "ran": sorted(lint_results.keys()),
+        "detail": lint_results,
+    }
 
     # 4. Rollback drill: restore from the snapshot into a scratch dir and compare hashes.
     rollback_dir = os.path.join(args.out_root, "rollback-drill")

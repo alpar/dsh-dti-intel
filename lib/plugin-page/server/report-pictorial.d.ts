@@ -1,19 +1,20 @@
 /**
- * Pictorial layout renderer for DTi reports — the picture-card counterpart of
- * the newspaper front page (report-newspaper.ts).
+ * Pictorial layout renderer for DTi reports — a bedtime-storybook page, rebuilt
+ * from the reference storybook template (warm paper, kaiti prose, per-character
+ * pinyin, chapter cards with a tinted accent, a moral card and the DSH whale
+ * signing off).
  *
- * A pictorial is one long card in three fixed bands: a masthead, a content
- * band that simply grows with the story (no height cap — a long tale must not
- * be trimmed to fit a frame), and a signature footer with the mascot. The
- * writer owns the words, the painter owns the art, and the lead merges them;
- * this renderer only decides how the merged markdown looks, so it stays a pure
- * function over text: every image reference it understands has already been
- * inlined into a data URI by the caller. A placeholder line the writer left
- * (`> 插画位：…`) renders as a soft dashed frame, so an unmerged draft still
- * previews with dignity instead of losing a block.
+ * The three-band shape stays: a masthead, a content band that simply grows with
+ * the story (no height cap — a long tale must not be trimmed to fit a frame),
+ * and a footer. What changed is the reading experience inside: every paragraph
+ * is wrapped in ruby annotations (pictorial-pinyin.ts), dialogue quotes are
+ * tinted for read-aloud, and the toolbar carries a pinyin toggle (remembered in
+ * localStorage) plus the moon reading-progress meter.
  *
- * Kept out of `reports.ts` for the same reason the newspaper renderer is: one
- * file per layout, both under the source-size budget.
+ * The renderer stays a pure function over text: every image reference it
+ * understands has already been inlined into a data URI by the caller. A
+ * placeholder the writer left (`> 插画位：…`) renders as a dashed frame, so an
+ * unmerged draft still previews with dignity.
  */
 export interface PictorialInput {
     title?: unknown;
@@ -23,7 +24,8 @@ export interface PictorialInput {
     issue?: unknown;
 }
 /**
- * The pictorial HTML document. Long stories simply make the card longer: the
- * content band is the page, the masthead and footer ride its ends.
+ * The storybook page: toolbar (brand, pinyin toggle, moon progress), masthead,
+ * chapter sections and the whale footer. Long stories simply make the page
+ * longer: the content band is the page, the masthead and footer ride its ends.
  */
 export declare function renderPictorialHtml(input?: PictorialInput): string;

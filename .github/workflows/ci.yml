@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One run per ref; a new push cancels the stale one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: build + five gates (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22 matches @types/node ^22 and the machine the plugin is developed on;
+        # 20 holds the floor CONTRIBUTING.md declares.
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # Python is a hard requirement, not optional tooling: test/tools.test.mjs
+      # shells out to python3 to exercise the pipeline scripts.
+      - name: Python version
+        run: python3 -V
+
+      - name: Install
+        run: npm ci
+
+      # pipeline/ is listed in package.json "files", and npm does NOT apply the
+      # root .npmignore to that subtree. pipeline/.npmignore covers it, but the
+      # bytecode can also predate the checkout, so clear it before packing.
+      - name: Clean python bytecode
+        run: find . -path ./node_modules -prune -o -name '__pycache__' -type d -print -exec rm -rf {} +
+
+      - name: Build
+        run: npm run build
+
+      # lib/ is committed, so a fresh build must not change it. This is the
+      # stale-artifact gate: it catches "src edited, lib not rebuilt/committed"
+      # without relying on filesystem timestamps, which a checkout flattens.
+      - name: Committed build output is up to date
+        run: git diff --exit-code -- lib templates
+
+      # Run the test runner directly: `npm test` would rebuild lib, undoing the
+      # comparison above and hiding a committed-lib drift.
+      - name: Test
+        run: node --test test/*.test.mjs
+
+      - name: Host compatibility
+        run: npm run check:compat
+
+      # The directory facts live in docs/layout.manifest.json; this compares them
+      # against package.json, docs/layout.md and the filesystem. A new directory
+      # that nobody wired up fails here rather than silently going unpacked.
+      - name: Layout manifest
+        run: npm run check:layout
+
+      - name: Pack manifest
+        run: npm run check:pack
+
+      # --check only: the bare `rubric` script rewrites RUBRIC.md.
+      - name: Rubric
+        run: npm run check:rubric

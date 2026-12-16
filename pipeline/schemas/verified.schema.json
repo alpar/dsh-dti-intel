@@ -37,7 +37,9 @@
         "out_of_window",
         "ineligible",
         "eligible",
-        "selected"
+        "selected",
+        "near_dup",
+        "cross_lang"
       ],
       "properties": {
         "raw": {
@@ -57,6 +59,12 @@
         },
         "selected": {
           "type": "number"
+        },
+        "near_dup": {
+          "type": "number"
+        },
+        "cross_lang": {
+          "type": "number"
         }
       },
       "additionalProperties": false
@@ -67,6 +75,11 @@
         "type": "object",
         "required": [
           "candidate_id",
+          "title",
+          "url",
+          "source",
+          "published_at",
+          "lang",
           "verdict",
           "reason",
           "source_grade",
@@ -93,31 +106,79 @@
             "type": "string"
           },
           "verdict": {
-            "type": "string",
-            "enum": [
-              "keep",
-              "drop"
-            ]
+            "type": "string"
           },
           "reason": {
             "type": "string"
           },
           "source_grade": {
-            "type": "string",
-            "enum": [
-              "A",
-              "B",
-              "C"
-            ]
+            "type": "string"
           },
           "first_seen": {
             "type": "string"
           },
           "dedup_key": {
             "type": "string"
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "first_publish_at": {
+            "type": "string"
+          },
+          "first_publish_url": {
+            "type": "string"
+          },
+          "first_publish_evidence": {
+            "type": "string"
+          },
+          "published_at_confidence": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "string"
+          },
+          "dup_against": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "near_against": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "near_reason": {
+            "type": "string"
           }
         },
         "additionalProperties": false
+      }
+    },
+    "batches": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "cross_lang_pairs": {
+      "type": "array",
+      "items": {
+        "type": "object"
       }
     }
   },

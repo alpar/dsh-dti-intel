@@ -2,6 +2,32 @@
 
 本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
+## [未发布]
+
+一次结构性重构，几乎全部是「让事实只有一份」与「让守卫真的能判负」，对外行为保持不变。
+
+**任务行功能菜单改用宿主 `Menu`。** 原先的菜单是手写的 div 列表，只有点击自身按钮或选中菜单项才会关闭——点页面任何其他地方都会让它留在原地。现在改用宿主 `Menu` 原语（`trigger.js` 一直这么用），外部点击、`Escape`、焦点归还、portal 全部由宿主负责。菜单状态提升到任务表，因此同时只会展开一个。同时删掉了手写的字形表与 5 个失效 CSS 类名。这是本轮唯一直接改动用户可见交互的一项。
+
+**报告格式契约收敛为单一 JSON。** 此前 TS 侧的 `report-contract.ts` 与 Python 侧的 `lint_report.py` 各写一份格式规则，并且已经漂移：TS 列了五个研究小节标签，Python 只要求四个；15/25 的条数上下界只有 TS 有。现在两侧都读 `config/report-contract.json`。Python 侧保留内嵌兜底，因为 `dti-toolchain` 会把脚本复制进工作区，那里读不到包根；一个静默丢了规则的 linter 会让每份报告都通过。新增 `--bounds` 开关：条数策略默认不强制（手写报告与小夹具仍算格式正确），由 `run_pipeline` 显式开启，因此生产路径不会放行过薄的报告。
+
+**新增四类守卫，均已做变异验证**（撤掉修复即失败，不是永远绿的摆设）：三份 schema 与真实输出对齐并接入 `pipeline/validate_packets.py`（纯标准库，超集关键字以退出码 2 响亮失败而非静默忽略）；`lib/` 与 `src/` 的一致性不再比对 mtime（`git checkout` 会压平它，旧断言靠运气通过），改为比对导出名；`storage-contract.test.mjs` 把同一组断言跑在三个存储后端上，其中「宿主域用 `table()` 形态」一条在注入历史 bug 后立即失败；`RUBRIC.md` 只允许总览表出现得分。
+
+**修掉三个真实缺陷。** ① `json-domain.ts` 的 `env.DTI_STORAGE_DIR || env.DTI_STORAGE_DIR` 把同一变量写了两遍，注释声称可读的旧名 `DDI_STORAGE_DIR` 从来没生效过——只导出旧名的启动器会静默写进真实 `.dsh/storages`。② `pipeline/p5_switch_drill.py` 的 lint 步骤指向已改名的 `tools/`，因此从未真正运行，每次演练都被判失败；manifest 现在记录 `lint.ran`，让「没跑」和「跑了但不过」不再长得一样。③ `prepareRun` 在解析 `runRoot` 之前就写入单飞占用，而 `runRoot` 缺失时的抛出绕过了 `finally`，任务会被永久标记为运行中、之后每次触发都报「task is already running」；已在函数内释放并加守卫。
+
+**目录与打包事实收敛。** `docs/layout.manifest.json` 成为顶层目录、构建复制项、打包必需/禁止项的唯一来源；`scripts/check-layout.mjs` 把它与 `package.json` 的 `files`、`docs/layout.md` 和实际文件系统双向核对，缺失与多余都报错。
+
+**存储迁移有了注册表与水位。** 三个历史迁移原先是内联调用，各自靠 `existsSync` 自证幂等，因此**无法回答「这台机器跑过哪些」**——已完成的迁移永远不能删，因为从未升级过的机器还会需要它；每次启动也都要完整解析一遍 domain 文档。新增 `storage/migration-registry.ts`：迁移带稳定 id 与版本，执行后记入水位，已记录的跳过，失败的**不推进水位**并在下次启动重试，且永不抛穿启动。
+
+水位存在**独立文件** `migrations.json`，而不是设计稿说的 domain 文档顶层键。后者不成立：`openJsonDomain` 只从 `unit`/`global`/`tables` 重建文档，第一次表写入就会把未知顶层键丢掉。这是实测结论（写入 `migrations` 后调用 `put()`，磁盘上只剩 `['unit','global','tables']`），并且已写成守卫——若将来有人「简化」回单文件，那条测试会立刻失败。实测边界：把一份 `ddi_automation.json` 放进临时 storages 目录，三个迁移按序执行、`dti_builtin_` 前缀正确去除、水位落盘，第二次启动 `ran` 为空、三个全部跳过。
+
+**修掉一个测试自身造成的污染。** `storage-contract.test.mjs` 用完临时目录后把 `process.env.DTI_STORAGE_DIR` 还原成原值；原值未定义时，赋值会写入**字符串 `"undefined"`** 而非清空变量，于是 `storagesDir()` 把它当成真实路径，后续迁移在仓库里拼出一个 `undefined/` 目录，直接打破了目录清单守卫。改为「原来没有就 delete」。这类问题是幂等的：只要那条守卫存在，它每次都会被抓住。
+
+**拆开两个超长函数。** `runTaskInNewSession` 481→16 行、`scheduler.tick()` 253→37 行，导出名与字符串字面量集合与改前逐项一致；`state.ticking` 的抢占仍紧邻重入检查。`insights` 侧的 runs 表读取加了内容指纹 memo——按长度做 key 是错的，因为同一 key 会被「运行中→终态」覆盖写两次，实测第二次读取快约 7 倍且覆盖写能被正确感知。
+
+**测试与 CI。** 新增 `.github/workflows/ci.yml`（Node 20/22，build + 五道门 + 未提交产物检查）。`check:pack` 的 `__pycache__` 偶发失败已根治：npm 不把根 `.npmignore` 应用到 `files` 里按名列出的子目录，需要在 `pipeline/` 内放一份。四个原本读 `shadow/`（被 gitignore）与仓外文件的测试改为读入库的 `test/fixtures/`，否则任何全新克隆都会 ENOENT。
+
+全量 788 条测试通过，compat 8/8，layout 与 pack 检查通过，rubric 100%。
+
 ## [1.4.15] - 2026-12-16
 
 修掉运行记录只记到部分角色的缺陷。一个运行里有几个 agent，取决于主会话在回合内派了几个子代理；但空闲看门狗只在两个粗粒度检查点重新计时（`prompt` 之后、`waitForTreeWork` 返回之后），而主会话等子代理时恰恰是阻塞在 `wait_agent()` 里、这段时间一条事件都不产生。于是「主会话在等、子代理在干活」被读成「无进展」，5 分钟一到就把整轮运行按 `idle_timeout` 封存。

@@ -168,24 +168,12 @@
       border: 0; border-radius: 6px; background: transparent; cursor: pointer;
       font-size: 15px; line-height: 1; color: var(--dti-text-mute); padding: 0 4px; transition: background .15s, color .15s; }
     .dti-menu-btn:hover, .dti-menu-btn[aria-expanded="true"] { background: var(--dti-hover); color: var(--dti-text); }
-    /* Dropdown menu, CapGen style: a rounded card of icon+label rows, a hairline
-       divider before the destructive/hibernate group, and a hover tint per row. */
-    .dti-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px;
-      display: flex; flex-direction: column; padding: 6px;
-      background: var(--dti-card); border: 0.5px solid var(--dti-line-soft);
-      border-radius: 12px; box-shadow: 0 12px 32px rgba(15,17,21,.16), 0 2px 6px rgba(15,17,21,.08); }
-    .dti-menu-item { display: flex; align-items: center; gap: 10px; width: 100%;
-      border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit;
-      font-size: 13px; line-height: 20px; color: var(--dti-text); padding: 8px 10px; border-radius: 8px;
-      transition: background .15s, color .15s; }
-    .dti-menu-item:hover, .dti-menu-item:focus-visible { background: var(--dti-hover); outline: none; }
-    .dti-menu-icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--dti-text-mute); }
-    .dti-menu-icon svg { width: 18px; height: 18px; display: block; }
-    .dti-menu-item:hover .dti-menu-icon { color: var(--dti-text); }
-    .dti-menu-sep { height: 1px; margin: 6px 6px; background: var(--dti-line-soft); }
-    .dti-menu-danger { color: var(--dti-err); }
-    .dti-menu-danger .dti-menu-icon { color: var(--dti-err); }
-    .dti-menu-danger:hover, .dti-menu-danger:focus-visible { background: color-mix(in srgb, var(--dti-err) 10%, var(--dti-card)); }
+    /* The dropdown itself is the host Menu primitive (see tasks.js): it
+       portals to the body and brings its own card, item rows, divider and
+       danger styling, so no .dti-menu* rules are needed here — the old
+       hand-built list's card/item/icon/divider/danger classes were removed
+       with it. Portalling is also why the table can stop worrying about
+       clipping: the panel is no longer a child of the scrolling row. */
     .dti-empty-actions { display: flex; align-items: center; gap: 12px; padding-top: 12px; }
     /* Table container mirrors CapGen's .capital-automation-table: one card with
        a single outer border, the header ruled by the soft line. */
@@ -294,7 +282,7 @@
     .dti-prompt-editor:empty:before { content: attr(data-placeholder); color: var(--dti-caption); pointer-events: none; }
     .dti-prompt-editor[contenteditable="false"] { color: var(--dti-text-mute); opacity: .8; cursor: not-allowed; }
     /* Keyboard focus was invisible on the card and button surfaces. */
-    .dti-stat-btn:focus-visible, .dti-filter:focus-visible, .dti-menu-btn:focus-visible, .dti-menu-item:focus-visible, .dti-heat-cell:focus-visible {
+    .dti-stat-btn:focus-visible, .dti-filter:focus-visible, .dti-menu-btn:focus-visible, .dti-heat-cell:focus-visible {
       outline: 2px solid var(--dti-focus); outline-offset: -2px; }
     .dti-input-time { width: 120px; }
     .dti-select { width: 120px; }

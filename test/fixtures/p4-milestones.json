@@ -1,0 +1,178 @@
+{
+  "schema_version": "1.0",
+  "project": "digital-twin-intel-plugin",
+  "updated_at": "2026-12-03T14:40:00+08:00",
+  "phases": [
+    {
+      "id": "P0",
+      "name": "需求与设计冻结",
+      "status": "done",
+      "deliverables": [
+        "docs/digital-twin-intel-plugin-design.md",
+        "docs/digital-twin-intel-plugin-roadmap.md"
+      ],
+      "acceptance": [
+        "需求 F1-F7 有落点",
+        "七角色契约无歧义",
+        "模板模型与数据契约通过评审"
+      ]
+    },
+    {
+      "id": "P1",
+      "name": "插件骨架与角色树",
+      "status": "done",
+      "deliverables": [
+        "package.json",
+        "preset/digital-twin-intel/agent.patch.yml",
+        "三册 skills",
+        "四组测试"
+      ],
+      "acceptance": [
+        "插件可安装",
+        "7 preset 可解析",
+        "6 个 spawn 工具",
+        "隔离测试通过",
+        "npm test 全绿"
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "自动任务模板与工具",
+      "status": "done",
+      "deliverables": [
+        "automation/index.js",
+        "template-engine.js",
+        "三张模板"
+      ],
+      "acceptance": [
+        "3 模板可列出",
+        "预览无未解析变量",
+        "dti_task_create 绑定 agentPreset",
+        "dti_task_list 只返回 [DTI] 任务"
+      ]
+    },
+    {
+      "id": "P2.5",
+      "name": "插件详情页配置项",
+      "status": "done",
+      "deliverables": [
+        "config/index.js",
+        "lib/client.js",
+        "cordis.patch.yml",
+        "config/plugin-config.schema.json",
+        "docs/plugin-detail-page-config-spec.md",
+        "docs/digital-twin-intel-plugin-p25-capgen-review.md"
+      ],
+      "acceptance": [
+        "仅 feishu 通道",
+        "appSecret 只写不读且掩码",
+        "仓库/前端/日志/接口无明文",
+        "密钥落 DSH credentials",
+        "详情页以外零改动"
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "数据契约与角色脚本",
+      "status": "done",
+      "deliverables": [
+        "tools/verify_candidates.py",
+        "tools/lint_report.py",
+        "tools/render_report.py",
+        "tools/build_analysis.py",
+        "tools/run_pipeline.py",
+        "schemas/*.schema.json",
+        "shadow/2026-12-03-1200-pipeline/daily-dag-writer.md",
+        "shadow/2026-12-03-1200-pipeline/research-dag-writer.md",
+        "shadow/2026-12-03-1200-pipeline/run_manifest_dag.json"
+      ],
+      "acceptance": [
+        "影子回放产出双报告",
+        "统计闭合",
+        "lint 0 失败"
+      ]
+    },
+    {
+      "id": "P4",
+      "name": "连续影子运行",
+      "status": "done",
+      "deliverables": [
+        "5 日运行记录",
+        "质量门与成本报告"
+      ],
+      "acceptance": [
+        "5/5 或 4/5 成功",
+        "质量门 100%（含日报非空）",
+        "时延 ≤ 20 分钟",
+        "token ≤ 2.5x（实测 0.055x）"
+      ],
+      "evidence": {
+        "driver": "tools/p4_shadow_real.py",
+        "data_source": "news-pipeline/cache.json",
+        "dates": [
+          "2026-11-25",
+          "2026-11-26",
+          "2026-11-27",
+          "2026-12-02",
+          "2026-12-03"
+        ],
+        "success_count": 5,
+        "quality_gate_rate": 1,
+        "total_eligible": 60,
+        "slowest_sec": 0.17,
+        "token_measured": true,
+        "report": "docs/digital-twin-intel-plugin-p4-shadow-report.md",
+        "token_role_dag": 1597350,
+        "token_baseline": 29008790,
+        "token_ratio": 0.0551,
+        "token_limit": 2.5,
+        "token_within_limit": true,
+        "token_savings_percent": 94.5,
+        "token_accounting": "shadow/p4-real/token-accounting.json",
+        "token_meter": "tools/token_meter.py"
+      }
+    },
+    {
+      "id": "P5",
+      "name": "正式切换与回滚",
+      "status": "done",
+      "deliverables": [
+        "生产运行回执",
+        "回滚演练记录",
+        "README/CHANGELOG"
+      ],
+      "acceptance": [
+        "切换前五项检查通过",
+        "回滚演练可复现",
+        "去重库就绪",
+        "飞书回执已取得",
+        "生产任务已恢复（首个运行待 08:00 验证）"
+      ],
+      "evidence": {
+        "drill": "tools/p5_switch_drill.py",
+        "manifest": "shadow/p5-drill/p5-manifest.json",
+        "switch_ready": true,
+        "blocking": [],
+        "backup_files": 12,
+        "rollback_ok": true,
+        "rollback_elapsed_sec": 0.13,
+        "lint_daily": 16,
+        "lint_research": 4,
+        "dedup_dates": 27,
+        "feishu_sent": true,
+        "production_task": "schedule-b8472fe3-d722-46ca-a92e-9740d6d4f73e",
+        "production_status": "active",
+        "pending_authorisation": [
+          "恢复生产任务",
+          "发送飞书回执测试"
+        ],
+        "report": "docs/digital-twin-intel-plugin-p5-switch-report.md",
+        "feishu_message_id": "om_x100b7e24fd27a8b0b4fc9c54c46aaee",
+        "feishu_target_masked": "oc_3802d8a...",
+        "production_next_run": "2026-12-04T08:00:00+08:00",
+        "production_rrule": "FREQ=DAILY;INTERVAL=1",
+        "authorised_at": "2026-12-03T14:24:00+08:00"
+      }
+    }
+  ]
+}
