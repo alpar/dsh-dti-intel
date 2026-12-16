@@ -13,7 +13,7 @@ import { isRecord } from '../../shared/guards.js'
  */
 
 /** DTI task classes. These select the generic output guidance in prompt-builder. */
-export const CATEGORIES: readonly string[] = ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'newspaper']
+export const CATEGORIES: readonly string[] = ['daily', 'pictorial', 'weekly', 'monthly', 'research', 'monitor', 'newspaper']
 export const DEFAULT_CATEGORY = 'research'
 
 export const ORIGINS: readonly string[] = ['builtin', 'custom']
@@ -320,10 +320,13 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
   } as NotificationSettings
 
   const rawCategory = pick('category')
-  // `review` was renamed to `newspaper`. Map the retired key on read so an
-  // existing task keeps its category instead of silently becoming research;
-  // no stored-data migration is needed for the rename.
-  const categoryKey = rawCategory === 'review' ? 'newspaper' : rawCategory
+  // Retired keys map on read so an existing task keeps its class instead of
+  // silently becoming research; no stored-data migration is needed. `review`
+  // became `newspaper` when the front-page layout shipped, `market` became
+  // `pictorial` when the market slug was reused for the picture-card family.
+  const categoryKey = rawCategory === 'review'
+    ? 'newspaper'
+    : rawCategory === 'market' ? 'pictorial' : rawCategory
   return {
     id: String(s.id ?? ''),
     origin,

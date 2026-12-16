@@ -8,8 +8,8 @@ export interface CardSchedule {
 }
 /** The fixed lead of every card subtitle. */
 export declare const CARD_SUBTITLE_PREFIX = "DSH \u81EA\u52A8\u751F\u6210";
-/** The footer line every DTI card carries. */
-export declare const CARD_NOTE = "\u672C\u6761\u7531\u6570\u5B57\u5B6A\u751F\u884C\u4E1A\u60C5\u62A5\u81EA\u52A8\u5316\u4EFB\u52A1\u53D1\u9001";
+/** The footer line every DTI card carries; names the plugin as it ships today. */
+export declare const CARD_NOTE = "\u672C\u6761\u7531 DTi \u65B0\u95FB\u60C5\u62A5\u7AD9\u81EA\u52A8\u5316\u4EFB\u52A1\u53D1\u9001";
 /**
  * One card line. Header text is plain_text and multi-part cards append "（i/N）",
  * so a long heading is cut here rather than wrapping into two rows.

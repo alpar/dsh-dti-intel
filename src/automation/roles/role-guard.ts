@@ -2,7 +2,7 @@
  * DTI role tool guard. Fail-open by identity, fail-closed on match.
  *
  * CapGen uses a 690-line policy layer tied to its own family-row tools. DTI
- * needs only the portable core: six subagent roles declared in the preset patch
+ * needs only the portable core: the subagent roles declared in the preset patch
  * each mount `tool-subagent-control` (welding `interrupt_agent`/`list_agents`)
  * and `tool-fs` with write/edit. Persona says "subagent, no downstream, no report
  * writing" but that is a soft constraint. This guard makes the two dangerous
@@ -17,7 +17,7 @@
 
 /**
  * DTI subagent role preset ids. Kept in sync with `src/index.ts#INTERNAL_ROLE_PRESET_IDS`
- * by test/role-guard.test.mjs (both must list the same six roles).
+ * by test/role-guard.test.mjs (both must list the same roles).
  */
 import { hasAutomationSession } from '../runs/automation-sessions.js'
 import { isObjectLike } from '../../shared/guards.js'
@@ -29,6 +29,7 @@ export const DTI_ROLE_PRESET_IDS = [
   'dti-analyst',
   'dti-daily-writer',
   'dti-research-writer',
+  'dti-painter',
 ] as const
 
 export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number]

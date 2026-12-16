@@ -134,7 +134,6 @@ dsh-dti-intel/
   plugin-page/              页面宿主入口、客户端分片与构建产物
   scripts/                  构建、检查与运维脚本
   docs/                     现行规范、工程复盘与索引（docs/README.md）
-  docs/archive/             历史方案与旧复盘（已被现行设计取代，只作参考）
   docs/images/              README 界面截图
   lib/                      构建产物（不手改）
   test/
@@ -201,7 +200,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.4.14。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.4.15。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

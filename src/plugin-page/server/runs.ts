@@ -165,6 +165,9 @@ export function filterRuns(runs: unknown, options: RunFilterOptions = {}): Canon
     failed: ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'],
   }
   return canonRuns(runs).filter(run => {
+    // A skipped occurrence never ran: it is scheduling accounting (the previous
+    // run still held the task), not a run the list should show.
+    if (runStateOf(run).status === 'skipped_overlap') return false
     if (taskId && String(run.taskId || '') !== taskId) return false
     const { status } = runStateOf(run)
     if (state !== 'all') {
@@ -189,6 +192,7 @@ export function runCounts(runs: unknown, options: RunFilterOptions = {}): RunCou
   const cutoff = days > 0 ? now.getTime() - days * 86400000 : -Infinity
   const counts: RunCounts = { all: 0, active: 0, succeeded: 0, failed: 0 }
   for (const run of canonRuns(runs)) {
+    if (runStateOf(run).status === 'skipped_overlap') continue
     if (taskId && String(run.taskId || '') !== taskId) continue
     const at = Date.parse(run.startedAt as string)
     if (days > 0 && Number.isFinite(at) && at < cutoff) continue
@@ -424,7 +428,14 @@ function normalizeRoleMetrics(value: unknown): RoleMetricRow[] {
       turns: positiveMs(row.turns),
     })
   }
-  return rows.sort((left, right) => right.activeMs - left.activeMs)
+  return rows
+    .map((row, index) => ({ row, index, at: Date.parse(row.startedAt) }))
+    .sort((left, right) => {
+      const a = Number.isFinite(left.at) ? left.at : Number.POSITIVE_INFINITY
+      const b = Number.isFinite(right.at) ? right.at : Number.POSITIVE_INFINITY
+      return a === b ? left.index - right.index : a - b
+    })
+    .map(item => item.row)
 }
 
 function normalizeRun(row: RunLike): RunRow {

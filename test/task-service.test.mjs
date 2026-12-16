@@ -157,13 +157,13 @@ test('list reads the local table without any host carrier', async () => {
   const h = await harness()
   await h.svc.enableTemplate('daily-news')
   await h.svc.create({
-    title: 'x', instruction: 'y', category: 'market',
+    title: 'x', instruction: 'y', category: 'pictorial',
     trigger: { cadence: 'weekly', time: '09:00', weekdays: [1, 3] },
   })
   const rows = await h.svc.list()
   assert.equal(rows.length, 2)
   assert.ok(rows.every(r => r.id && r.createdAt !== undefined))
-  assert.ok(rows.some(r => r.category === 'market'))
+  assert.ok(rows.some(r => r.category === 'pictorial'))
   assert.ok(rows.some(r => r.origin === 'builtin'))
   await rm(h.dir, { recursive: true, force: true })
 })

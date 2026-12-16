@@ -15,7 +15,8 @@ test('loads every built-in domain template with required fields', async () => {
   assert.deepEqual(ids, [
     'dti-ai-news', 'dti-daily-news', 'dti-health-daily', 'dti-health-monthly', 'dti-health-weekly',
     'dti-monthly-deepdive', 'dti-newspaper-daily', 'dti-policy-daily', 'dti-policy-monthly',
-    'dti-policy-weekly', 'dti-tech-daily', 'dti-tech-monthly', 'dti-tech-weekly', 'dti-weekly-research',
+    'dti-policy-weekly', 'dti-story-daily', 'dti-tech-daily', 'dti-tech-monthly', 'dti-tech-weekly',
+    'dti-weekly-research',
   ])
   for (const t of list) {
     assert.ok(t.title, t.id + ' needs a title')
@@ -40,12 +41,14 @@ test('each domain template declares its domain and maps to its own categories', 
 test('the page catalog keys every template by its task category, not a display label', async () => {
   const { listMarkdownTemplates, taskCategoryKey } = await import('../lib/plugin-page/server/templates.js')
   const rows = listMarkdownTemplates(join(ROOT, 'lib/automation/templates'))
-  assert.equal(rows.length, 14)
+  assert.equal(rows.length, 15)
   // A Chinese label ("日报") in `category` is not a task-category key: the task
   // model's whitelist rejects it and falls back to 'research', which painted a
   // whole family of templates in one colour.
   for (const row of rows) {
-    assert.ok(['daily', 'weekly', 'monthly', 'newspaper'].includes(row.category),
+    // pictorial is the bedtime-story template's explicit category: stories are
+    // picture cards, and the key is in the task whitelist.
+    assert.ok(['daily', 'weekly', 'monthly', 'newspaper', 'research', 'pictorial'].includes(row.category),
       row.id + ' must carry a category key, got ' + JSON.stringify(row.category))
   }
   // Category and cadence describe different things and may legitimately differ:
@@ -124,4 +127,3 @@ test('builtin templates are agent-driven and declare no runner wave plan', async
     assert.deepEqual(t.roles, [], t.id + ' must not declare a runner wave plan')
   }
 })
-

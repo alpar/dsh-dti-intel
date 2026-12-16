@@ -160,8 +160,15 @@
         setPop(null);
       };
       const onKey = event => { if (event.key === 'Escape') setPop(null); };
-      // A fixed card would detach from its row on scroll, so dismiss instead.
-      const onReflow = () => setPop(null);
+      // A fixed card would detach from its row on scroll, so dismiss instead —
+      // but scrolling INSIDE the card (its own error list, scrollbar drag
+      // included) fires the same capture-phase scroll event and must not
+      // close the dialog.
+      const onReflow = event => {
+        const target = event && event.target;
+        if (target && target.closest && target.closest('.dti-issue-pop')) return;
+        setPop(null);
+      };
       document.addEventListener('mousedown', onDown);
       document.addEventListener('keydown', onKey);
       window.addEventListener('scroll', onReflow, true);
@@ -315,7 +322,8 @@
     if (pop) {
       const style = { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' };
       if (pop.kind === 'scheduler') {
-        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style,
+            onMouseDown: event => { if (event && event.stopPropagation) event.stopPropagation(); } },
           h('div', { className: 'dti-issue-pop-body' },
             h('div', { className: 'dti-issue-pop-head' },
               h('span', { className: 'dti-issue-pop-title' }, t('scheduler'))),
@@ -324,7 +332,8 @@
       } else {
         const issue = pop.issue || {};
         const errs = Array.isArray(issue.errors) ? issue.errors : [];
-        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style,
+            onMouseDown: event => { if (event && event.stopPropagation) event.stopPropagation(); } },
           h('div', { className: 'dti-issue-pop-body' },
             h('div', { className: 'dti-issue-pop-head' },
               h('span', { className: 'dti-issue-pop-title' }, issue.title || issue.taskId || '—')),

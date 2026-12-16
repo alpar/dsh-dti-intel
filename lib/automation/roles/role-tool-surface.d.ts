@@ -28,6 +28,8 @@ export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
  *   - the verifier re-checks sources, so it keeps retrieval but not the broad aggregators;
  *   - the analyst is forbidden from fetching data ("不得取数"), so it gets no web tool;
  *   - both writers only compose from `analysis.json` / `verified_items.json`.
+ *   - the painter only draws SVGs for a finished pictorial and reports back, so
+ *     it gets the file+message face without retrieval, like the writers.
  */
 export declare const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>>;
 /** Allow-list keys in declaration order; kept as one export so tests assert coverage. */

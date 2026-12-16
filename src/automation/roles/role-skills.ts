@@ -71,6 +71,12 @@ export const ROLE_SKILLS: Readonly<Record<DtiRolePresetId, readonly string[]>> =
     'dti-toolchain',
     'dti-pipeline-roots',
   ]),
+  'dti-painter': Object.freeze([
+    'dti-report-templates',
+    'dti-report-pictorial',
+    'dti-deslop',
+    'dti-pipeline-roots',
+  ]),
 })
 
 export interface ShippedSkill {

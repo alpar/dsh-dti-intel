@@ -98,7 +98,7 @@ test('the form shows the order only, never the runtime contract', () => {
 })
 test('the prompt carries every field the runner states', () => {
   const prompt = buildRunPrompt({
-    id: 'bt_1', title: '港股收盘', instruction: '做这件事', category: 'market',
+    id: 'bt_1', title: '睡前画报', instruction: '做这件事', category: 'pictorial',
     runId: 'run_abc', occurrence: 'occ_1', scheduledFor: '2026-12-03T08:30:00.000Z',
     profileName: 'desktop', trigger: 'scheduled',
     now: Date.parse('2026-12-03T16:30:00+08:00'), timeZone: 'Asia/Shanghai',
@@ -107,7 +107,7 @@ test('the prompt carries every field the runner states', () => {
   const required = [
     '运行: run_abc', '触发: 定时触发', 'occurrence: occ_1',
     '计划时刻: 2026-12-03T08:30:00.000Z', 'profile: "desktop"',
-    '任务分类: market', '无人值守策略: automation-v1',
+    '任务分类: pictorial', '无人值守策略: automation-v1',
     '运行预算: wall-clock 60 分钟（含子 Agent 与 PTC 子树），idle 5 分钟',
   ]
   for (const line of required) assert.ok(prompt.includes(line), line + ' must be stated')

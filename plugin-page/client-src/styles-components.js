@@ -48,7 +48,7 @@
     .dti-kind-icon.research, .dti-cat-research { --cat-a: var(--dti-cat-research-a); --cat-b: var(--dti-cat-research-b); --cat-text: var(--dti-cat-research-text); }
     .dti-kind-icon.monitor,  .dti-cat-monitor  { --cat-a: var(--dti-cat-monitor-a);  --cat-b: var(--dti-cat-monitor-b);  --cat-text: var(--dti-cat-monitor-text); }
     .dti-kind-icon.newspaper, .dti-cat-newspaper { --cat-a: var(--dti-cat-newspaper-a); --cat-b: var(--dti-cat-newspaper-b); --cat-text: var(--dti-cat-newspaper-text); }
-    .dti-kind-icon.market,   .dti-cat-market   { --cat-a: var(--dti-cat-market-a);   --cat-b: var(--dti-cat-market-b);   --cat-text: var(--dti-cat-market-text); }
+    .dti-kind-icon.pictorial,   .dti-cat-pictorial   { --cat-a: var(--dti-cat-pictorial-a);   --cat-b: var(--dti-cat-pictorial-b);   --cat-text: var(--dti-cat-pictorial-text); }
     /* Dark surfaces need lighter tag text: the light hues above sit under the
        4.5:1 contrast floor on a near-black card. CapGen re-points the same table
        for its dark theme, so this mirrors it. The tile gradient is unchanged —
@@ -59,7 +59,7 @@
     body[data-ds-dark-theme] .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
     body[data-ds-dark-theme] .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
     body[data-ds-dark-theme] .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
-    body[data-ds-dark-theme] .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
+    body[data-ds-dark-theme] .dti-cat-pictorial   { --cat-text: var(--dti-cat-pictorial-text-dark); }
     @media (prefers-color-scheme: dark) {
       .dti-cat-daily    { --cat-text: var(--dti-cat-daily-text-dark); }
       .dti-cat-weekly   { --cat-text: var(--dti-cat-weekly-text-dark); }
@@ -67,7 +67,7 @@
       .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
       .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
       .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
-      .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
+      .dti-cat-pictorial   { --cat-text: var(--dti-cat-pictorial-text-dark); }
     }
     .dti-brief-kind { font-size: 13px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
     .dti-brief-top .dti-cat { font-size: 11.5px; height: 18px; }

@@ -29,7 +29,7 @@ test('role ids have one source shared by the roster filter and the guard', async
   // The roster filter must consume the shared list, not keep its own copy.
   assert.ok(lib.includes('DTI_ROLE_PRESET_IDS'), 'roster filter must import the shared role ids')
   assert.ok(lib.includes('role-guard.js'), 'the shared list lives in role-guard.js')
-  assert.equal(DTI_ROLE_PRESET_IDS.length, 6)
+  assert.equal(DTI_ROLE_PRESET_IDS.length, 7)
 })
 
 test('subagent roles are denied sibling-control and workspace-write tools', () => {

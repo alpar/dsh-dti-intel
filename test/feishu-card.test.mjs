@@ -11,7 +11,7 @@ import { join } from 'node:path'
  * tests pin the component itself and the fact that both paths build the same
  * argument list.
  */
-const { cardMeta, deliveryArgs, deliveryCommandLine, stampText, triggerLabel, titleFromReport, taskTitle } =
+const { CARD_NOTE, cardMeta, deliveryArgs, deliveryCommandLine, stampText, triggerLabel, titleFromReport, taskTitle } =
   await import('../lib/automation/reports/feishu-card.js')
 const { reportHeading, reportPeriodToken } = await import('../lib/automation/reports/report-contract.js')
 const { buildRunPrompt } = await import('../lib/automation/roles/prompt-builder.js')
@@ -81,6 +81,15 @@ test('an explicit subtitle is used verbatim', () => {
     subtitleOverride: '自定义副标题',
   })
   assert.equal(meta.subtitle, '自定义副标题')
+})
+
+test('the default note names the product as it ships today', () => {
+  const meta = cardMeta({ content: '## 📰 某日报 2026-12-11\n', reportMtime: new Date('2026-12-11T01:41:00Z') })
+  assert.equal(meta.note, CARD_NOTE)
+  // The plugin left the digital-twin niche long ago; a card for an arbitrary
+  // topic must not resurrect the pre-rename product name in its footer.
+  assert.ok(meta.note.includes('DTi 新闻情报站'), 'uses the current product name')
+  assert.equal(meta.note.includes('数字孪生行业情报'), false, 'no stale pre-rename name')
 })
 
 test('a headingless report falls back to the task title with its period', () => {

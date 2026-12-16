@@ -37,7 +37,7 @@
 | `locale/` | 中英文词条 JSON |
 | `scripts/` | 构建、检查、运维脚本 |
 | `test/` | node:test 用例、fixtures 与 helpers |
-| `docs/` | 现行规范、工程复盘、文档索引与 `archive/` |
+| `docs/` | 现行规范、工程复盘与文档索引 |
 | `lib/` | tsc 与客户端构建产物，不手改 |
 
 ## 模块归属决策
@@ -98,5 +98,5 @@
 ## 文档维护
 
 - 现行规范放 `docs/` 顶层：本文档、`report-format-and-error-pipeline.md` 与工程复盘。`docs/README.md` 是索引，新增文档要登记。
-- 写完即过的方案、按日期的一次性复盘与审计放 `docs/archive/`。归档后不再维护，也不回写当前路径。
+- 写完即过的方案、按日期的一次性复盘与审计不再归档进仓库，需要时查看 git 历史。
 - 目录或归属变化时，同步 `README.md`、`CONTRIBUTING.md`、`AGENTS.md` 与本文档。只改代码不改文档会被评审退回。

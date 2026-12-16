@@ -7,9 +7,18 @@ import {
 } from '../lib/automation/tasks/task-model.js'
 
 test('categories and bounds mirror DTI classes with CapGen limit ranges', () => {
-  assert.deepEqual(CATEGORIES, ['daily', 'market', 'weekly', 'monthly', 'research', 'monitor', 'newspaper'])
+  assert.deepEqual(CATEGORIES, ['daily', 'pictorial', 'weekly', 'monthly', 'research', 'monitor', 'newspaper'])
   assert.deepEqual(LIMIT_BOUNDS.runTimeoutMinutes, [5, 120])
   assert.deepEqual(LIMIT_BOUNDS.maxToolCalls, [100, 5000])
+})
+
+test('retired category keys map on read instead of falling back to research', () => {
+  // The stored rows keep their original key; resolveTask re-files them so a
+  // rename never silently repaints a task as research.
+  const stored = { id: 't', origin: 'custom', category: 'market', title: 'x', instruction: 'y' }
+  assert.equal(resolveTask(stored).category, 'pictorial')
+  const review = { id: 't2', origin: 'custom', category: 'review', title: 'x', instruction: 'y' }
+  assert.equal(resolveTask(review).category, 'newspaper')
 })
 
 test('clamp respects bounds and falls back on non-numbers', () => {

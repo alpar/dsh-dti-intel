@@ -266,7 +266,7 @@ test('every task category owns a distinct colour', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
   // Seven categories mapped onto four semantic tokens collapsed three of them
   // into one green and two into one amber. Each needs its own pair.
-  const kinds = ['daily', 'weekly', 'monthly', 'research', 'monitor', 'newspaper', 'market']
+  const kinds = ['daily', 'pictorial', 'weekly', 'monthly', 'research', 'monitor', 'newspaper']
   const pairs = new Map()
   for (const kind of kinds) {
     const match = new RegExp('\\.dti-kind-icon\\.' + kind + ',\\s*\\.dti-cat-' + kind + '\\s*\\{([^}]*)\\}').exec(page)
@@ -317,8 +317,8 @@ test('a template leaves the list once a task exists for it', async () => {
     assert.equal(r.statusCode, 200)
     // CapGen hides a template the moment it has been added; deleting that task
     // brings it back, so the list only ever offers what is not yet in use.
-    assert.equal(r.body.total, 14, 'fourteen templates ship with the plugin')
-    assert.equal(r.body.templates.length, 13, 'the added one must be hidden')
+    assert.equal(r.body.total, 15, 'fifteen templates ship with the plugin')
+    assert.equal(r.body.templates.length, 14, 'the added one must be hidden')
     assert.equal(r.body.templates.some(t => t.id === 'dti-daily-news'), false, 'dti-daily-news is in use')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -414,7 +414,7 @@ test('every rubric row uses a numeric id the scorer can count', async () => {
 test('the template order states coverage, tie-breaking and failure handling', async () => {
   const { listMarkdownTemplates } = await import('../lib/plugin-page/server/index.js')
   const rows = listMarkdownTemplates(join(ROOT, 'templates'))
-  assert.equal(rows.length, 14)
+  assert.equal(rows.length, 15)
   for (const row of rows) {
     // A brief that only names the deliverable leaves the run to invent the rest.
     assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)
@@ -711,6 +711,7 @@ test('the page header stays fixed and only the body scrolls', async () => {
   assert.equal(scrollRule.includes('min(1080px'), false, 'the scroll container is full width')
   const innerRule = shell.slice(shell.indexOf('.dti-page-inner {'), shell.indexOf('}', shell.indexOf('.dti-page-inner {')))
   assert.ok(innerRule.includes('min(1080px, 100%)') && innerRule.includes('margin: 0 auto'), 'content keeps the centred column')
+  assert.ok(innerRule.includes('padding: 5px'), 'content top padding stays tight at 5px')
   // Report detail is the one page whose scrollbar stays on the reading column.
   assert.ok(shell.includes('.dti-page-narrow .dti-page-scroll'), 'report detail narrows its scroll container')
   // The header sits outside the scroll container; the body sits inside it.

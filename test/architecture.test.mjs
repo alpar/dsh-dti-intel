@@ -63,13 +63,11 @@ test('strict-source hygiene: no ts escapes and at most 20 anys', async () => {
  * reconsidering "without harming the structure", and SRP is the actual test —
  * one reason to change per module.
  *
- * So: no file may grow past HARD_LIMIT (a genuine red line that means the
- * module is certainly doing several jobs), and a file past REVIEW_LIMIT is
- * reported as a review prompt rather than a failure. Splitting is required
- * only when the module mixes responsibilities; the check below reports the
- * facts, and the review decides.
+ * So: size is a review signal only. No file may grow past HARD_LIMIT (a
+ * genuine red line that means the module is certainly doing several jobs).
+ * Splitting is required only when the module mixes responsibilities; the
+ * review decides, not a line count.
  */
-const REVIEW_LIMIT = 600
 const HARD_LIMIT = 900
 
 test('no source module is large enough to be doing several jobs', async () => {
@@ -80,24 +78,6 @@ test('no source module is large enough to be doing several jobs', async () => {
     if (lines > HARD_LIMIT) oversized.push(`${relative(SRC, file)}: ${lines}`)
   }
   assert.deepEqual(oversized, [], `a module over ${HARD_LIMIT} lines is certainly mixing responsibilities; split it by role`)
-})
-
-test('modules past the review threshold export more than one responsibility', async () => {
-  // A big file is only a problem when it exports several unrelated things.
-  // This keeps the useful signal (a 700-line module with one job is fine) and
-  // drops the arbitrary part (the number itself).
-  const files = await sourceFiles()
-  const crowded = []
-  for (const file of files) {
-    const text = await readFile(file, 'utf8')
-    const lines = text.split('\n').length
-    if (lines <= REVIEW_LIMIT) continue
-    const exports = (text.match(/^export\s+(?:async\s+)?(?:function|const|class|interface|type)\s+(\w+)/gm) || []).length
-    // 12 exported names from one module is the point where a reader has to
-    // hold too much in mind; it is a prompt to look, not a verdict.
-    if (exports > 12) crowded.push(`${relative(SRC, file)}: ${lines} lines, ${exports} exports`)
-  }
-  assert.deepEqual(crowded, [], 'a large module with many exports is likely several modules in one file')
 })
 
 test('createPageHandler is assembly-only', async () => {

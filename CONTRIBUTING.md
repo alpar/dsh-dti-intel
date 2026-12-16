@@ -2,7 +2,7 @@
 
 面向参与本插件开发的同事。读完后你应该能本地跑起来、知道改哪一层、避开已知的坑，并让改动通过全部门禁。
 
-配套阅读：[README.md](README.md)（项目概览）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史方案与旧复盘在 `docs/archive/`，不再维护。
+配套阅读：[README.md](README.md)（项目概览）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史版本（已被取代的方案与复盘）见 git 历史。
 
 ---
 
@@ -102,7 +102,7 @@ test/                    node:test 用例
 | 约束 | 原因 |
 | :-- | :-- |
 | `src/` 只放 `.ts`，每个模块产出 `js + d.ts` | 类型是契约，声明给下游用 |
-| 单文件 ≤ 900 行；> 600 行时审视职责 | 拆分标准是「一个模块一个变更理由」，不是行数 |
+| 单文件 ≤ 900 行 | 拆分标准是「一个模块一个变更理由」，不是行数 |
 | 禁止 `@ts-nocheck` / `@ts-ignore` | 掩盖问题等于制造问题 |
 | `any` 总数 ≤ 20 | 边界处用 `unknown` 加类型守卫 |
 | `createPageHandler` 只做组装（≤120 行） | 逻辑必须在 service/server |
@@ -116,8 +116,7 @@ test/                    node:test 用例
 **关于文件大小**：行数只是复核信号，不是规则。硬性行数上限会逼出错误做法——删注释凑数、把一个内聚的 700 行模块切成两个互相调用的半成品。判断标准是单一职责（SRP）：一个模块只该有一个变更理由。所以：
 
 - **超过 900 行**：视为确定混了多个职责，必须拆（测试会失败）。
-- **超过 600 行且导出超过 12 个**：视为可能混了多个职责，需要审视（测试会失败）。
-- **超过 600 行但职责单一**：允许，不必为行数拆分。
+- **行数不是拆分判据**：600 行限制已取消；是否拆分只看职责是否单一。
 
 行业参照：SonarSource 的 S104 把 750 行以上的文件标为可维护性告警供复核；[Google 风格指南](https://google.github.io/styleguide/cppguide.html)对函数说「超过约 40 行值得想想能否拆开，前提是不破坏结构」；[单一职责](https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html)才是真正的判据。
 

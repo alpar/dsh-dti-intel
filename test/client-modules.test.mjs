@@ -101,8 +101,8 @@ test('no fragment is large enough to be doing several jobs', async () => {
   assert.ok(names.length >= 8, 'the page client must be split into at least the eight planned fragments')
   for (const name of names) {
     const count = lineCount(fragmentText(name))
-    // Same rule as src/: 900 is a red line, 600 is a review prompt. A cohesive
-    // 600+ line stylesheet is fine; a 900-line one is not one job.
+    // Same rule as src/: 900 is the only red line. Size is a review signal,
+    // not a limit; a cohesive 600+ line stylesheet is fine.
     assert.ok(count <= 900, `${name} has ${count} lines, over the 900-line red line`)
     assert.ok(count > 0, `${name} must not be empty`)
   }
@@ -192,6 +192,18 @@ test('the report detail bar puts the external-open button at the far right', asy
   const bar = board.slice(board.indexOf('dti-report-detail-bar'), board.indexOf("h('iframe'"))
   assert.ok(bar.includes('dti-detail-spacer'), 'a spacer must separate back from the action')
   assert.ok(bar.indexOf('dti-detail-spacer') < bar.indexOf('openHtml'), 'the spacer precedes the action button')
+})
+
+test('an overflowing issue dialog survives scrolling and scrollbar drags inside it', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const board = await readFile(new URL('../plugin-page/client-src/board.js', import.meta.url), 'utf8')
+  const start = board.indexOf('const onReflow =')
+  const end = board.indexOf("document.addEventListener('mousedown', onDown)", start)
+  const reflow = board.slice(start, end)
+  assert.ok(reflow.includes("target.closest('.dti-issue-pop')"), 'scroll events from inside the dialog must not dismiss it')
+  assert.ok(reflow.includes('setPop(null)'), 'scrolling the page outside the dialog still dismisses it')
+  const popupStops = board.match(/onMouseDown: event => \{ if \(event && event\.stopPropagation\) event\.stopPropagation\(\); \}/g) || []
+  assert.ok(popupStops.length >= 2, 'mousedown inside either dialog (scrollbar drag included) must not reach the outside-click handler')
 })
 
 test('the board and the tasks page share one live-task strip', async () => {

@@ -27,8 +27,8 @@ function agentWith(restrictableNames, opts = {}) {
   return { agent: { ctx: { tools }, session: { id: opts.sessionId ?? 's1' } }, calls }
 }
 
-test('every role has an allow list and all six roles are covered', () => {
-  assert.equal(DTI_ROLE_ALLOW_KEYS.length, 6)
+test('every role has an allow list and every preset id is covered', () => {
+  assert.equal(DTI_ROLE_ALLOW_KEYS.length, 7)
   for (const role of DTI_ROLE_PRESET_IDS) {
     const allow = ROLE_TOOL_ALLOW[role]
     assert.ok(Array.isArray(allow) && allow.length > 0, `${role} must declare an allow list`)

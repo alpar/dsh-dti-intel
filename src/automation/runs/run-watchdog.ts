@@ -59,8 +59,17 @@ export function createRunWatchdog(options: RunWatchdogOptions): RunWatchdog {
   let idleTimer: ReturnType<typeof setTimeout> | undefined
 
   const fire = (reason: RunTimeoutReason): void => {
-    if (fired !== '') return
-    fired = reason
+    // The wall-clock deadline is advisory (an overrun warning), while the idle
+    // deadline still has to be able to end a hung run afterwards. So a later
+    // idle timeout may replace an already-fired run timeout, but never the
+    // other way round and never twice.
+    if (reason === 'idle_timeout') {
+      if (fired === 'idle_timeout') return
+      fired = 'idle_timeout'
+    } else {
+      if (fired !== '') return
+      fired = 'run_timeout'
+    }
     try { options.onTimeout(reason) } catch { /* the caller's abort is best-effort */ }
   }
 

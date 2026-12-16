@@ -114,6 +114,22 @@
     return '';
   }
 
+  /**
+   * Roles read in the order they started: the lead first, then each sub-role
+   * as it was spawned. Old records without a usable start time keep their
+   * incoming order at the end instead of sorting randomly.
+   */
+  function rolesInStartOrder(metrics) {
+    return metrics
+      .map((metric, index) => ({ metric, index, at: Date.parse(String(metric && metric.startedAt || '')) }))
+      .sort((left, right) => {
+        const a = Number.isFinite(left.at) ? left.at : Number.POSITIVE_INFINITY;
+        const b = Number.isFinite(right.at) ? right.at : Number.POSITIVE_INFINITY;
+        return a === b ? left.index - right.index : a - b;
+      })
+      .map(item => item.metric);
+  }
+
   function clockOf(ms) {
     const date = new Date(ms);
     if (Number.isNaN(date.getTime())) return '';
@@ -152,7 +168,7 @@
   }
 
   function RolePanel({ run, metrics }) {
-    const rows = [...metrics].sort((left, right) => Number(right.activeMs) - Number(left.activeMs));
+    const rows = rolesInStartOrder(metrics);
     const totals = roleCostTotals(rows);
     const maxCost = rows.reduce((max, metric) => {
       const cost = roleCostOf(metric);
@@ -255,17 +271,23 @@
       title: errorsOpen ? t('hideErrorDetails') : t('showErrorDetails'),
       onClick: toggleErrors,
     }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'dti-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
-    const actionButton = isLive && run.sessionId
+    // A live run keeps its cancel reachable, but the session is also open
+    // while it runs: the open-session button sits beside cancel, not after it
+    // disappears.
+    const openSessionButton = run.sessionId && onOpenSession
       ? h(UiButton, {
-          className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
-          onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
-        }, busy ? '…' : t('runCancel'))
-      : (run.sessionId && onOpenSession
-        ? h(UiButton, {
-            className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-            onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
-          }, '↗ ' + t('openSession'))
-        : null);
+          className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
+          onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
+        }, '↗ ' + t('openSession'))
+      : null;
+    const actionButton = isLive && run.sessionId
+      ? h(React.Fragment, null,
+          h(UiButton, {
+            className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
+            onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
+          }, busy ? '…' : t('runCancel')),
+          openSessionButton)
+      : openSessionButton;
     return h('div', { className: 'dti-card dti-run-row' },
       h('div', { className: 'dti-run-summary' },
         h('div', { className: 'dti-run-main' },

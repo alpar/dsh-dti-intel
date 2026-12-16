@@ -16,12 +16,15 @@ import { buildRunPrompt } from '../roles/prompt-builder.js'
 import { createRunWatchdog, minutesFromLimits } from './run-watchdog.js'
 import { inspectArtifact } from './run-artifact.js'
 import { reconcileRecordedErrors } from './run-error-reconcile.js'
+import { mergeRoleMetrics, readRunTree, type SessionsLike } from './run-role-backfill.js'
 import { normalizePipelinePaths } from '../../paths.js'
 import { outcomeOf } from './run-status.js'
 import { markAutomationSession, unmarkAutomationSession } from './automation-sessions.js'
 import { notConfigured, upstream } from '../errors.js'
 import {
   appendError,
+  sendOverrunNudge,
+  startProgressWatch,
   codeOf,
   dedupeErrors,
   inferToolFailure,
@@ -158,10 +161,27 @@ export async function runTaskInNewSession(
   // in `taskRunState.active` and that task could never fire again.
   let wakeOnAbort: () => void = () => {}
   const aborted = new Promise<void>(resolve => { wakeOnAbort = resolve })
+  const runTimeoutMinutes = minutesFromLimits(limitBlocks, 'runTimeoutMinutes', 60)
+  let overranWallClock = false
+  let nudgeSessionId = ''
+  const nudgeOverrun = (): void => {
+    sendOverrunNudge(sessionController, {
+      requestId: 'dti-nudge-' + randomUUID(),
+      sessionId: nudgeSessionId,
+      minutes: runTimeoutMinutes,
+      signal: lifetime.signal,
+      timeZone: task.timeZone,
+    })
+  }
   const watchdog = createRunWatchdog({
-    runTimeoutMinutes: minutesFromLimits(limitBlocks, 'runTimeoutMinutes', 60),
+    runTimeoutMinutes,
     idleTimeoutMinutes: minutesFromLimits(limitBlocks, 'idleTimeoutMinutes', 5),
     onTimeout: reason => {
+      // The wall-clock limit is a budget, not a verdict. On overrun steer the
+      // main session to chase its subagents and close out, then keep waiting
+      // for the real turn end and the artifact check; only the idle watchdog
+      // (genuine lack of progress) ends the run early.
+      if (reason === 'run_timeout') { overranWallClock = true; nudgeOverrun(); return }
       try { lifetime.abort(new Error(reason)) } catch { /* already aborted */ }
       try { wakeOnAbort() } catch { /* already resolved */ }
     },
@@ -173,11 +193,12 @@ export async function runTaskInNewSession(
     /** Set when the watchdog ended the run: it overrides the turn-derived status. */
     let forcedStatus = ''
     let stopSessionEvents: unknown
+    let stopProgressPoll: () => void = () => {}
     let agent: AgentLike | undefined
     // Collect each distinct error so the Runs page can expand a run into a
     // detail list (severity + message + code), the way CapGen records errors.
     const errors: RunErrorEntry[] = []
-    const addError = (message: unknown, code: unknown): void => { appendError(errors, message, code) }
+    const addError = (message: unknown, code: unknown, severity?: 'error' | 'warn'): void => { appendError(errors, message, code, severity) }
     // Tool call names arrive on `tool/call`; `tool/result` carries only the
     // callId. CapGen keeps the same correlation map so a failure names its tool.
     const toolNames = new Map<string, string>()
@@ -209,6 +230,11 @@ export async function runTaskInNewSession(
       const createdRecord = created as { sessionId?: unknown }
       sessionId = String(createdRecord.sessionId || '')
       if (!sessionId) throw upstream('sessionController.create returned no sessionId')
+      nudgeSessionId = sessionId
+      // Keep the service handle itself: if the plugin is reloaded mid-run the
+      // old ctx (and its event listeners) can go away, but the host's session
+      // store stays valid and is still the durable source of progress.
+      const progressSessions = serviceOf(ctx, 'sessions') as SessionsLike | undefined
       trackedSessionIds.add(normalizeSessionId(sessionId))
       // Make the unattended guard treat this session (and its children) as a run.
       markAutomationSession(sessionId)
@@ -287,6 +313,13 @@ export async function runTaskInNewSession(
           const session = args[0]
           const event = isObjectLike(args[1]) ? args[1] : undefined
           if (!trackSession(session) || event === undefined) return
+          // Any event from this run's session tree is real progress. The lead is
+          // routinely blocked inside `wait_agent()` while its subagents work, so
+          // arming the idle deadline only at turn boundaries counted a healthy
+          // delegation as a hang: the run was sealed as `idle_timeout` while its
+          // children kept running, which truncated the recorded roles and wrote
+          // NO_ARTIFACT before the report was actually produced.
+          watchdog.armIdle()
           if (isObjectLike(session)) noteRoleEvent(session, event)
           const data = isObjectLike(event.data) ? event.data : undefined
           if ((event.type === 'tool/call' || event.type === 'tool/ptc-dispatch') && data !== undefined) {
@@ -417,6 +450,16 @@ export async function runTaskInNewSession(
           clientTimeZone: taskTrigger?.timeZone || task.timeZone || 'Asia/Shanghai',
         }, lifetime.signal)
         watchdog.armIdle()
+        // `session/event` delivery is best-effort (a live run has been observed
+        // losing its events mid-flight while its sessions kept appending to the
+        // log). Poll the session tree's newest persisted event so the idle
+        // deadline follows real progress rather than only the delivery channel.
+        stopProgressPoll = startProgressWatch({
+          sessions: progressSessions,
+          sessionId,
+          idleMinutes: minutesFromLimits(limitBlocks, 'idleTimeoutMinutes', 5),
+          armIdle: () => watchdog.armIdle(),
+        })
         await Promise.race([(agent.whenIdle as () => Promise<unknown>)(), aborted])
         const subagents = serviceOf(ctx, 'subagents')
         if (isObjectLike(subagents) && typeof subagents.waitForTreeWork === 'function') {
@@ -433,6 +476,7 @@ export async function runTaskInNewSession(
         try { await (sessions as { flush?: (subject: unknown) => unknown } | undefined)?.flush?.(agent.session) } catch { /* optional persistence flush */ }
       } finally {
         watchdog.clear()
+        stopProgressPoll()
         if (typeof stopSessionEvents === 'function') stopSessionEvents()
         // The run is over: its sessions are no longer unattended.
         for (const id of trackedSessionIds) unmarkAutomationSession(id)
@@ -442,17 +486,17 @@ export async function runTaskInNewSession(
       addError(failure, codeOf(error))
     }
     watchdog.clear()
-    watchdog.clear()
+    if (overranWallClock) {
+      addError('运行超过最长运行时间（' + runTimeoutMinutes + ' 分钟），已向主会话发送催办提醒。', 'RUN_TIMEOUT', 'warn')
+    }
     const timedOut = watchdog.reason()
-    if (timedOut !== '') {
-      // The watchdog fired, so the abort surfaced as an ordinary error. Record
-      // it as a timeout: `timed_out` is a distinct bucket the board and the
-      // insights page both read, and a generic `failed` hid it there.
-      failure = timedOut === 'idle_timeout'
-        ? '运行空闲超时，长时间无进展，已中止'
-        : '运行超时，已中止'
-      addError(failure, timedOut === 'idle_timeout' ? 'IDLE_TIMEOUT' : 'RUN_TIMEOUT')
-      forcedStatus = timedOut === 'run_timeout' ? 'timed_out' : 'failed'
+    if (timedOut === 'idle_timeout') {
+      // The idle watchdog fired, so the abort surfaced as an ordinary error.
+      // Only lack of progress ends a run early now; the wall-clock overrun
+      // above is merely recorded as a warning.
+      failure = '运行空闲超时，长时间无进展，已中止'
+      addError(failure, 'IDLE_TIMEOUT')
+      forcedStatus = 'failed'
     }
 
     const finishedAt = new Date()
@@ -493,7 +537,7 @@ export async function runTaskInNewSession(
       if (status === 'succeeded') status = 'failed'
     }
     const errorList = dedupeErrors(errors)
-    const roleMetrics = [...roleSessions.values()]
+    const recordedRoles = [...roleSessions.values()]
       .filter(metric => metric.events > 0)
       .map(metric => ({
         role: metric.role,
@@ -508,7 +552,16 @@ export async function runTaskInNewSession(
         toolCalls: metric.toolCalls,
         turns: metric.turns,
       }))
-      .sort((left, right) => right.activeMs - left.activeMs)
+    // The live listener only sees events that arrive before the run settles.
+    // A role spawned while the lead was blocked in `wait_agent()` can still be
+    // missing here, so re-read the run's own session tree and add what is
+    // absent. Roles already counted keep their numbers.
+    let roleMetrics = recordedRoles
+    try {
+      const sessionsService = serviceOf(ctx, 'sessions') as Parameters<typeof readRunTree>[0]
+      const tree = await readRunTree(sessionsService, sessionId)
+      roleMetrics = mergeRoleMetrics(recordedRoles, tree, sessionsService, sessionId)
+    } catch { /* diagnostics must never fail the run */ }
     const totalSteps = roleMetrics.reduce((sum, metric) => sum + metric.steps, 0)
     const totalToolCalls = roleMetrics.reduce((sum, metric) => sum + metric.toolCalls, 0)
     const record: SessionRunRecord = {

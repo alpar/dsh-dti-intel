@@ -44,6 +44,19 @@ test('filter result sizes equal the counts shown on each chip', () => {
   assert.equal(filterRuns(RUNS, { state: 'failed' }).length, counts.failed)
 })
 
+test('skipped_overlap occurrences stay out of the run list and its counts', () => {
+  const rows = [...RUNS, { ...run('r-skipped', 'skipped_overlap'), trigger: 'scheduled' }]
+  const listed = filterRuns(rows, { state: 'all' })
+  assert.equal(listed.some(row => row.runId === 'r-skipped'), false, 'a skipped occurrence is not a run')
+  assert.equal(listed.length, RUNS.length)
+  for (const state of ['active', 'succeeded', 'failed']) {
+    assert.equal(filterRuns(rows, { state }).some(row => row.runId === 'r-skipped'), false)
+  }
+  const counts = runCounts(rows)
+  assert.equal(counts.all, RUNS.length, 'the All chip must not count skipped occurrences')
+  assert.equal(counts.all, filterRuns(rows, { state: 'all' }).length)
+})
+
 test('each run row owns its error panel', async () => {
   const source = await readFile(join(ROOT, 'plugin-page/client-src/runs.js'), 'utf8')
   const runRow = source.slice(source.indexOf('function RunRow'), source.indexOf('/** Paged list state'))

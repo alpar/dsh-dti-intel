@@ -296,6 +296,12 @@ test('the runs page differentiates live, failed and succeeded actions', async ()
   for (const marker of ['isLive', 'isFailure', "t('runCancel')", "t('openSession')", 'dti-run-errorbadge']) {
     assert.ok(client.includes(marker), 'client missing ' + marker)
   }
+  const row = client.slice(client.indexOf('function RunRow('), client.indexOf('function pagedState('))
+  const liveBranch = row.slice(row.indexOf('const actionButton = isLive'), row.indexOf('return h('))
+  const cancelAt = liveBranch.indexOf("t('runCancel')")
+  const openAt = liveBranch.indexOf('openSessionButton)')
+  assert.ok(cancelAt >= 0, 'the live branch must render cancel')
+  assert.ok(openAt > cancelAt, 'the live branch must render open-session after cancel')
 })
 
 test('/run/cancel delegates through the injected sessionController accessor', async () => {
@@ -449,8 +455,8 @@ test('/runs exposes roleMetrics and joins cost from the cost-meter service', asy
   const dir = mkdtempSync(join(tmpdir(), 'dti-runs-cost-'))
   try {
     const metrics = [
-      { role: 'main', sessionId: 'session-root', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:01:00Z', wallMs: 60000, activeMs: 60000, events: 10, steps: 5, toolCalls: 8, turns: 1 },
-      { role: 'dti-verifier', sessionId: 'sub-1', startedAt: '2026-12-13T00:00:20Z', finishedAt: '2026-12-13T00:00:50Z', wallMs: 30000, activeMs: 20000, events: 8, steps: 4, toolCalls: 6, turns: 2 },
+      { role: 'main', sessionId: 'session-root', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:02:00Z', wallMs: 120000, activeMs: 30000, events: 10, steps: 5, toolCalls: 8, turns: 1 },
+      { role: 'dti-verifier', sessionId: 'sub-1', startedAt: '2026-12-13T00:00:20Z', finishedAt: '2026-12-13T00:01:20Z', wallMs: 60000, activeMs: 50000, events: 8, steps: 4, toolCalls: 6, turns: 2 },
     ]
     const runs = memoryRunTable([{
       runId: 'run-cost', taskId: 'a', title: '日报', status: 'success',
@@ -471,7 +477,7 @@ test('/runs exposes roleMetrics and joins cost from the cost-meter service', asy
     const row = data.runs.find(item => item.runId === 'run-cost')
     assert.ok(row, 'run must be listed')
     assert.equal(row.roleMetrics.length, 2)
-    assert.deepEqual(row.roleMetrics.map(metric => metric.activeMs), [60000, 20000], 'metrics are sorted by active time')
+    assert.deepEqual(row.roleMetrics.map(metric => metric.startedAt), ['2026-12-13T00:00:00Z', '2026-12-13T00:00:20Z'], 'metrics are sorted by start time, not active time')
     const verifier = row.roleMetrics.find(metric => metric.role === 'dti-verifier')
     assert.ok(verifier)
     assert.equal(verifier.cost.cost, 0.2)

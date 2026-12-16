@@ -18,6 +18,7 @@ import {
 } from '../../automation/reports/report-contract.js'
 import { reportTitle, reportSummary, reportCategory, derivedFor } from './report-derived.js'
 import { renderNewspaperHtml } from './report-newspaper.js'
+import { renderPictorialHtml } from './report-pictorial.js'
 export { reportIssueNo } from './report-issue.js'
 export type { IssueRow } from './report-issue.js'
 // Re-exported so the server barrel keeps its existing surface.
@@ -86,6 +87,8 @@ export interface ReportHtmlInput {
   markdown?: unknown
   date?: unknown
   kind?: unknown
+  /** `pictorial` selects the picture-card layout; every other value gets the front page. */
+  category?: unknown
   /** Issue number for the edition line, counted by the caller from the index. */
   issue?: unknown
   /** Kept for callers that still pass a category; the report generator always uses the front page. */
@@ -442,11 +445,13 @@ const REPORT_HTML_STYLE = [
 ].join('')
 
 /**
- * The single report HTML generator. Every report opens as a newspaper front
- * page, whatever category or task produced it. `layout` is accepted only so
- * older callers keep compiling; it no longer changes the output.
+ * The report HTML generator. A pictorial report (the picture-card family, e.g.
+ * the bedtime story) opens as the long three-band card; every other report
+ * opens as a newspaper front page. `layout` is accepted only so older callers
+ * keep compiling; it no longer changes the output.
  */
 export function renderReportHtml(input: ReportHtmlInput = {}): string {
+  if (String(input.category ?? '') === 'pictorial') return renderPictorialHtml(input)
   return renderNewspaperHtml(input)
 }
 

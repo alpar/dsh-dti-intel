@@ -2,7 +2,7 @@
  * DTI role tool guard. Fail-open by identity, fail-closed on match.
  *
  * CapGen uses a 690-line policy layer tied to its own family-row tools. DTI
- * needs only the portable core: six subagent roles declared in the preset patch
+ * needs only the portable core: the subagent roles declared in the preset patch
  * each mount `tool-subagent-control` (welding `interrupt_agent`/`list_agents`)
  * and `tool-fs` with write/edit. Persona says "subagent, no downstream, no report
  * writing" but that is a soft constraint. This guard makes the two dangerous
@@ -14,7 +14,7 @@
  * If neither source can be read, the guard returns undefined (allow) so it
  * never breaks an unrecognized session.
  */
-export declare const DTI_ROLE_PRESET_IDS: readonly ["dti-collector-cn", "dti-collector-en", "dti-verifier", "dti-analyst", "dti-daily-writer", "dti-research-writer"];
+export declare const DTI_ROLE_PRESET_IDS: readonly ["dti-collector-cn", "dti-collector-en", "dti-verifier", "dti-analyst", "dti-daily-writer", "dti-research-writer", "dti-painter"];
 export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number];
 /** Tools welded by `tool-subagent-control` that a subagent must not use on peers. */
 export declare const SIBLING_DENIED_TOOLS: readonly ["interrupt_agent", "list_agents"];

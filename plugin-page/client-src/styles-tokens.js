@@ -72,14 +72,14 @@
       --dti-cat-research-a: #84cc16; --dti-cat-research-b: #4d7c0f; --dti-cat-research-text: #4d7c0f;
       --dti-cat-monitor-a: #06b6d4;  --dti-cat-monitor-b: #0e7490;  --dti-cat-monitor-text: #0e7490;
       --dti-cat-newspaper-a: #b18cff; --dti-cat-newspaper-b: #7c3aed; --dti-cat-newspaper-text: #6d4ac4;
-      --dti-cat-market-a: #f472b6;   --dti-cat-market-b: #db2777;   --dti-cat-market-text: #b3246d;
+      --dti-cat-pictorial-a: #f472b6;   --dti-cat-pictorial-b: #db2777;   --dti-cat-pictorial-text: #b3246d;
       /* Lighter tag text for dark surfaces: the hues above sit under the 4.5:1
          contrast floor on a near-black card. The tile gradient keeps its pair,
          because white glyphs read on both. */
       --dti-cat-daily-text-dark: #6ba6ff;    --dti-cat-weekly-text-dark: #56d9b4;
       --dti-cat-monthly-text-dark: #ffb45c;  --dti-cat-research-text-dark: #a3e635;
       --dti-cat-monitor-text-dark: #22d3ee;  --dti-cat-newspaper-text-dark: #b79aff;
-      --dti-cat-market-text-dark: #f79bc3;
+      --dti-cat-pictorial-text-dark: #f79bc3;
       /* Glyph colour on a category tile: white reads on every gradient stop. */
       --dti-on-cat: #fff;
     }
@@ -119,7 +119,7 @@
     .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin; overscroll-behavior: contain; }
     .dti-page-inner { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
-      padding: 1px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; }
+      padding: 5px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; }
     /* Report detail keeps its scrollbar on the reading column. */
     .dti-page-narrow .dti-page-scroll { width: min(1080px, 100%); margin: 0 auto; }
     .dti-page-head { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;

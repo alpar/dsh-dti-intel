@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKILLS_DIR = join(ROOT, 'preset/dsh-dti-intel/skills')
 
 test('every role declares a non-empty skill list', () => {
-  assert.equal(Object.keys(ROLE_SKILLS).length, 7)
+  assert.equal(Object.keys(ROLE_SKILLS).length, 8)
   for (const role of DTI_ROLE_PRESET_IDS) {
     assert.ok(Array.isArray(ROLE_SKILLS[role]) && ROLE_SKILLS[role].length > 0, `${role} must declare skills`)
   }

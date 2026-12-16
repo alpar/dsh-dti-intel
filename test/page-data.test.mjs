@@ -428,7 +428,7 @@ test('every bundled markdown template yields a usable timing', async () => {
   const { fileURLToPath } = await import('node:url')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates')
   const rows = listMarkdownTemplates(dir)
-  assert.equal(rows.length, 14)
+  assert.equal(rows.length, 15)
   for (const row of rows) {
     assert.ok(row.timing, row.id + ' must carry a timing or its add button stays disabled')
     assert.ok(['daily', 'weekly', 'cron'].includes(row.timing.kind), row.id + ' has an unusable kind')
@@ -517,6 +517,10 @@ test('reportCategory classifies known names and defaults to daily', () => {
   assert.equal(reportCategory('2026-12-05-weekly-research.md'), 'weekly')
   assert.equal(reportCategory('2026-12-2026-deepdive.md'), 'monthly')
   assert.equal(reportCategory('2026-12-05-monitor-review.md'), 'monitor')
+  assert.equal(reportCategory('2026-12-15-pictorial-bedtime-story.md'), 'pictorial')
+  // A story report written before the pictorial rename carries the research
+  // slug but must still land in the picture-card bucket, not with research.
+  assert.equal(reportCategory('2026-12-15-research-bedtime-story.md'), 'pictorial')
   assert.equal(reportSummary('# T\n共 3 条\n\n> quote\n**重点**：一句话摘要，说明当天最有价值的事实。'),
     '重点：一句话摘要，说明当天最有价值的事实。')
   assert.equal(reportSummary('# T\n- **来源：** 媒体 A · 2026-12-04\n这是一段真正的正文摘要，长度足够被采纳。'),

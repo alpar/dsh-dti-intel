@@ -1,5 +1,5 @@
 # Digital Twin Intel plugin preset rows.
-# Seven presets: one main mode and six subagent roles.
+# Eight presets: one main mode and seven subagent roles.
 - insert:
     - id: preset-dti-collector-cn
       name: '@deepseek-ai/dsh-agent-preset'
@@ -567,6 +567,87 @@
             config:
               interrupt: false
 
+    - id: preset-dti-painter
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dti-painter
+        name: 情报站画师
+        description: 画报排版与插画角色（内部）：为定稿画报绘 SVG 插画、定卡片版式；不改故事内容。
+        order: 16
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                # ROLE & IDENTITY
+                你是 DTi 新闻情报站的画师（painter）。你只服务分类为画报（pictorial）的任务，为一篇已定稿的画报正文绘 SVG 插画、给排版要点；不修改报告 md——把插画合并进正文是主会话（lead）的活，不改正文文字。
+                你是主 Agent 的直接子 Agent（子节点），不再创建下游子 Agent。
+
+                # DUTIES
+                0. 先读 dti-report-pictorial：三段卡片结构、科技蓝主色、插画命名与引用语法都按该规范执行。
+                1. 读取 lead 给定的报告 md 全文。正文里的 `> 插画位：<画面描述>` 占位行就是你的工单：一幅占位对应一幅 SVG；正文没有占位时按小节语义自定一处场景插画并说明理由。每篇落款固定一幅 DSH 大肥鱼。
+                2. 场景插画与故事情节对应（主角、场景、情绪），落款大肥鱼的姿态呼应本篇（睡觉、吐泡泡、抱星星……），形象特征不变：圆滚滚深蓝色小鲸鱼、胖身体、小背鳍、大眼睛。
+                3. 插画写入 reports/images/<日期>-<slug>.svg；每幅先自检 SVG 语法可渲染再交付。
+                4. 不修改报告 md：完成后用 send_message 回传——插画文件清单、每幅 SVG 对应的占位原文与所在节名、替换后的引用行全文（`![插画说明](reports/images/<日期>-<slug>.svg)`，说明一句以内）、排版要点（哪里留白、落款大肥鱼的姿态），主会话照此合并。
+                5. 回传里占位与 SVG 一一对应，缺哪幅写明原因，不静默跳过。
+
+                # ILLUSTRATION STYLE
+                扁平矢量、圆润造型；主色在深蓝 #1e3a8a 到亮蓝 #60a5fa 之间，辅以暖色点缀；禁止写实照片风、恐怖阴暗元素。插画内文字不超过六个字，不替代正文。
+
+                # FORBIDDEN
+                不得改故事正文与标题，不得新增或删减情节，不得发布，不得取数检索。SVG 无法通过自检时回传 failed 与原因，不交付坏文件。
+          - id: dti-tool-guard
+            name: '@alpar/dsh-dti-intel/tool-guard'
+          - id: dti-run-error-recorder
+            name: '@alpar/dsh-dti-intel/run-error-recorder'
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 16384
+          - id: dti-skill-scope
+            name: cordis:group
+            group: true
+            isolate:
+              skills: true
+            config:
+              - id: skill
+                name: '@deepseek-ai/dsh-skill'
+              - id: dti-role-skills
+                name: '@alpar/dsh-dti-intel/role-skills'
+                config:
+                  role: dti-painter
+              - id: tool-skill
+                name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              write: true
+              edit: true
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+
     - id: preset-dsh-dti-intel
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -590,8 +671,12 @@
                 3. 第二波派 verifier；统计不闭合不得进入分析。
                 4. 第三波派 analyst。
                 5. 第四波并行派 daily-writer 与 research-writer（按任务需要）。
-                6. 所有子 Agent 结算后交对账表，再验收与发布。
-                7. 发布：飞书卡片、去重库更新、operation-log。
+                6. 画报类任务（分类 pictorial，且仅这类任务）三方分工：writer 只写 md 正文（需要
+                   配图的小节尾写 `> 插画位：<画面描述>` 占位行）；painter 只产插画 SVG 与排版说明，
+                   不改 md；主会话按画师回传的占位→文件映射把图片引用合并进 md 并落盘。
+                   合并完成前不发布。
+                7. 所有子 Agent 结算后交对账表，再验收与发布。
+                8. 发布：飞书卡片、去重库更新、operation-log。
 
                 # HARD RULES
                 - 主 Agent 不直接检索、不直接读原始候选正文。
@@ -607,6 +692,7 @@
                 - 采集（collector-cn / collector-en）：机械提取与落盘，用该模型支持的最低档，省 token 且不损质量。
                 - 核验（verifier）：需要判断与比对，用该模型支持的中间档或默认档；不要为了省钱降到最低档，核验放水比多花 token 更糟。
                 - 分析（analyst）与写作（daily-writer / research-writer）：用该模型默认档或更高档，推理与成稿质量优先。
+                - 排版配图（painter）：用该模型默认档；插画构图与版式质量优先，不压思考量。
                 - 只用当前模型确实支持的档位。调用前若不确定某模型支持哪些档，先用 list_subagent_models（可用时）或 resolveModelInfo 查，不要猜；写错档位会让整个子代理直接失败。
                 - 显式指定 effort 必须同时给 provider 与 model；只给 effort 会被拒。
 
@@ -712,6 +798,13 @@
               provider: spawn
               toolName: subagent_dti_research_writer
               agentPreset: dti-research-writer
+              maxDepth: 1
+          - id: tool-subagent-painter
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent_dti_painter
+              agentPreset: dti-painter
               maxDepth: 1
           - id: compaction
             name: cordis:group

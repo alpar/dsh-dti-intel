@@ -53,6 +53,8 @@ export interface ReportHtmlInput {
     markdown?: unknown;
     date?: unknown;
     kind?: unknown;
+    /** `pictorial` selects the picture-card layout; every other value gets the front page. */
+    category?: unknown;
     /** Issue number for the edition line, counted by the caller from the index. */
     issue?: unknown;
     /** Kept for callers that still pass a category; the report generator always uses the front page. */
@@ -78,9 +80,10 @@ export declare function readReport(reportRoot: string, date: unknown): string | 
 /** Minimal markdown → HTML for the report subset (headings, quote, list, links). */
 export declare function markdownToHtml(markdown: unknown): string;
 /**
- * The single report HTML generator. Every report opens as a newspaper front
- * page, whatever category or task produced it. `layout` is accepted only so
- * older callers keep compiling; it no longer changes the output.
+ * The report HTML generator. A pictorial report (the picture-card family, e.g.
+ * the bedtime story) opens as the long three-band card; every other report
+ * opens as a newspaper front page. `layout` is accepted only so older callers
+ * keep compiling; it no longer changes the output.
  */
 export declare function renderReportHtml(input?: ReportHtmlInput): string;
 /**

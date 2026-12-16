@@ -97,7 +97,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       todayReport: '今日日报', latestItems: '最新条数', taskTotal: '任务总数',
       enabledTasks: '启用中', totalErrors: '累计错误',
       duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
-      roleCostsTitle: '角色耗时', roleCostsHint: '按活跃时长排序 · 活跃占比 = 活跃 / 墙钟',
+      roleCostsTitle: '角色耗时', roleCostsHint: '按开始时间排序 · 活跃占比 = 活跃 / 墙钟',
       roleColumn: '角色', showRoleDetails: '展开角色耗时', hideRoleDetails: '收起角色耗时',
       roleCount: '角色 {count}', slowestRole: '最慢 {role} {time}', notMeasured: '—',
       costSummary: '费用 {amount}', costSummaryUsd: '费用 {usd}',
@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       costTotal: '本轮合计', costCalls: '{count} 次调用', costSource: '数据来自 dsh-cost-meter 账本',
       costPerSession: '费用按会话归集，主会话与子角色不重复计',
       timelineTitle: '时间线', timelineHint: '色块为该角色墙钟区间 · 活跃与等待的差见表中',
-      runsTitle: '运行', runsHint: '每次运行都使用新的 session；终态后才能打开 session。',
+      runsTitle: '运行', runsHint: '每次运行都使用新的 session；运行中也可以打开 session 查看进度。',
       runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情',
       triggerManual: '手动', triggerScheduled: '定时',
       builtin: '内置模板', manual: '手动', noTemplatesHint: '把常用指令存成模板后会出现在这里。',
@@ -134,7 +134,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       autosaveHint: '修改后自动保存', autosavePending: '等待保存…', autosaveSaved: '已自动保存', autosaveFailed: '保存失败', autosaveRetry: '重试',
       autosaving: '正在保存…', 
       autosaveInvalid: '填写完整后自动保存',
-      categories: { daily: '日报', market: '市场', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', newspaper: '报纸' },
+      categories: { daily: '日报', pictorial: '画报', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', newspaper: '报纸' },
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前', dateAgo: '{date}',
       filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
@@ -197,7 +197,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       todayReport: 'Reports today', latestItems: 'Latest items', taskTotal: 'Tasks',
       enabledTasks: 'Enabled', totalErrors: 'Total errors',
       duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
-      roleCostsTitle: 'Role time', roleCostsHint: 'Sorted by active time · Active ratio = active / wall clock',
+      roleCostsTitle: 'Role time', roleCostsHint: 'Sorted by start time · Active ratio = active / wall clock',
       roleColumn: 'Role', showRoleDetails: 'Show role time', hideRoleDetails: 'Hide role time',
       roleCount: 'Roles {count}', slowestRole: 'Slowest {role} {time}', notMeasured: '—',
       costSummary: 'Cost {amount}', costSummaryUsd: 'Cost {usd}',
@@ -205,7 +205,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       costTotal: 'Run total', costCalls: '{count} calls', costSource: 'From the dsh-cost-meter ledger',
       costPerSession: 'Cost is per session; the lead and sub-roles are not double counted',
       timelineTitle: 'Timeline', timelineHint: 'Bars are wall-clock spans; active vs waiting is in the table',
-      runsTitle: 'Runs', runsHint: 'Each run uses a new session; open it only after it finishes.',
+      runsTitle: 'Runs', runsHint: 'Each run uses a new session; you can open the session while it is still running.',
       runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details',
       triggerManual: 'Manual', triggerScheduled: 'Scheduled',
       builtin: 'Built-in', manual: 'Manual', noTemplatesHint: 'Saved prompts show up here.',
@@ -246,7 +246,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       autosaveHint: 'Edits save automatically', autosavePending: 'Pending…', autosaveSaved: 'Saved', autosaveFailed: 'Save failed', autosaveRetry: 'Retry',
       autosaving: 'Saving…',
       autosaveInvalid: 'Complete the fields to save',
-      categories: { daily: 'Daily', market: 'Market', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', newspaper: 'Newspaper' },
+      categories: { daily: 'Daily', pictorial: 'Pictorial', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', newspaper: 'Newspaper' },
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago', dateAgo: '{date}',
       filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
@@ -369,7 +369,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     research: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 13 4 4',
     monitor: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4l3 2',
     newspaper: 'M4 4h14v14H4V4Zm7 0v14M6 8h3m-3 3h3m-3 3h3m6-6h3m-3 3h3m-3 3h3',
-    market: 'M4 18h14M6 15V9m4 6V5m4 10v-4m4 4V7',
+    pictorial: 'M5 4h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8.5 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM4.5 15.5l3.5-3.5 3 3 2-2 4.5 4.5',
   };
 
   /** The single icon renderer for every category surface. */
@@ -456,14 +456,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       --dti-cat-research-a: #84cc16; --dti-cat-research-b: #4d7c0f; --dti-cat-research-text: #4d7c0f;
       --dti-cat-monitor-a: #06b6d4;  --dti-cat-monitor-b: #0e7490;  --dti-cat-monitor-text: #0e7490;
       --dti-cat-newspaper-a: #b18cff; --dti-cat-newspaper-b: #7c3aed; --dti-cat-newspaper-text: #6d4ac4;
-      --dti-cat-market-a: #f472b6;   --dti-cat-market-b: #db2777;   --dti-cat-market-text: #b3246d;
+      --dti-cat-pictorial-a: #f472b6;   --dti-cat-pictorial-b: #db2777;   --dti-cat-pictorial-text: #b3246d;
       /* Lighter tag text for dark surfaces: the hues above sit under the 4.5:1
          contrast floor on a near-black card. The tile gradient keeps its pair,
          because white glyphs read on both. */
       --dti-cat-daily-text-dark: #6ba6ff;    --dti-cat-weekly-text-dark: #56d9b4;
       --dti-cat-monthly-text-dark: #ffb45c;  --dti-cat-research-text-dark: #a3e635;
       --dti-cat-monitor-text-dark: #22d3ee;  --dti-cat-newspaper-text-dark: #b79aff;
-      --dti-cat-market-text-dark: #f79bc3;
+      --dti-cat-pictorial-text-dark: #f79bc3;
       /* Glyph colour on a category tile: white reads on every gradient stop. */
       --dti-on-cat: #fff;
     }
@@ -503,7 +503,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-page-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin; overscroll-behavior: contain; }
     .dti-page-inner { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
-      padding: 1px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; }
+      padding: 5px clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; }
     /* Report detail keeps its scrollbar on the reading column. */
     .dti-page-narrow .dti-page-scroll { width: min(1080px, 100%); margin: 0 auto; }
     .dti-page-head { box-sizing: border-box; width: min(1080px, 100%); margin: 0 auto;
@@ -591,7 +591,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-kind-icon.research, .dti-cat-research { --cat-a: var(--dti-cat-research-a); --cat-b: var(--dti-cat-research-b); --cat-text: var(--dti-cat-research-text); }
     .dti-kind-icon.monitor,  .dti-cat-monitor  { --cat-a: var(--dti-cat-monitor-a);  --cat-b: var(--dti-cat-monitor-b);  --cat-text: var(--dti-cat-monitor-text); }
     .dti-kind-icon.newspaper, .dti-cat-newspaper { --cat-a: var(--dti-cat-newspaper-a); --cat-b: var(--dti-cat-newspaper-b); --cat-text: var(--dti-cat-newspaper-text); }
-    .dti-kind-icon.market,   .dti-cat-market   { --cat-a: var(--dti-cat-market-a);   --cat-b: var(--dti-cat-market-b);   --cat-text: var(--dti-cat-market-text); }
+    .dti-kind-icon.pictorial,   .dti-cat-pictorial   { --cat-a: var(--dti-cat-pictorial-a);   --cat-b: var(--dti-cat-pictorial-b);   --cat-text: var(--dti-cat-pictorial-text); }
     /* Dark surfaces need lighter tag text: the light hues above sit under the
        4.5:1 contrast floor on a near-black card. CapGen re-points the same table
        for its dark theme, so this mirrors it. The tile gradient is unchanged —
@@ -602,7 +602,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     body[data-ds-dark-theme] .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
     body[data-ds-dark-theme] .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
     body[data-ds-dark-theme] .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
-    body[data-ds-dark-theme] .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
+    body[data-ds-dark-theme] .dti-cat-pictorial   { --cat-text: var(--dti-cat-pictorial-text-dark); }
     @media (prefers-color-scheme: dark) {
       .dti-cat-daily    { --cat-text: var(--dti-cat-daily-text-dark); }
       .dti-cat-weekly   { --cat-text: var(--dti-cat-weekly-text-dark); }
@@ -610,7 +610,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       .dti-cat-research { --cat-text: var(--dti-cat-research-text-dark); }
       .dti-cat-monitor  { --cat-text: var(--dti-cat-monitor-text-dark); }
       .dti-cat-newspaper { --cat-text: var(--dti-cat-newspaper-text-dark); }
-      .dti-cat-market   { --cat-text: var(--dti-cat-market-text-dark); }
+      .dti-cat-pictorial   { --cat-text: var(--dti-cat-pictorial-text-dark); }
     }
     .dti-brief-kind { font-size: 13px; font-weight: 600; color: var(--dti-text); white-space: nowrap; }
     .dti-brief-top .dti-cat { font-size: 11.5px; height: 18px; }
@@ -1421,31 +1421,55 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        toward the page centre instead of being trapped in the narrow rail. */
     /* The popover is a transparent fixed shell (.dti-issue-pop) so its small
        pointer (::after) can protrude past the card; the visible card is
-       .dti-issue-pop-body, which owns the border, shadow, padding and scroll.
-       box-sizing keeps the rendered width equal to the inline width — without
-       it the content-box default adds padding+border and the card balloons over
-       the rail, which is what made it look like it covered the pill. */
+       .dti-issue-pop-body, which owns the border, shadow, padding and the
+       max-height. box-sizing keeps the rendered width equal to the inline
+       width — without it the content-box default adds padding+border and the
+       card balloons over the rail, which is what made it look like it covered
+       the pill. */
+    /* The popover is a transparent fixed shell (.dti-issue-pop) so its small
+       pointer (::after) can protrude past the card; the visible card is
+       .dti-issue-pop-body, which owns the border, shadow, padding and the
+       max-height. box-sizing keeps the rendered width equal to the inline
+       width — without it the content-box default adds padding+border and the
+       card balloons over the rail, which is what made it look like it covered
+       the pill. */
+    /* The pointer keeps the ORIGINAL rotated square, but its inner half is
+       clipped away: in the square's local frame the 45° turn maps the local
+       x>y triangle onto the half that points AWAY from the card, so
+       polygon(0 0, 100% 0, 100% 100%) leaves a clean right-pointing tip with
+       the original rounded point and hairline edges. right:-6px (the
+       original anchor) tucks the flat base ~1.5px INTO the card, so the base
+       covers the card's border line and the tip reads as grown out of the
+       card, not stuck on it. The card itself does not scroll (see
+       .dti-issue-pop-errors): head, meta and actions stay pinned, only the
+       error list scrolls, its lane starting ~28px below the tip's lowest
+       point. pointer-events:none keeps the decoration off the clicks behind
+       it. */
     .dti-issue-pop { box-sizing: border-box; position: fixed; z-index: 60; }
     .dti-issue-pop::after {
-      content: ""; position: absolute; right: -6px; top: 12px;
+      content: ""; position: absolute; right: -6px; top: 12px; pointer-events: none;
       width: 15px; height: 15px;
       background: var(--dti-card);
       border-top: 0.5px solid var(--dti-line);
       border-right: 0.5px solid var(--dti-line);
       border-top-right-radius: 5px;
       transform: rotate(45deg);
-      box-shadow: 4px -4px 6px color-mix(in srgb, var(--dti-text) 14%, transparent);
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+      box-shadow: 3px -3px 9px color-mix(in srgb, var(--dti-text) 12%, transparent);
     }
     .dti-issue-pop-body { box-sizing: border-box; display: flex; flex-direction: column; gap: 7px;
       padding: 10px 12px; border: 0.5px solid var(--dti-line); border-radius: 10px; background: var(--dti-card);
       box-shadow: 0 3px 9px color-mix(in srgb, var(--dti-text) 12%, transparent);
-      max-height: min(62vh, 460px); overflow: auto; overscroll-behavior: contain; }
+      max-height: min(62vh, 460px); overflow: hidden; }
+    .dti-issue-pop-body > * { flex: none; }
     .dti-issue-pop-head { display: flex; align-items: center; gap: 8px; }
     .dti-issue-pop-title { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--dti-text);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dti-issue-pop-meta { font-size: 11.5px; line-height: 16px; color: var(--dti-text-mute);
       font-variant-numeric: tabular-nums; }
-    .dti-issue-pop-errors { display: flex; flex-direction: column; gap: 6px; }
+    .dti-issue-pop-errors { display: flex; flex-direction: column; gap: 6px;
+      flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    .dti-issue-pop-errors > * { flex: none; }
     .dti-issue-err { display: flex; flex-direction: column; gap: 3px;
       padding: 6px 8px; border-radius: 6px; background: var(--dti-surface-sunken); }
     .dti-issue-errhead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--dti-text-mute); }
@@ -1459,7 +1483,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
     .dti-issue-pop-empty { font-size: 11.5px; color: var(--dti-text-mute); }
     .dti-issue-pop-actions { display: flex; justify-content: flex-end; padding-top: 2px; }
-    .dti-issue-pop-text { font-size: 11.5px; line-height: 16px; color: var(--dti-text-dim); }
+    .dti-issue-pop-text { font-size: 11.5px; line-height: 16px; color: var(--dti-text-dim);
+      flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }
@@ -2702,8 +2727,15 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         setPop(null);
       };
       const onKey = event => { if (event.key === 'Escape') setPop(null); };
-      // A fixed card would detach from its row on scroll, so dismiss instead.
-      const onReflow = () => setPop(null);
+      // A fixed card would detach from its row on scroll, so dismiss instead —
+      // but scrolling INSIDE the card (its own error list, scrollbar drag
+      // included) fires the same capture-phase scroll event and must not
+      // close the dialog.
+      const onReflow = event => {
+        const target = event && event.target;
+        if (target && target.closest && target.closest('.dti-issue-pop')) return;
+        setPop(null);
+      };
       document.addEventListener('mousedown', onDown);
       document.addEventListener('keydown', onKey);
       window.addEventListener('scroll', onReflow, true);
@@ -2857,7 +2889,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (pop) {
       const style = { left: pop.left + 'px', top: pop.top + 'px', width: pop.width + 'px' };
       if (pop.kind === 'scheduler') {
-        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style,
+            onMouseDown: event => { if (event && event.stopPropagation) event.stopPropagation(); } },
           h('div', { className: 'dti-issue-pop-body' },
             h('div', { className: 'dti-issue-pop-head' },
               h('span', { className: 'dti-issue-pop-title' }, t('scheduler'))),
@@ -2866,7 +2899,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       } else {
         const issue = pop.issue || {};
         const errs = Array.isArray(issue.errors) ? issue.errors : [];
-        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style },
+        parts.push(h('div', { className: 'dti-issue-pop', role: 'dialog', style,
+            onMouseDown: event => { if (event && event.stopPropagation) event.stopPropagation(); } },
           h('div', { className: 'dti-issue-pop-body' },
             h('div', { className: 'dti-issue-pop-head' },
               h('span', { className: 'dti-issue-pop-title' }, issue.title || issue.taskId || '—')),
@@ -4578,6 +4612,22 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     return '';
   }
 
+  /**
+   * Roles read in the order they started: the lead first, then each sub-role
+   * as it was spawned. Old records without a usable start time keep their
+   * incoming order at the end instead of sorting randomly.
+   */
+  function rolesInStartOrder(metrics) {
+    return metrics
+      .map((metric, index) => ({ metric, index, at: Date.parse(String(metric && metric.startedAt || '')) }))
+      .sort((left, right) => {
+        const a = Number.isFinite(left.at) ? left.at : Number.POSITIVE_INFINITY;
+        const b = Number.isFinite(right.at) ? right.at : Number.POSITIVE_INFINITY;
+        return a === b ? left.index - right.index : a - b;
+      })
+      .map(item => item.metric);
+  }
+
   function clockOf(ms) {
     const date = new Date(ms);
     if (Number.isNaN(date.getTime())) return '';
@@ -4616,7 +4666,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   function RolePanel({ run, metrics }) {
-    const rows = [...metrics].sort((left, right) => Number(right.activeMs) - Number(left.activeMs));
+    const rows = rolesInStartOrder(metrics);
     const totals = roleCostTotals(rows);
     const maxCost = rows.reduce((max, metric) => {
       const cost = roleCostOf(metric);
@@ -4719,17 +4769,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       title: errorsOpen ? t('hideErrorDetails') : t('showErrorDetails'),
       onClick: toggleErrors,
     }, h('span', { 'aria-hidden': 'true' }, '⚠'), t('errors', { count: errorCount }), h('span', { className: 'dti-run-errorchev', 'aria-hidden': 'true' }, errorsOpen ? '▾' : '▸')) : null;
-    const actionButton = isLive && run.sessionId
+    // A live run keeps its cancel reachable, but the session is also open
+    // while it runs: the open-session button sits beside cancel, not after it
+    // disappears.
+    const openSessionButton = run.sessionId && onOpenSession
       ? h(UiButton, {
-          className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
-          onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
-        }, busy ? '…' : t('runCancel'))
-      : (run.sessionId && onOpenSession
-        ? h(UiButton, {
-            className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-            onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
-          }, '↗ ' + t('openSession'))
-        : null);
+          className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
+          onClick: event => { event.stopPropagation(); onOpenSession(run.sessionId); },
+        }, '↗ ' + t('openSession'))
+      : null;
+    const actionButton = isLive && run.sessionId
+      ? h(React.Fragment, null,
+          h(UiButton, {
+            className: 'dti-btn dti-btn-sm dti-btn-danger', type: 'button', disabled: busy,
+            onClick: event => { event.stopPropagation(); if (typeof window !== 'undefined' && !window.confirm(t('cancelConfirm'))) return; cancel(); },
+          }, busy ? '…' : t('runCancel')),
+          openSessionButton)
+      : openSessionButton;
     return h('div', { className: 'dti-card dti-run-row' },
       h('div', { className: 'dti-run-summary' },
         h('div', { className: 'dti-run-main' },

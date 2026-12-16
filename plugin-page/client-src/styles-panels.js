@@ -464,31 +464,55 @@
        toward the page centre instead of being trapped in the narrow rail. */
     /* The popover is a transparent fixed shell (.dti-issue-pop) so its small
        pointer (::after) can protrude past the card; the visible card is
-       .dti-issue-pop-body, which owns the border, shadow, padding and scroll.
-       box-sizing keeps the rendered width equal to the inline width — without
-       it the content-box default adds padding+border and the card balloons over
-       the rail, which is what made it look like it covered the pill. */
+       .dti-issue-pop-body, which owns the border, shadow, padding and the
+       max-height. box-sizing keeps the rendered width equal to the inline
+       width — without it the content-box default adds padding+border and the
+       card balloons over the rail, which is what made it look like it covered
+       the pill. */
+    /* The popover is a transparent fixed shell (.dti-issue-pop) so its small
+       pointer (::after) can protrude past the card; the visible card is
+       .dti-issue-pop-body, which owns the border, shadow, padding and the
+       max-height. box-sizing keeps the rendered width equal to the inline
+       width — without it the content-box default adds padding+border and the
+       card balloons over the rail, which is what made it look like it covered
+       the pill. */
+    /* The pointer keeps the ORIGINAL rotated square, but its inner half is
+       clipped away: in the square's local frame the 45° turn maps the local
+       x>y triangle onto the half that points AWAY from the card, so
+       polygon(0 0, 100% 0, 100% 100%) leaves a clean right-pointing tip with
+       the original rounded point and hairline edges. right:-6px (the
+       original anchor) tucks the flat base ~1.5px INTO the card, so the base
+       covers the card's border line and the tip reads as grown out of the
+       card, not stuck on it. The card itself does not scroll (see
+       .dti-issue-pop-errors): head, meta and actions stay pinned, only the
+       error list scrolls, its lane starting ~28px below the tip's lowest
+       point. pointer-events:none keeps the decoration off the clicks behind
+       it. */
     .dti-issue-pop { box-sizing: border-box; position: fixed; z-index: 60; }
     .dti-issue-pop::after {
-      content: ""; position: absolute; right: -6px; top: 12px;
+      content: ""; position: absolute; right: -6px; top: 12px; pointer-events: none;
       width: 15px; height: 15px;
       background: var(--dti-card);
       border-top: 0.5px solid var(--dti-line);
       border-right: 0.5px solid var(--dti-line);
       border-top-right-radius: 5px;
       transform: rotate(45deg);
-      box-shadow: 4px -4px 6px color-mix(in srgb, var(--dti-text) 14%, transparent);
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+      box-shadow: 3px -3px 9px color-mix(in srgb, var(--dti-text) 12%, transparent);
     }
     .dti-issue-pop-body { box-sizing: border-box; display: flex; flex-direction: column; gap: 7px;
       padding: 10px 12px; border: 0.5px solid var(--dti-line); border-radius: 10px; background: var(--dti-card);
       box-shadow: 0 3px 9px color-mix(in srgb, var(--dti-text) 12%, transparent);
-      max-height: min(62vh, 460px); overflow: auto; overscroll-behavior: contain; }
+      max-height: min(62vh, 460px); overflow: hidden; }
+    .dti-issue-pop-body > * { flex: none; }
     .dti-issue-pop-head { display: flex; align-items: center; gap: 8px; }
     .dti-issue-pop-title { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--dti-text);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dti-issue-pop-meta { font-size: 11.5px; line-height: 16px; color: var(--dti-text-mute);
       font-variant-numeric: tabular-nums; }
-    .dti-issue-pop-errors { display: flex; flex-direction: column; gap: 6px; }
+    .dti-issue-pop-errors { display: flex; flex-direction: column; gap: 6px;
+      flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    .dti-issue-pop-errors > * { flex: none; }
     .dti-issue-err { display: flex; flex-direction: column; gap: 3px;
       padding: 6px 8px; border-radius: 6px; background: var(--dti-surface-sunken); }
     .dti-issue-errhead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--dti-text-mute); }
@@ -502,7 +526,8 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 180px; overflow: auto; }
     .dti-issue-pop-empty { font-size: 11.5px; color: var(--dti-text-mute); }
     .dti-issue-pop-actions { display: flex; justify-content: flex-end; padding-top: 2px; }
-    .dti-issue-pop-text { font-size: 11.5px; line-height: 16px; color: var(--dti-text-dim); }
+    .dti-issue-pop-text { font-size: 11.5px; line-height: 16px; color: var(--dti-text-dim);
+      flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
     .dti-heat-legend { display: flex; align-items: center; gap: 4px 5px; flex-wrap: wrap; }
     .dti-heat-legendlabel { font-size: 11px; color: var(--dti-caption); }
     .dti-heat-key { display: inline-flex; align-items: center; gap: 5px; margin-right: 7px; font-size: 11px; color: var(--dti-caption); }

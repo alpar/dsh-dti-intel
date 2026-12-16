@@ -52,6 +52,8 @@ const RETRIEVAL_TOOLS = [
  *   - the verifier re-checks sources, so it keeps retrieval but not the broad aggregators;
  *   - the analyst is forbidden from fetching data ("不得取数"), so it gets no web tool;
  *   - both writers only compose from `analysis.json` / `verified_items.json`.
+ *   - the painter only draws SVGs for a finished pictorial and reports back, so
+ *     it gets the file+message face without retrieval, like the writers.
  */
 export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>> = Object.freeze({
   'dti-collector-cn': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
@@ -68,6 +70,7 @@ export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]
   'dti-analyst': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
   'dti-daily-writer': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
   'dti-research-writer': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
+  'dti-painter': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
 })
 
 const ROLE_SET: ReadonlySet<string> = new Set(DTI_ROLE_PRESET_IDS)

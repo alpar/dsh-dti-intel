@@ -11,6 +11,7 @@ import { writeAgent, writeRun, writeWave } from './run-record.js'
 import { notConfigured } from '../errors.js'
 import { digestLongMessage, ERROR_DIGEST_TRIGGER } from '../reports/error-digest.js'
 import { isObjectLike } from '../../shared/guards.js'
+import { latestRunTreeEventAt, type SessionsLike } from './run-role-backfill.js'
 export { isObjectLike, messageOf } from '../../shared/guards.js'
 
 const pad = (value: unknown): string => String(value).padStart(2, '0')
@@ -518,4 +519,63 @@ export async function writeTerminalRun(runRoot: unknown, record: SessionRunRecor
     await writeWave(runRoot, runId, { wave: 1, status, roles: ['main'] })
     await writeAgent(runRoot, runId, { wave: 1, role: 'main', status })
   } catch { /* a recording failure must not erase the task result */ }
+}
+
+/** What the main session is told once the wall-clock budget is spent. */
+export function overrunNudgeText(minutes: number): string {
+  return '【运行时效催办】本轮已超过最长运行时间（' + minutes + ' 分钟）。请立即提速收口：'
+    + '① 用 send_message 逐一催办仍在工作的子智能体，要求它们马上回传已有结果或阶段性结论，不再扩大检索或开新方向；'
+    + '② 对尚未回传的子任务，按已拿到的结果收口，缺口就标注缺口，不再等待补齐；'
+    + '③ 主会话优先完成主报告并写到指定落盘路径，再补可选项；不要启动新的子代理或新任务。'
+}
+
+/**
+ * Steer the running main session with the overrun nudge. `mode: 'steer'`
+ * delivers the text at the agent's next step without ending the turn.
+ * Best-effort: a failed nudge must never fail the run.
+ */
+export function sendOverrunNudge(
+  sessionController: SessionControllerLike,
+  request: { requestId: string; sessionId: string; minutes: number; signal: AbortSignal; timeZone?: unknown },
+): void {
+  const sessionId = String(request.sessionId || '')
+  if (sessionId.length === 0) return
+  try {
+    void Promise.resolve(sessionController.prompt({
+      requestId: request.requestId,
+      sessionId,
+      mode: 'steer',
+      content: [{ type: 'text', text: overrunNudgeText(request.minutes) }],
+      clientTimeZone: String(request.timeZone || 'Asia/Shanghai'),
+    }, request.signal)).catch(() => { /* best-effort */ })
+  } catch { /* best-effort */ }
+}
+
+/**
+ * Poll the run's session tree for the newest persisted event and re-arm the
+ * idle deadline on progress. Returns a stop function; polling never throws.
+ */
+export function startProgressWatch(options: {
+  sessions: SessionsLike | undefined
+  sessionId: string
+  idleMinutes: number
+  armIdle: () => void
+}): () => void {
+  if (options.idleMinutes <= 0) return () => {}
+  let seen = 0
+  let busy = false
+  const poll = async (): Promise<void> => {
+    if (busy) return
+    busy = true
+    try {
+      const latest = await latestRunTreeEventAt(options.sessions, options.sessionId)
+      if (latest > seen) { seen = latest; options.armIdle() }
+    } catch { /* progress polling is best-effort */ }
+    finally { busy = false }
+  }
+  const period = Math.max(25, Math.min(30_000, Math.floor(options.idleMinutes * 60_000 / 3)))
+  const timer = setInterval(() => { void poll() }, period)
+  if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
+  void poll()
+  return () => { clearInterval(timer) }
 }

@@ -38,7 +38,7 @@ export const REPORT_FORM_RULES: readonly string[] = [
 /** Output requirements per task class. Generic guidance, never overrides the order. */
 export const TASK_GUIDANCE: Readonly<Record<string, string>> = {
   daily: '日报：先给当日要点，再按主题分节；每条标注来源与时间；末尾列信息缺口与明日关注。',
-  market: '行情：先给关键读数与口径，再解释异动；数值必须带采集时间。',
+  pictorial: '画报：卡片式绘本版式——刊头、正文内容区、画师插画与落款；内容成稿后派画师（painter）排版配图，每节配一幅 SVG 插画，内容区随正文自然加长；不套新闻条目与数据表格式。',
   weekly: '周报：先给本周结论，再按主题展开关键进展；标注来源与时间，末尾列下周跟踪项。',
   monthly: '月度：先给本月结论与跨月趋势，再给统计口径与数据质量；趋势必须有脚本计算的数字支撑，缺口如实列出。',
   research: '研究：先给结论与风险，再给证据、假设与验证路径；区分已证实与未证实。',
@@ -314,7 +314,7 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   lines.push('- 这是无人值守运行：禁止 ask_user_question、禁止等待审批、禁止在会话工作区之外写文件或提权。')
   lines.push(ROLE_LINE)
   lines.push('- 墙钟预算覆盖整棵运行子树；预算过半后优先完成主交付，剩余时间再补图表/可选材料，不要为可选图表或对账耗尽预算。')
-  lines.push('- 预算判断只以宿主时钟为准：本 prompt 的「当前时间」是起点，「最晚结束」是硬截止；不要用步数、等待次数或工具耗时估算。每次决定「继续等待 / 收口 / 改用网页口径」前，先调用 get_local_datetime，用当前时间与最晚结束计算剩余时间；剩余时间足够就继续等数据，不够才收口。')
+  lines.push('- 预算判断只以宿主时钟为准：本 prompt 的「当前时间」是起点，「最晚结束」是预算上限（超出会记超时提醒，不会中止或直接判失败）；不要用步数、等待次数或工具耗时估算。每次决定「继续等待 / 收口 / 改用网页口径」前，先调用 get_local_datetime，用当前时间与最晚结束计算剩余时间；剩余时间足够就继续等数据，不够才收口。')
   lines.push('- 等待子 Agent 用 wait_for_agents；不要用 bash sleep 代替等待，它会阻塞回传处理，也不会让子 Agent 更快收敛。')
   // Tool output is the single largest thing that rides in history: the pruner only
   // fires at compaction pressure, which a 1M-token window rarely reaches, so every

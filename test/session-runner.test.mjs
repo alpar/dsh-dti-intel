@@ -553,3 +553,268 @@ test('subagent-role recorded failures are reconciled into the run record', async
     assert.equal(existsSync(join(errDir, 'kid-1.jsonl')), false, 'merged error file is consumed')
   } finally { rmSync(root, { recursive: true, force: true }); rmSync(wsDir, { recursive: true, force: true }) }
 })
+
+test('a lead blocked waiting on a subagent is not counted as an idle run', async () => {
+  // Regression: arming the idle deadline only at turn boundaries counted a
+  // healthy delegation as a hang. The lead sits inside `wait_agent()` while its
+  // children work, so a run whose child events are the only sign of progress
+  // was sealed as idle_timeout, truncating the recorded roles.
+  const root = mkdtempSync(join(tmpdir(), 'dti-idle-delegation-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-idle-ws-'))
+  mkdirSync(join(wsDir, 'reports'), { recursive: true })
+  writeFileSync(join(wsDir, 'reports', '2026-12-15-daily.md'), '# report\n', 'utf8')
+  let ticker
+  try {
+    const { ctx, emit } = fakeContext()
+    const completed = [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }]
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-lead' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent: {
+          id: 'session-lead',
+          session: { seq: 1, snapshotEvents: () => completed },
+          // The lead is "blocked in wait_agent": nothing it does for 1.5s.
+          whenIdle: async () => { await new Promise(resolve => setTimeout(resolve, 2000)) },
+        } }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+    }
+    ctx.get = key => services[key]
+    // A 0.01-minute idle deadline (600ms) is shorter than the lead's 2s of
+    // silence, so only the child's events can keep the run alive.
+    const childSession = { id: 'kid-1', parentSession: 'session-lead', agentPreset: 'dti-verifier' }
+    ticker = setInterval(() => { emit(childSession, { type: 'step/start', time: Date.now() }) }, 150)
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-idle', title: '委派任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+      limits: { runTimeoutMinutes: 60, idleTimeoutMinutes: 0.01 },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.notEqual(record.status, 'failed', 'child progress must keep the run alive')
+    assert.doesNotMatch(String(record.message || ''), /空闲超时/)
+    assert.ok(!(record.errors || []).some(item => item.code === 'IDLE_TIMEOUT'), 'no idle timeout may be recorded')
+  } finally {
+    if (ticker !== undefined) clearInterval(ticker)
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})
+
+test('session-tree progress keeps a run alive after its event subscription goes quiet', async () => {
+  // Regression: a live run lost `session/event` delivery while its sessions
+  // kept appending to the session log. With only the delivered events to
+  // re-arm the idle deadline, the runner sealed a healthy run as idle_timeout.
+  // The poller reads the newest persisted event from the session tree and must
+  // keep the idle deadline alive even when no event is delivered.
+  const root = mkdtempSync(join(tmpdir(), 'dti-idle-tree-progress-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-idle-tree-ws-'))
+  mkdirSync(join(wsDir, 'reports'), { recursive: true })
+  let ticker
+  try {
+    const { ctx } = fakeContext()
+    let lastEventAt = Date.now()
+    const session = {
+      id: 'session-1',
+      snapshotEvents: () => [
+        { type: 'turn/start', time: lastEventAt - 1000 },
+        { type: 'step/start', time: lastEventAt },
+        { type: 'turn/end', time: lastEventAt + 1, data: { reason: { kind: 'completed' } } },
+      ],
+    }
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-1' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent: {
+          id: 'session-1',
+          session,
+          whenIdle: async () => {
+            await new Promise(resolve => setTimeout(resolve, 1800))
+            writeFileSync(join(wsDir, 'reports', '2026-12-16-daily.md'), '# report\n', 'utf8')
+          },
+        } }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+      sessions: {
+        list: async () => [{ sessionId: 'session-1' }],
+        get: id => (id === 'session-1' ? session : undefined),
+      },
+    }
+    ctx.get = key => services[key]
+    // Simulate the lost subscription: no `emit` calls at all. The session log
+    // keeps moving, visible only through `sessions.list/get`.
+    ticker = setInterval(() => { lastEventAt = Date.now() }, 100)
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-tree-idle', title: '委派任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+      limits: { runTimeoutMinutes: 60, idleTimeoutMinutes: 0.01 },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.notEqual(record.status, 'failed', 'persisted session progress must keep the run alive')
+    assert.doesNotMatch(String(record.message || ''), /空闲超时/)
+    assert.ok(!(record.errors || []).some(item => item.code === 'IDLE_TIMEOUT'), 'no idle timeout may be recorded')
+  } finally {
+    if (ticker !== undefined) clearInterval(ticker)
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})
+
+test('roles whose events land after the run settles are backfilled from the session tree', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-role-backfill-'))
+  try {
+    const { ctx } = fakeContext()
+    const completed = [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }]
+    // The lead's own listener never sees the child's events: they are only
+    // discoverable through the session index, which is the post-settle path.
+    const child = {
+      id: 'kid-late',
+      agentPreset: 'dti-verifier',
+      snapshotEvents: () => [
+        { type: 'turn/start', time: 1_000 },
+        { type: 'step/start', time: 1_100 },
+        { type: 'tool/call', time: 1_200 },
+        { type: 'turn/end', time: 1_500 },
+      ],
+    }
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-lead' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent: {
+          id: 'session-lead',
+          session: { seq: 1, snapshotEvents: () => completed },
+          whenIdle: async () => {},
+        } }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: '/tmp/w' }],
+        get: () => ({ id: 'ws-1', title: 'W', path: '/tmp/w' }),
+      },
+      sessions: {
+        list: async () => [{ sessionId: 'session-lead' }, { sessionId: 'kid-late', parentSessionId: 'session-lead' }],
+        get: id => (id === 'kid-late' ? child : { id: 'session-lead', snapshotEvents: () => completed }),
+      },
+    }
+    ctx.get = key => services[key]
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-backfill', title: '补全任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: root, trigger: 'manual' })
+    const roles = (record.roleMetrics || []).map(row => row.role)
+    assert.ok(roles.includes('dti-verifier'), 'a role that only appears in the tree must still be recorded')
+    const verifier = record.roleMetrics.find(row => row.role === 'dti-verifier')
+    assert.equal(verifier.steps, 1)
+    assert.equal(verifier.toolCalls, 1)
+    assert.ok(verifier.wallMs > 0)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('exceeding the longest runtime steers the lead to hurry instead of failing', async () => {
+  // Product rule: 最长运行时间 is a budget, not a verdict. A run that overshoots
+  // the wall-clock limit but then finishes its turn and writes its report must
+  // still be recorded as succeeded, with the overrun kept as a warning entry.
+  const root = mkdtempSync(join(tmpdir(), 'dti-wall-overrun-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-wall-ws-'))
+  mkdirSync(join(wsDir, 'reports'), { recursive: true })
+  try {
+    const { ctx } = fakeContext()
+    const completed = [{ type: 'turn/end', time: 2000, data: { reason: { kind: 'completed' } } }]
+    const requests = []
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-1' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent: {
+          id: 'session-1',
+          session: { seq: 1, snapshotEvents: () => completed },
+          whenIdle: async () => {
+            await new Promise(resolve => setTimeout(resolve, 1500))
+            writeFileSync(join(wsDir, 'reports', '2026-12-16-daily.md'), '# report\n', 'utf8')
+          },
+        } }),
+        prompt: async (request, signal) => { signal.throwIfAborted(); requests.push(request); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+      sessions: undefined,
+    }
+    ctx.get = key => services[key]
+    const record = await runTaskInNewSession(ctx, {
+      id: 't-overrun', title: '长任务', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+      // 0.01 minute = 600ms, shorter than the 1.5s turn; the wall-clock deadline
+      // fires first and must not cut the turn short.
+      limits: { runTimeoutMinutes: 0.01, idleTimeoutMinutes: 1 },
+    }, { runRoot: root, trigger: 'manual' })
+    assert.equal(record.status, 'succeeded', 'a late but completed turn with its report is still a success')
+    const nudge = requests.find(request => request.mode === 'steer')
+    assert.ok(nudge, 'the overrun must steer the main session instead of stopping the run')
+    const nudgeText = nudge.content.map(part => part.text || '').join('')
+    assert.match(nudgeText, /最长运行时间/, 'the nudge names the exceeded budget')
+    assert.match(nudgeText, /催办/, 'the nudge asks the lead to chase its subagents')
+    assert.match(nudgeText, /send_message/, 'the nudge says how to chase them')
+    assert.equal(requests.length, 2, 'initial prompt plus one nudge')
+    const overrun = (record.errors || []).find(item => item.code === 'RUN_TIMEOUT')
+    assert.ok(overrun, 'the overrun must still be recorded')
+    assert.equal(overrun.severity, 'warn', 'the overrun is a warning, not a failure')
+    assert.ok(!(record.errors || []).some(item => item.code === 'NO_ARTIFACT'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})
+
+test('the idle watchdog still ends a hung run after the wall-clock overrun fires', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-wall-then-idle-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-wall-idle-ws-'))
+  const never = new Promise(() => {})
+  try {
+    const { ctx } = fakeContext()
+    const completed = [{ type: 'turn/end', time: 2000, data: { reason: { kind: 'completed' } } }]
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-1' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent: {
+          id: 'session-1',
+          session: { seq: 1, snapshotEvents: () => completed },
+          whenIdle: () => never,
+        } }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+      sessions: undefined,
+    }
+    ctx.get = key => services[key]
+    const record = await Promise.race([
+      runTaskInNewSession(ctx, {
+        id: 't-hung', title: '挂死任务', instruction: 'x', category: 'daily',
+        workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+        // The wall-clock deadline (300ms) fires before the idle deadline (600ms).
+        limits: { runTimeoutMinutes: 0.005, idleTimeoutMinutes: 0.01 },
+      }, { runRoot: root, trigger: 'manual' }),
+      new Promise(resolve => setTimeout(() => resolve('HUNG'), 5000)),
+    ])
+    assert.notEqual(record, 'HUNG', 'the idle watchdog must still fire after a wall-clock overrun')
+    assert.equal(record.status, 'failed')
+    assert.ok((record.errors || []).some(item => item.code === 'IDLE_TIMEOUT'), 'idle timeout must end the hung run')
+    assert.ok((record.errors || []).some(item => item.code === 'RUN_TIMEOUT' && item.severity === 'warn'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})

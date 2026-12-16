@@ -49,10 +49,10 @@ npm run rubric         # 质量评分
 | `src/plugin-page/service/` | 页面接口的业务逻辑 |
 | `templates/` | 内置任务模板资产（构建复制到 `lib/automation/templates`） |
 | `pipeline/` | 角色复制进工作区 `tools/` 的 Python 规范脚本与 `schemas/` |
-| `plugin-page/client-src/*.js` | 前端分片，顺序由 `manifest.js` 决定（不靠文件名排序）；单分片 ≤900 行，>600 行审视职责 |
+| `plugin-page/client-src/*.js` | 前端分片，顺序由 `manifest.js` 决定（不靠文件名排序）；单分片 ≤900 行 |
 | `config-ui/` | 插件设置卡（另一套界面） |
 | `preset/` | agent 预设与人设 |
-| `docs/` | 现行规范与复盘；索引见 `docs/README.md`，历史方案在 `docs/archive/` |
+| `docs/` | 现行规范与复盘；索引见 `docs/README.md` |
 
 ## 改前端时
 
@@ -62,7 +62,7 @@ npm run rubric         # 质量评分
 
 ## 改后端时
 
-- 单文件 ≤900 行；>600 行时审视是否混了多个职责。拆分判据是单一职责（一个模块一个变更理由），不是行数——别为凑行数删注释或硬切（参考 `occurrence.ts`、`report-derived.ts`、`run-watchdog.ts`）。
+- 单文件 ≤900 行；拆分判据是单一职责（一个模块一个变更理由），不是行数——别为凑行数删注释或硬切（参考 `occurrence.ts`、`report-derived.ts`、`run-watchdog.ts`）。
 - 新模块先按 `docs/layout.md` 归入已有职责域；兼容 shim 只为宿主入口保留，测试不依赖旧路径。
 - 运行状态语义：先证明回合终态，再核验产物；`NO_ARTIFACT` 必须告警。
 - 调度：`owner-lease` 单写者、调度点 claim-first、占点前过就绪门。

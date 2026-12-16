@@ -6,7 +6,7 @@ __pycache__/
 *.pyc
 *.tgz
 .DS_Store
-runs/
+/runs/
 
 # Local-only credentials or state
 .env

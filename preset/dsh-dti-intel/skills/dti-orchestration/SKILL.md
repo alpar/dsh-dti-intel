@@ -20,6 +20,7 @@ description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本
 第二波：verifier，依赖两路候选**且采集回执已达到条数门槛**（日报 15 条，周报/月报按模板下限）。未达到时先继续补采，不在半批候选上启动 verifier；补采完成后只派一次 verifier，一次传入全部批次。
 第三波：analyst，依赖 verified_items。
 第四波并行：daily-writer、research-writer，依赖 analysis。
+第五波（仅画报类任务，分类 pictorial 才派）：painter，依赖定稿的报告正文。画师只产插画 SVG 与排版说明，不改 md；主会话按画师回传的占位→文件映射把图片引用合并进报告并落盘，合并完成才进入收口。其余任务类型没有本波。
 收口：Lead 验收与发布。
 
 ## 4. 结算对账

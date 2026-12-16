@@ -9,20 +9,20 @@ const PATCH = join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml')
 
 async function readPatch() { return await readFile(PATCH, 'utf8') }
 
-test('declares seven presets', async () => {
+test('declares eight presets', async () => {
   const text = await readPatch()
   const ids = [...text.matchAll(/^        id: (dti-[a-z-]+|dsh-dti-intel)$/gm)].map(m => m[1])
-  assert.equal(new Set(ids).size, 7)
-  for (const id of ['dsh-dti-intel','dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+  assert.equal(new Set(ids).size, 8)
+  for (const id of ['dsh-dti-intel','dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer','dti-painter']) {
     assert.ok(ids.includes(id), 'missing preset ' + id)
   }
 })
 
-test('main preset has six dedicated spawn tools', async () => {
+test('main preset has seven dedicated spawn tools', async () => {
   const text = await readPatch()
   const tools = [...text.matchAll(/toolName: (subagent_dti_[a-z_]+)/g)].map(m => m[1])
-  assert.equal(new Set(tools).size, 6)
-  for (const tool of ['subagent_dti_collector_cn','subagent_dti_collector_en','subagent_dti_verifier','subagent_dti_analyst','subagent_dti_daily_writer','subagent_dti_research_writer']) {
+  assert.equal(new Set(tools).size, 7)
+  for (const tool of ['subagent_dti_collector_cn','subagent_dti_collector_en','subagent_dti_verifier','subagent_dti_analyst','subagent_dti_daily_writer','subagent_dti_research_writer','subagent_dti_painter']) {
     assert.ok(tools.includes(tool), 'missing spawn tool ' + tool)
   }
 })
@@ -30,7 +30,7 @@ test('main preset has six dedicated spawn tools', async () => {
 test('role presets isolate a private skill registry; the main preset keeps the global one', async () => {
   const text = await readPatch()
   const blocks = text.split(/^    - id: preset-/m).slice(1)
-  assert.equal(blocks.length, 7)
+  assert.equal(blocks.length, 8)
   for (const block of blocks) {
     const id = block.split('\n')[0].trim()
     assert.ok(block.includes("name: '@deepseek-ai/dsh-persona'"), 'missing persona')
@@ -70,7 +70,7 @@ test('order does not decide visibility; the roster filter does', async () => {
   // filter in lib/index.js, so that is what this test pins.
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   const rows = [...patch.matchAll(/id: (dti-[\w-]+)\n\s+name: [^\n]+\n\s+description: [^\n]+\n\s+order: (-?\d+)/g)]
-  assert.equal(rows.length, 6, 'expected six internal roles, got ' + rows.length)
+  assert.equal(rows.length, 7, 'expected seven internal roles, got ' + rows.length)
   for (const [, id] of rows) {
     assert.ok(patch.includes('id: ' + id + '\n'), id + ' must stay declared so spawn resolves it')
   }
@@ -84,7 +84,8 @@ test('every internal role is still reachable through an agentPreset pointer', as
   const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
   // A role that is registered but never pointed at is dead weight; one that is
   // pointed at but not registered fails at spawn time.
-  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+  const { INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
+  for (const id of INTERNAL_ROLE_PRESET_IDS) {
     assert.ok(patch.includes('id: ' + id), 'role not registered: ' + id)
     assert.ok(patch.includes('agentPreset: ' + id), 'role not wired to a spawn tool: ' + id)
   }
@@ -109,14 +110,15 @@ test('every internal role documents that it is delegated, not hand-picked', asyn
   // ("tool-subagent: persona is no longer supported"), so a role must stay a
   // registered preset. The description is the only place left to tell the user
   // they should not open it by hand.
-  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']) {
+  const { INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
+  for (const id of INTERNAL_ROLE_PRESET_IDS) {
     const block = new RegExp('id: ' + id + '\\n\\s+name: [^\\n]+\\n\\s+description: ([^\\n]+)').exec(patch)
     assert.ok(block, 'role description missing: ' + id)
     assert.ok(/委派|由.*调用|内部/.test(block[1]), id + ' description must say it is delegated: ' + block[1])
   }
 })
 
-test('roster filter hides exactly the six delegated roles', async () => {
+test('roster filter hides exactly the delegated roles', async () => {
   const { filterPresetRoster, INTERNAL_ROLE_PRESET_IDS } = await import('../lib/index.js')
   const roster = {
     presets: [
@@ -130,7 +132,7 @@ test('roster filter hides exactly the six delegated roles', async () => {
   const ids = out.presets.map(r => r.id)
   assert.deepEqual(ids, ['dsh-dti-intel', 'standard', 'ptc'])
   // The caller's array must not be mutated: the registry still owns it.
-  assert.equal(roster.presets.length, 9)
+  assert.equal(roster.presets.length, 10)
 })
 
 test('roster filter passes unknown shapes through untouched', async () => {
@@ -149,7 +151,7 @@ test('every internal id in the filter is a declared preset', async () => {
   for (const id of INTERNAL_ROLE_PRESET_IDS) {
     assert.ok(patch.includes('id: ' + id + '\n'), id + ' must stay declared so spawn resolves it')
   }
-  assert.equal(INTERNAL_ROLE_PRESET_IDS.length, 6)
+  assert.equal(INTERNAL_ROLE_PRESET_IDS.length, 7)
 })
 
 test('patch JS expressions evaluate without a require binding', async () => {
