@@ -72,7 +72,6 @@ export interface TaskRow {
   sourceBuiltinId?: unknown
   trigger?: unknown
   ownSchedule?: boolean
-  carrierId?: unknown
 }
 
 /**

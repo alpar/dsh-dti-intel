@@ -142,9 +142,11 @@ function weaveArts(blocks: PictorialBlock[]): { order: PictorialBlock[]; attache
   const leftover: PictorialBlock[] = []
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i]
-    if (block.kind === 'art' && consumed.has(i)) continue
+    if (block.kind === 'art') {
+      if (!consumed.has(i)) leftover.push(block)
+      continue
+    }
     order.push(block)
-    if (block.kind === 'art') leftover.push(block)
   }
   // Unmatched arts keep the wrap guarantee: before the final paragraph.
   if (leftover.length > 0) {

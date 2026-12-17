@@ -75,7 +75,6 @@ export interface ResolvedTask {
     limits: TaskLimits | undefined;
     effectiveLimits: TaskLimits;
     notifications: NotificationSettings;
-    carrierId: string;
     createdAt: string;
     updatedAt: string;
     context?: string;
@@ -139,7 +138,6 @@ export interface CopyTask {
         limits: unknown;
         notifications: unknown;
     };
-    carrierId: string;
     trigger?: TaskTrigger;
     ownSchedule?: boolean;
     category?: string;

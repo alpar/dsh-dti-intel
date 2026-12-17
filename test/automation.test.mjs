@@ -145,7 +145,7 @@ test('own scheduler is registered through ctx.effect and stops when disposed', (
   }
   const effects = []
   ctx.effect = (fn, label) => { effects.push({ label, cleanup: fn() }) }
-  apply(ctx, { ...config, useOwnScheduler: true })
+  apply(ctx, config)
   const schedulerEffect = effects.find(entry => entry.label === 'dti-scheduler')
   assert.ok(schedulerEffect, 'scheduler.start must be registered through ctx.effect')
   assert.ok(logs.some(line => line.includes('scheduler_started')))

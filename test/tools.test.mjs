@@ -178,7 +178,6 @@ test('dti_task_create/list use the local task table, never the host schedule', a
     defaultCwd: dir,
     timezone: 'Asia/Shanghai',
     locale: 'zh',
-    useOwnScheduler: false,
     schedulerIntervalMs: 60000,
     schedulerLeaseMs: 1800000,
     subagentProvider: '',

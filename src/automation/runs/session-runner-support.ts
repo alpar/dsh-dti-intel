@@ -65,7 +65,6 @@ export interface TaskRecord {
 export function schedulerTaskView(task: Record<string, unknown>, lastFiredAt?: unknown): Record<string, unknown> {
   return {
     id: task.id,
-    carrierId: task.carrierId,
     state: task.state,
     createdAt: task.createdAt,
     trigger: task.trigger,

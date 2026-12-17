@@ -49,7 +49,6 @@ export interface AutomationConfig {
   legacyTaskFile?: string
   timezone?: string
   locale?: string
-  useOwnScheduler?: boolean
   schedulerIntervalMs?: number
   schedulerLeaseMs?: number
   subagentProvider?: string

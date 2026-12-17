@@ -14,7 +14,6 @@ export interface TaskRow {
     sourceBuiltinId?: unknown;
     trigger?: unknown;
     ownSchedule?: boolean;
-    carrierId?: unknown;
 }
 /**
  * The table this store reads and writes. Structural so the store never imports

@@ -104,7 +104,6 @@ export interface ResolvedTask {
   limits: TaskLimits | undefined
   effectiveLimits: TaskLimits
   notifications: NotificationSettings
-  carrierId: string
   createdAt: string
   updatedAt: string
   context?: string
@@ -172,7 +171,6 @@ export interface CopyTask {
     limits: unknown
     notifications: unknown
   }
-  carrierId: string
   trigger?: TaskTrigger
   ownSchedule?: boolean
   category?: string
@@ -349,7 +347,6 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
     limits: pinnedLimits,
     effectiveLimits: limits,
     notifications,
-    carrierId: String(s.carrierId ?? ''),
     createdAt: String(s.createdAt ?? ''),
     updatedAt: String(s.updatedAt ?? ''),
     // The background section belongs to the same precedence chain as every
@@ -430,6 +427,5 @@ export function copyAsMine(resolved: CopySource, id?: unknown): CopyTask {
       limits: resolved.limits,
       notifications: clone(resolved.notifications),
     },
-    carrierId: '',
   }
 }

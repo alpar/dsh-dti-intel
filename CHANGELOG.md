@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.8.0] - 2026-12-17
+
+运行时可维护性、兼容退场与画报体积上限。
+
+**运行器与启动入口按职责收薄。** `session-runner.ts` 的事件订阅、会话血缘、角色累计、指标转换与终态写失败告警外提到 `runs/run-observability.ts`，`finalizeRun` 的四步顺序不变；启动时的遗留运行结算与会话指针修复外提到 `runs/startup-repair.ts`，通过注入的运行表和会话根目录覆盖有 turn/end 证据、无证据、死指针与 skipped_overlap。两个模块都有行为/结构守卫。
+
+**兼容退场完成。** 只读审计真实 `dti_automation`（16 条任务）、旧 `ddi_automation`（13 条）及备份域（13 条）均无非空 `carrierId`，各 profile 无显式 `useOwnScheduler:false`，生产 carrier 映射恒空。据此删除 `carrierId` 的任务解析/复制/调度视图读写、dual-write 比较分支与 `useOwnScheduler` 开关，调度器统一为 own 模式；`docs/deprecations.md` 记录了审计与移除依据。
+
+**preset 与画报。** 8 个 preset 的公共必需段与 7 个委派角色的 guard/记录器/隔离技能段有一致性守卫。画报修复未匹配段落的图片在 `order` 与 `leftover` 中重复输出的问题；实测 0/1/2/3/5 张 2MB 图的 HTML 为 0.23/2.89/5.56/8.23/13.56MiB，因此设置所有内联 data URI 合计 6MiB 预算，超出保留原引用，最终 HTML 保持在预算加页面 chrome 的上限内。
+
 ## [1.7.0] - 2026-12-17
 
 正确性修复、契约清理与运行护栏的第一批集中落地。

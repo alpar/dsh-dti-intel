@@ -18,6 +18,29 @@ test('declares eight presets', async () => {
   }
 })
 
+test('preset blocks keep their required plugin sections exactly once', async () => {
+  const text = await readPatch()
+  const blocks = text.split(/^    - id: preset-/m).slice(1)
+  assert.equal(blocks.length, 8)
+  const common = [
+    'persona',
+    'agent-instructions',
+    'compaction',
+    'tool-subagent-control',
+  ]
+  // The user-facing lead keeps the global skill registry and is not a guarded
+  // leaf role. Every delegated role additionally mounts the tool guard, error
+  // recorder and isolated skill scope.
+  const delegated = ['dti-tool-guard', 'dti-run-error-recorder', 'dti-skill-scope']
+  for (const block of blocks) {
+    const id = block.split('\n')[0].trim()
+    for (const section of [...common, ...(id === 'dsh-dti-intel' ? [] : delegated)]) {
+      const matches = block.match(new RegExp('^          - id: ' + section + '$', 'gm')) || []
+      assert.equal(matches.length, 1, `${id} must declare exactly one ${section} section, found ${matches.length}`)
+    }
+  }
+})
+
 test('main preset has seven dedicated spawn tools', async () => {
   const text = await readPatch()
   const tools = [...text.matchAll(/toolName: (subagent_dti_[a-z_]+)/g)].map(m => m[1])

@@ -1,58 +1,25 @@
 /**
- * DTI own-scheduler core (refactor S6).
+ * DTI scheduler core (own mode only).
  *
- * `tick()` is one pass over the injected DTI task table.
+ * `tick()` is one pass over the injected DTI task table. The host-carrier
+ * comparison seam was retired after real-install audits found no dependency:
+ * a due task is always handed to `runTask`. Two guards keep the
+ * "自建调度漏跑/重复跑" promise:
+ *   1. `state.ticking` — an overlapping tick is skipped.
+ *   2. `state.leases` — a task with a live run lease is not fired again until
+ *      the run settles or the lease goes stale after `leaseMs`.
  *
- * DTI owns scheduling by default (`src/automation/index.ts` declares
- * `useOwnScheduler` with `.default(true)`). The dual-write comparison below is
- * the path taken when a host explicitly sets it to `false`: the host schedule
- * service then keeps firing runs and this module only *observes*, recomputing
- * the next fire instant from the DTI trigger (schedule-calc.js) and comparing it
- * against the host carrier's `scheduledAt`, logging `trigger_mismatch` on
- * divergence.
- *
- * This paragraph used to claim dual-write was the DEFAULT ("default,
- * `useOwnScheduler:false`"), which contradicted the schema default and would
- * send a reader looking for an observation-only mode that production never
- * takes. When the comparison below runs, the result is informational only.
- *
- * The E0 probe (docs/dti-probe.md) proved the host entry carries no
- * `nextFireAt`/`carrierNextFireAt`; the only comparable truth is `scheduledAt`
- * (the host's next fire) plus `lastDelivery`. So the comparison here is
- * DTI-computed next-fire vs host `scheduledAt`, never a fiction field.
- *
- * In own mode (`useOwnScheduler:true`) a due task is handed to `runTask`. Two
- * re-entrancy guards keep the risk-register promise ("自建调度漏跑/重复跑"):
- *   1. `state.ticking` — a second `tick()` while one is mid-flight is skipped,
- *      so overlapping timer ticks can never double-scan or double-fire.
- *   2. `state.leases` (a persisted `runningRunId` lease per task) — a task that
- *      already has a live run lease is not fired again until the run settles or
- *      the lease goes stale after `leaseMs` (crash recovery). The lease is
- *      written before `runTask` and cleared after, so a process restart cannot
- *      silently re-run an in-flight task.
- *
- * Everything is injected, so the module stays free of DSH imports and is
- * testable with plain functions:
- *   listTasks()    -> Promise<Task[]>      each { id, trigger?, carrierId?, state?, createdAt?, lastFiredAt? }
- *   listCarriers() -> Promise<Carrier[]>   host schedule list items { id, scheduledAt?, ... }
- *   nextFireAt(trigger, from) -> Date|null (schedule-calc)
- *   isDue(trigger, lastFiredAt, now) -> boolean (schedule-calc)
- *   log(level, message, detail) -> void
- *   now() -> Date
- *   runTask?(task, ctx) -> Promise<record>  only used in own mode
- *   mode         'dual-write' | 'own'
- *   state        { lastFiredAt:{[id]:iso}, leases:{[id]:{runId,startedAt}} } — mutable, reused
- *   onStateChange?(state) -> Promise        persist scheduler.json
- *   intervalMs / leaseMs                    timer cadence / stale-lease TTL
+ * Everything is injected, so the module stays free of DSH imports and testable
+ * with plain functions: listTasks, nextFireAt, isDue, log, now, runTask,
+ * onStateChange, intervalMs, leaseMs, optional ownership/onSkipped/onDispatchFailed.
  */
 import { dispatchPhaseOf, invalidInput } from '../errors.js'
 import { occurrenceKeyOf, scheduleVersionOf } from './occurrence.js'
 import { isObjectLike } from '../../shared/guards.js'
 
-export const MODE_DUAL_WRITE = 'dual-write'
 export const MODE_OWN = 'own'
 
-export type SchedulerMode = typeof MODE_DUAL_WRITE | typeof MODE_OWN
+export type SchedulerMode = typeof MODE_OWN
 
 const DEFAULT_INTERVAL_MS = 60_000
 const DEFAULT_LEASE_MS = 30 * 60 * 1000
@@ -61,7 +28,6 @@ const MAX_DISPATCH_ATTEMPTS = 3
 export interface SchedulerCounters {
   ticks: number
   skipped: number
-  mismatches: number
   fired: number
   due: number
   errors: number
@@ -118,12 +84,6 @@ export interface SchedulerStateInput {
   counters?: SchedulerCounters
 }
 
-export interface SchedulerCarrier {
-  [key: string]: unknown
-  id?: unknown
-  scheduledAt?: unknown
-}
-
 /** One tick's summary; the skipped early-return carries only the first fields. */
 export interface TickSummary {
   tickId: string | null
@@ -131,14 +91,10 @@ export interface TickSummary {
   skipped: boolean
   reason?: string
   scanned?: number
-  compared?: number
-  matched?: number
-  mismatched?: number
   due?: number
   fired?: number
   dispatchFailed?: number
   skippedRunning?: number
-  uncomparable?: number
   errors?: number
   startedAt?: string
   finishedAt?: string
@@ -151,14 +107,10 @@ interface TickSummaryInternal {
   mode: SchedulerMode
   skipped: boolean
   scanned: number
-  compared: number
-  matched: number
-  mismatched: number
   due: number
   fired: number
   dispatchFailed: number
   skippedRunning: number
-  uncomparable: number
   errors: number
   startedAt?: string
   finishedAt?: string
@@ -208,14 +160,12 @@ export interface RunTaskContext {
 /** Everything the scheduler consumes from its caller; all services are injected. */
 export interface SchedulerOptions {
   listTasks: () => unknown
-  listCarriers: () => unknown
   nextFireAt: (trigger: unknown, from: Date) => unknown
   isDue: (trigger: unknown, lastFiredAt: Date | null, now: Date) => unknown
   log?: (level: string, message: string, detail?: unknown) => void
   now?: () => Date
   runTask?: (task: unknown, context: RunTaskContext) => unknown
   isTaskBlocked?: (task: unknown) => unknown
-  mode?: unknown
   state?: SchedulerStateInput
   onStateChange?: (state: SchedulerState) => unknown
   intervalMs?: unknown
@@ -282,31 +232,30 @@ function normalizeState(input: SchedulerStateInput): SchedulerState {
   if (!state.dispatchFailures || typeof state.dispatchFailures !== 'object') state.dispatchFailures = {}
   if (typeof state.ticking !== 'boolean') state.ticking = false
   if (!state.counters || typeof state.counters !== 'object') {
-    state.counters = { ticks: 0, skipped: 0, mismatches: 0, fired: 0, due: 0, errors: 0, dispatchFailed: 0 }
+    state.counters = { ticks: 0, skipped: 0, fired: 0, due: 0, errors: 0, dispatchFailed: 0 }
   } else {
     const counters = state.counters as unknown as Record<string, unknown>
-    for (const key of ['ticks', 'skipped', 'mismatches', 'fired', 'due', 'errors', 'dispatchFailed']) {
+    for (const key of ['ticks', 'skipped', 'fired', 'due', 'errors', 'dispatchFailed']) {
       if (typeof counters[key] !== 'number') counters[key] = 0
     }
+    delete counters.mismatches
   }
   return state as unknown as SchedulerState
 }
 
 /**
- * Build a scheduler bound to the injected task/carrier/clock surface.
+ * Build a scheduler bound to the injected task/clock surface.
  * Returns { tick, status, start, stop, mode }.
  */
 export function createScheduler(options: SchedulerOptions = {} as SchedulerOptions): Scheduler {
   const {
     listTasks,
-    listCarriers,
     nextFireAt,
     isDue,
     log = () => {},
     now = () => new Date(),
     runTask,
     isTaskBlocked,
-    mode = MODE_DUAL_WRITE,
     state: stateInput = { lastFiredAt: {}, leases: {} },
     onStateChange,
     intervalMs = DEFAULT_INTERVAL_MS,
@@ -320,11 +269,10 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
   } = options
 
   if (typeof listTasks !== 'function') throw invalidInput('scheduler: listTasks() is required')
-  if (typeof listCarriers !== 'function') throw invalidInput('scheduler: listCarriers() is required')
   if (typeof nextFireAt !== 'function') throw invalidInput('scheduler: nextFireAt() is required')
   if (typeof isDue !== 'function') throw invalidInput('scheduler: isDue() is required')
 
-  const normalizedMode: SchedulerMode = mode === MODE_OWN ? MODE_OWN : MODE_DUAL_WRITE
+  const normalizedMode: SchedulerMode = MODE_OWN
   const state = normalizeState(stateInput)
   const leaseTtl = Number(leaseMs) > 0 ? Number(leaseMs) : DEFAULT_LEASE_MS
   const tickInterval = Number(intervalMs) > 0 ? Number(intervalMs) : DEFAULT_INTERVAL_MS
@@ -337,11 +285,6 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
   const referenceOf = (task: Record<string, unknown>): number | null =>
     asMs(firstDefined(state.lastFiredAt[String(task.id)], task.lastFiredAt, task.createdAt))
 
-  function carrierOf(task: Record<string, unknown>, carrierMap: Map<string, SchedulerCarrier>): SchedulerCarrier | undefined {
-    if (task.carrierId != null && carrierMap.has(String(task.carrierId))) return carrierMap.get(String(task.carrierId))
-    return undefined
-  }
-
   /** A tick's summary skeleton, before any task is scanned. */
   function makeTickSummary(startedAt: Date): TickSummaryInternal {
     return {
@@ -349,14 +292,10 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       mode: normalizedMode,
       skipped: false,
       scanned: 0,
-      compared: 0,
-      matched: 0,
-      mismatched: 0,
       due: 0,
       fired: 0,
       dispatchFailed: 0,
       skippedRunning: 0,
-      uncomparable: 0,
       errors: 0,
     }
   }
@@ -419,48 +358,28 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     return { tickId: null, skipped: true, reason: 'disabled' }
   }
 
-  /** Host schedule rows keyed by carrier id; the dual-write compare needs only this map. */
-  async function loadCarriers(): Promise<Map<string, SchedulerCarrier>> {
-    const carriers = await listCarriers()
-    const carrierMap = new Map<string, SchedulerCarrier>()
-    for (const carrier of Array.isArray(carriers) ? carriers : []) {
-      if (isObjectLike(carrier) && carrier.id != null) carrierMap.set(String(carrier.id), carrier)
-    }
-    return carrierMap
-  }
-
   /**
-   * Evaluate one task row: compare DTI's next fire against the host carrier's
-   * `scheduledAt` (the dual-write signal), then decide whether the occurrence is
-   * due. Returns the occurrence to fire, or undefined when this row is skipped,
-   * uncomparable, not due, or observed only (dual-write).
+   * Evaluate one task row and decide whether its occurrence is due. Returns the
+   * occurrence to fire, or undefined when this row is skipped or not due.
    *
    * Deliberately per-task rather than one "scan everything, then dispatch
-   * everything" pass: the `due`/`mismatches` counters are written here, and
-   * `onStateChange` snapshots the state mid-loop, so hoisting these increments
-   * ahead of the whole batch would change what a persisted snapshot contains.
+   * everything" pass: the `due` counter is written here, and `onStateChange`
+   * snapshots the state mid-loop, so hoisting increments ahead of the whole
+   * batch would change what a persisted snapshot contains.
    */
   async function evaluateTask(
     taskValue: unknown,
     summary: TickSummaryInternal,
-    carrierMap: Map<string, SchedulerCarrier>,
     nowDate: Date,
   ): Promise<DueTask | undefined> {
     const task: Record<string, unknown> = isObjectLike(taskValue) ? taskValue : {}
     if (!isObjectLike(taskValue) || task.id == null) return undefined
     summary.scanned += 1
     if (task.state === 'paused' || task.state === 'dormant') return undefined
-    if (!task.trigger || typeof task.trigger !== 'object') {
-      summary.uncomparable += 1
-      return undefined
-    }
+    if (!task.trigger || typeof task.trigger !== 'object') return undefined
     const reference = referenceOf(task)
-    if (reference == null) {
-      summary.uncomparable += 1
-      return undefined
-    }
+    if (reference == null) return undefined
 
-    /* ── dual-write comparison: DTI next fire vs host scheduledAt ── */
     let mine: unknown
     try {
       mine = nextFireAt(task.trigger, new Date(reference))
@@ -469,33 +388,6 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       log('warn', 'trigger_calc_failed', { taskId: String(task.id), message: String((isObjectLike(error) && error.message) || error) })
       return undefined
     }
-    const carrier = carrierOf(task, carrierMap)
-    const theirsRaw = carrier && carrier.scheduledAt != null ? carrier.scheduledAt : null
-    if (theirsRaw == null) {
-      // No host row to compare against (removed/paused carrier): not a
-      // mismatch, just not comparable this pass.
-      summary.uncomparable += 1
-    } else {
-      summary.compared += 1
-      const mineMs = asMs(mine)
-      const theirsMs = asMs(theirsRaw)
-      if (mineMs == null && theirsMs == null) {
-        summary.matched += 1
-      } else if (mineMs != null && mineMs === theirsMs) {
-        summary.matched += 1
-      } else {
-        summary.mismatched += 1
-        state.counters.mismatches += 1
-        log('warn', 'trigger_mismatch', {
-          taskId: String(task.id),
-          carrierId: task.carrierId == null ? null : String(task.carrierId),
-          mine: isoOf(mineMs),
-          theirs: isoOf(theirsRaw),
-          mode: normalizedMode,
-        })
-      }
-    }
-
     /* ── due evaluation; firing itself belongs to `fireDueTask` ── */
     const lastFiredRaw = firstDefined(state.lastFiredAt[String(task.id)], task.lastFiredAt, null)
     let due = false
@@ -515,12 +407,6 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     // Occurrence identity: one scheduled instant of one task.
     const scheduledFor = isoOf(asMs(mine)) ?? '';
     const occurrenceKey = occurrenceKeyOf(keyPrefix, String(task.id), scheduleVersionOf(task.trigger), scheduledFor);
-
-    if (normalizedMode !== MODE_OWN) {
-      // Dual-write: observe the due edge, but the host still owns the fire.
-      log('info', 'trigger_due_observed', { taskId: String(task.id) })
-      return undefined
-    }
 
     return { task, key: String(task.id), occurrenceKey, scheduledFor }
   }
@@ -749,10 +635,9 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     const summary = makeTickSummary(startedAt)
     try {
       const tasks = await listTasks()
-      const carrierMap = await loadCarriers()
       const nowDate = now()
       for (const taskValue of Array.isArray(tasks) ? tasks : []) {
-        const dueTask = await evaluateTask(taskValue, summary, carrierMap, nowDate)
+        const dueTask = await evaluateTask(taskValue, summary, nowDate)
         if (dueTask !== undefined) await fireDueTask(summary, dueTask, nowDate)
       }
       state.counters.ticks += 1

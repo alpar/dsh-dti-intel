@@ -108,7 +108,7 @@ test('resolveTask overlays builtin overrides and keeps runtime fields from stora
   assert.equal(resolved.instruction, '内置指令', 'un-overridden fields come from definition')
   assert.equal(resolved.state, 'paused', 'state is runtime, not overridable')
   assert.equal(resolved.origin, 'builtin')
-  assert.equal(resolved.carrierId, 'sch-1')
+  assert.equal('carrierId' in resolved, false, 'retired carrier pointer is not resolved')
   assert.equal(resolved.limits, undefined, 'default limits stay unpinned')
   assert.equal(resolved.effectiveLimits.runTimeoutMinutes, 60)
 })

@@ -295,11 +295,9 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     return servicePromise
   }
 
-  // ── S6 own scheduler (own mode; dual-write is the rollback seam) ───────────
-  // The local task table is the source of truth. `useOwnScheduler` defaults to
-  // true; false keeps the scheduler in observe-only dual-write mode, where
-  // tick() only recomputes next fire and logs divergence as `trigger_mismatch`.
-  // Nothing runs at apply() time — the task table is read lazily on first tick.
+  // ── S6 own scheduler ──────────────────────────────────────────────────────
+  // The local task table is the only source of truth. Nothing runs at apply()
+  // time — the task table is read lazily on the first tick.
   const schedulerState = {
     lastFiredAt: {} as Record<string, unknown>,
     leases: {} as Record<string, { runId?: unknown; startedAt?: unknown }>,
@@ -444,12 +442,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     profileKey: 'desktop',
   })
   const scheduler: Scheduler = createScheduler({
-    mode: resolved.useOwnScheduler === true ? 'own' : 'dual-write',
     listTasks: schedulerTasks,
-    // S7 removed the host carriers from the execution path. The legacy
-    // dual-write observation therefore has nothing to compare against; own
-    // mode (the default) is the real path.
-    listCarriers: async () => [],
     nextFireAt,
     isDue,
     log,
@@ -541,14 +534,12 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     },
   })
   try { ctx.dtiScheduler = scheduler } catch { /* host ctx may be read-only */ }
-  if (resolved.useOwnScheduler === true) {
-    const startScheduler = (): (() => void) => {
-      scheduler.start({ intervalMs: resolved.schedulerIntervalMs })
-      return () => { scheduler.stop() }
-    }
-    if (typeof ctx.effect === 'function') ctx.effect(startScheduler, 'dti-scheduler')
-    else startScheduler()
+  const startScheduler = (): (() => void) => {
+    scheduler.start({ intervalMs: resolved.schedulerIntervalMs })
+    return () => { scheduler.stop() }
   }
+  if (typeof ctx.effect === 'function') ctx.effect(startScheduler, 'dti-scheduler')
+  else startScheduler()
 
   return {
     importLegacyTasks: () => store.importLegacy(),
