@@ -271,7 +271,7 @@
       background: color-mix(in srgb, var(--cat-text, var(--dti-cat-daily-text)) 12%, var(--dti-card));
       color: var(--cat-text, var(--dti-cat-daily-text)); }
     .dti-task-row { display: grid; grid-template-columns: 24px 38px minmax(0,1.8fr) 168px 150px 120px;
-      align-items: center; gap: 14px; padding: 11px 16px; min-height: 57px;
+      align-items: center; gap: 14px; padding: 11px 16px; min-height: 0;
       position: relative;
       border-top: 0.5px solid var(--dti-line-soft);
       background: var(--dti-card); transition: background .15s; }
