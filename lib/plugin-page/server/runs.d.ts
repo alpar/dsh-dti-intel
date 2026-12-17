@@ -122,6 +122,16 @@ export interface RunSummary {
 }
 /** Map a stored run to its canonical state plus a stable UI label. */
 export declare function runStateOf(run: unknown): RunState;
+/**
+ * The state chips on the Runs page are buckets, not literal statuses. Every
+ * counter and every aggregate that shows a "failed" number reads these, so the
+ * heatmap header and the list chips cannot drift apart: a canceled run is a
+ * failure to the reader, and the calendar used to count only `failed`, showing
+ * 8 where the list showed 27.
+ */
+export declare const RUN_STATE_BUCKETS: Readonly<Record<string, readonly RunStatus[]>>;
+/** True when a canonical state belongs to the reader's `failed` bucket. */
+export declare function isFailedState(status: unknown): boolean;
 /** Filter runs by canonical state and trigger window (days back from `now`). */
 export declare function filterRuns(runs: unknown, options?: RunFilterOptions): CanonRun[];
 /**

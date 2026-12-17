@@ -7,7 +7,7 @@
  */
 
 import { normalizeRunStatus, type RunStatus } from '../../automation/runs/run-status.js'
-import { canonRuns, type CanonRun, type RunLike } from './run-model.js'
+import { canonRuns, localDateKey, type CanonRun, type RunLike } from './run-model.js'
 import { runsSnapshot } from './run-snapshot.js'
 
 export type { CanonRun, RunLike } from './run-model.js'
@@ -149,6 +149,23 @@ export function runStateOf(run: unknown): RunState {
   return { status, label: RUN_STATE_LABELS[status] ?? 'unknown' }
 }
 
+/**
+ * The state chips on the Runs page are buckets, not literal statuses. Every
+ * counter and every aggregate that shows a "failed" number reads these, so the
+ * heatmap header and the list chips cannot drift apart: a canceled run is a
+ * failure to the reader, and the calendar used to count only `failed`, showing
+ * 8 where the list showed 27.
+ */
+export const RUN_STATE_BUCKETS: Readonly<Record<string, readonly RunStatus[]>> = {
+  active: ['queued', 'starting', 'running'],
+  failed: ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'],
+}
+
+/** True when a canonical state belongs to the reader's `failed` bucket. */
+export function isFailedState(status: unknown): boolean {
+  return (RUN_STATE_BUCKETS.failed as readonly string[]).includes(String(status))
+}
+
 /** Filter runs by canonical state and trigger window (days back from `now`). */
 export function filterRuns(runs: unknown, options: RunFilterOptions = {}): CanonRun[] {
   const state = String(options.state || 'all')
@@ -158,13 +175,9 @@ export function filterRuns(runs: unknown, options: RunFilterOptions = {}): Canon
   const taskId = String(options.taskId || '')
   const now = options.now ? new Date(options.now as string | number | Date) : new Date()
   const cutoff = days > 0 ? now.getTime() - days * 86400000 : -Infinity
-  // The UI's active/failed chips are buckets, not literal statuses: the
-  // counts already use these buckets, so the filter must use the same ones or
-  // "进行中 1" would open an empty list.
-  const statusBucket: Record<string, readonly string[]> = {
-    active: ['queued', 'starting', 'running'],
-    failed: ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'],
-  }
+  // The counts already use these buckets, so the filter must use the same ones
+  // or "进行中 1" would open an empty list.
+  const statusBucket = RUN_STATE_BUCKETS
   return canonRuns(runs).filter(run => {
     // A skipped occurrence never ran: it is scheduling accounting (the previous
     // run still held the task), not a run the list should show.
@@ -199,9 +212,9 @@ export function runCounts(runs: unknown, options: RunFilterOptions = {}): RunCou
     if (days > 0 && Number.isFinite(at) && at < cutoff) continue
     const { status } = runStateOf(run)
     counts.all += 1
-    if (['queued', 'starting', 'running'].includes(status)) counts.active += 1
+    if ((RUN_STATE_BUCKETS.active as readonly string[]).includes(status)) counts.active += 1
     else if (status === 'succeeded') counts.succeeded += 1
-    else if (['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status)) counts.failed += 1
+    else if (isFailedState(status)) counts.failed += 1
   }
   return counts
 }
@@ -564,9 +577,12 @@ export function readSchedulerState(
 
 /** Dashboard counters for the overview tab; every number is derived, never guessed. */
 export function summarize(reports: readonly SummaryReport[], runs: unknown, tasks: readonly SummaryTask[]): RunSummary {
-  const rows = canonRuns(runs)
-  const today = new Date().toISOString().slice(0, 10)
-  const todayRuns = rows.filter(run => String(run.startedAt ?? '').slice(0, 10) === today)
+  // A skipped occurrence is scheduling accounting, not a run: counting it here
+  // made the overview disagree with the run list, which excludes it. "Today" is
+  // the reader's calendar day, not UTC — a 06:00 Beijing run belongs to today.
+  const rows = canonRuns(runs).filter(run => runStateOf(run).status !== 'skipped_overlap')
+  const today = localDateKey(new Date())
+  const todayRuns = rows.filter(run => localDateKey(run.startedAt) === today)
   const ok = rows.filter(run => run.status === 'succeeded').length
   return {
     reportCount: reports.length,

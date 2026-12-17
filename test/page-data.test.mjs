@@ -29,6 +29,7 @@ import {
   normalizeTiming,
   buildHeatmap,
   summarizeHeatmap,
+  runCounts,
   buildNotices,
   dayOfMonthFromTrigger,
   compareTemplates,
@@ -282,12 +283,85 @@ test('buildHeatmap counts real runs per day and zero-fills gaps', () => {
   assert.equal(cells[2].total, 2)
   assert.equal(cells[2].success, 1)
   assert.equal(cells[2].failed, 1)
-  assert.equal(cells[2].errors, 2)
+  // Tool errors are not a heatmap dimension: the calendar answers "did it run,
+  // did it fail", not "how many tool calls failed inside it".
+  assert.equal('errors' in cells[2], false)
 })
 
 test('buildHeatmap ignores rows without a usable date', () => {
   const cells = buildHeatmap([{ startedAt: '', status: 'success' }, { startedAt: 'nope', status: 'success' }], { days: 2, today: new Date('2026-12-03T00:00:00+08:00') })
   assert.equal(cells.every(c => c.total === 0), true)
+})
+
+test('buildHeatmap buckets a UTC stamp by the reader\'s local day', () => {
+  // Records store startedAt as toISOString() (UTC). Slicing the string put an
+  // early-morning local run under the previous day, so "today" read zero while
+  // the record existed. Built from local midnight so the case holds in any
+  // time zone — a UTC runner's 00:30 is not the previous UTC day, but its
+  // expectation is derived the same way and stays true.
+  const localDay = new Date(2026, 11, 17)
+  const early = new Date(2026, 11, 17, 0, 30) // local 12-17 00:30
+  const mid = new Date(2026, 11, 17, 6, 0)   // local 12-17 06:00
+  const cells = buildHeatmap([
+    { startedAt: early.toISOString(), status: 'succeeded', errorCount: 0 },
+    { startedAt: mid.toISOString(), status: 'succeeded', errorCount: 0 },
+  ], { days: 1, today: new Date(2026, 11, 17, 12, 0) })
+  const pad = n => String(n).padStart(2, '0')
+  const want = localDay.getFullYear() + '-' + pad(localDay.getMonth() + 1) + '-' + pad(localDay.getDate())
+  assert.equal(cells.length, 1)
+  assert.equal(cells[0].date, want, 'the cell is keyed on the local day, not the UTC slice')
+  assert.equal(cells[0].total, 2, 'both local-day runs land in that cell')
+})
+
+test('buildHeatmap leaves skipped_overlap accounting rows out of the calendar', () => {
+  // A skipped occurrence never ran; the runs list and its chips exclude it, so
+  // the calendar must too or the two pages disagree on the same day.
+  const at = h => new Date(2026, 11, 17, h, 0).toISOString()
+  const cells = buildHeatmap([
+    { startedAt: at(6), status: 'succeeded', errorCount: 0 },
+    { startedAt: at(5), status: 'skipped_overlap', errorCount: 0 },
+    { startedAt: at(7), status: 'skipped_overlap', errorCount: 0 },
+  ], { days: 1, today: new Date(2026, 11, 17, 12, 0) })
+  assert.equal(cells[0].total, 1)
+  assert.equal(cells[0].success, 1)
+})
+
+test('summarize counts today on the local calendar and skips overlap rows', () => {
+  // Anchor to the local wall clock: an early-morning run in a +08:00 zone is
+  // stored under the previous UTC day, which is exactly what used to make
+  // "today" read zero. Built from `now` so this test never expires.
+  const now = new Date()
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 30)
+  const out = summarize(
+    [],
+    [
+      { status: 'succeeded', errorCount: 0, startedAt: at.toISOString() },
+      { status: 'skipped_overlap', errorCount: 0, startedAt: at.toISOString() },
+    ],
+    [],
+  )
+  assert.equal(out.runCount, 1, 'overlap accounting is not a run')
+  assert.equal(out.todayRuns, 1, 'the run inside today counts as today')
+})
+
+test('the heatmap paints a real failure only, never a canceled run', () => {
+  // The calendar is an error signal: a day the reader stopped on purpose
+  // (canceled) or never opened (skipped) must not be marked as a failure. The
+  // list chip's wider "failed" bucket is a filter, not a verdict on the day.
+  const rows = [
+    { startedAt: '2026-12-17T06:00:00.000Z', status: 'succeeded', errorCount: 0 },
+    { startedAt: '2026-12-17T06:10:00.000Z', status: 'failed', errorCount: 1 },
+    { startedAt: '2026-12-17T06:20:00.000Z', status: 'canceled', errorCount: 0 },
+    { startedAt: '2026-12-17T06:30:00.000Z', status: 'timed_out', errorCount: 0 },
+  ]
+  const cells = buildHeatmap(rows, { days: 1, today: new Date('2026-12-17T08:20:00+08:00') })
+  const fromCalendar = summarizeHeatmap(cells)
+  assert.equal(fromCalendar.failed, 1, 'only the literal failed run is an error on the calendar')
+  assert.equal(fromCalendar.success, 1)
+  assert.equal(fromCalendar.total, 4, 'every real run still fills the day')
+  // The list chip keeps its wider filter bucket so its own count opens a list
+  // with the same number of rows.
+  assert.equal(runCounts(rows).failed, 3)
 })
 test('templateTiming turns a monthly trigger into a cron rule', () => {
   const timing = templateTiming({ trigger: '每月1日 09:00', timeZone: 'Asia/Shanghai' })
@@ -606,12 +680,12 @@ test('buildHeatmap with months spans the first of the month 12 months back', () 
 
 test('summarizeHeatmap sums every count across cells', () => {
   const cells = [
-    { total: 2, success: 1, failed: 1, errors: 3 },
-    { total: 0, success: 0, failed: 0, errors: 0 },
-    { total: 5, success: 5, failed: 0, errors: 0 },
+    { total: 2, success: 1, failed: 1 },
+    { total: 0, success: 0, failed: 0 },
+    { total: 5, success: 5, failed: 0 },
   ]
-  assert.deepEqual(summarizeHeatmap(cells), { total: 7, success: 6, failed: 1, errors: 3 })
-  assert.deepEqual(summarizeHeatmap([]), { total: 0, success: 0, failed: 0, errors: 0 })
+  assert.deepEqual(summarizeHeatmap(cells), { total: 7, success: 6, failed: 1 })
+  assert.deepEqual(summarizeHeatmap([]), { total: 0, success: 0, failed: 0 })
 })
 
 test('buildHeatmap year mode spans Jan 1 to Dec 31 and flags future days', () => {
