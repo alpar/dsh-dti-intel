@@ -6,7 +6,6 @@
  */
 import type { Template } from '../tasks/template-engine.js';
 import type { TaskService } from '../tasks/task-service.js';
-export { isObjectLike } from '../../shared/guards.js';
 /** Minimal tool registry contract used by this module. */
 export interface ToolRegistryLike {
     register: (tool: unknown) => unknown;

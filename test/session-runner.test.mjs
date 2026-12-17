@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { memoryRunTable, memorySchedulerTable } from './helpers/memory-run-table.mjs'
-import { runTaskInNewSession } from '../lib/automation/runs/session-runner.js'
+import { runTaskInNewSession, taskRunState } from '../lib/automation/runs/session-runner.js'
 
 function fakeContext(overrides = {}) {
   const calls = { create: [], prompt: [], promptSignals: [], rename: [] }
@@ -91,6 +91,45 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.equal(stored[0].workspace, 'ws-1')
     const schedulerState = scheduler.get('state')
     assert.ok(schedulerState.lastFiredAt.t1, 'a manual run must advance the scheduler occurrence clock')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('a terminal write failure is observable and still advances the scheduler watermark once', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-terminal-write-failure-'))
+  try {
+    const storedRuns = memoryRunTable()
+    const runs = {
+      ...storedRuns,
+      put: async (key, value) => {
+        if (value && value.status === 'succeeded') throw new Error('runs table unavailable')
+        await storedRuns.put(key, value)
+      },
+    }
+    const scheduler = memorySchedulerTable({
+      lastFiredAt: {},
+      leases: { t1: { runId: 'previous', startedAt: new Date().toISOString() } },
+    })
+    let schedulerWrites = 0
+    const schedulerRoot = {
+      get: scheduler.get,
+      put: async (key, value) => { schedulerWrites += 1; await scheduler.put(key, value) },
+    }
+    const warnings = []
+    const { ctx } = fakeContext({ logger: { warn: (...args) => warnings.push(args.join(' ')) } })
+    const before = taskRunState.terminalWriteFailures
+    const record = await runTaskInNewSession(ctx, {
+      id: 't1', title: '写入失败但保留结果', instruction: '只做本例', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+    }, { runRoot: runs, trigger: 'manual', schedulerRoot })
+
+    assert.equal(record.status, 'succeeded', 'the completed run result must survive a recording failure')
+    assert.equal(taskRunState.terminalWriteFailures, before + 1, 'the failed terminal write is counted')
+    assert.ok(warnings.some(line => line.includes('run_record_write_failed')), 'a warn names the failure')
+    assert.ok(warnings.some(line => line.includes(record.runId)), 'the warn carries the runId')
+    assert.equal(schedulerWrites, 1, 'markSchedulerFired runs exactly once despite the failed run write')
+    assert.equal(scheduler.get('state').lastFiredAt.t1, record.finishedAt, 'the watermark still advances')
+    assert.equal(scheduler.get('state').leases.t1, undefined, 'the lease is still cleared')
+    assert.equal(runs.snapshot().some(row => row.runId === record.runId && row.status === 'succeeded'), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

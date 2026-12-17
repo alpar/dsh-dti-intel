@@ -8,6 +8,18 @@ export interface SchedulerCounters {
     fired: number;
     due: number;
     errors: number;
+    /** Dispatch attempts that exhausted the retry budget. */
+    dispatchFailed: number;
+}
+/** A prepare failure retained across ticks for the same occurrence. */
+export interface DispatchFailure {
+    occurrenceKey: string;
+    attempts: number;
+    lastError: string;
+}
+export interface DispatchFailedInfo extends DispatchFailure {
+    scheduledFor: string;
+    runId: string;
 }
 export interface SchedulerLease {
     [key: string]: unknown;
@@ -27,6 +39,8 @@ export interface SchedulerState {
     leases: Record<string, SchedulerLease>;
     /** Last occurrence key handled per task; survives a restart. */
     lastHandled: Record<string, string>;
+    /** Prepare failures that have not yet reached the retry limit. */
+    dispatchFailures: Record<string, DispatchFailure>;
     ticking: boolean;
     counters: SchedulerCounters;
 }
@@ -35,6 +49,8 @@ export interface SchedulerStateInput {
     [key: string]: unknown;
     lastFiredAt?: Record<string, unknown>;
     leases?: Record<string, SchedulerLease>;
+    lastHandled?: Record<string, string>;
+    dispatchFailures?: Record<string, DispatchFailure>;
     ticking?: boolean;
     counters?: SchedulerCounters;
 }
@@ -55,6 +71,7 @@ export interface TickSummary {
     mismatched?: number;
     due?: number;
     fired?: number;
+    dispatchFailed?: number;
     skippedRunning?: number;
     uncomparable?: number;
     errors?: number;
@@ -111,6 +128,8 @@ export interface SchedulerOptions {
     keyPrefix?: string;
     /** Called when a due occurrence is not run, so the caller can record it. */
     onSkipped?: (task: Record<string, unknown>, info: SkippedOccurrence) => unknown;
+    /** Called once when prepare failures exhaust the retry budget. */
+    onDispatchFailed?: (task: Record<string, unknown>, info: DispatchFailedInfo) => unknown;
     /**
      * Whether the host is ready to start a run. Checked before an occurrence is
      * claimed: claiming first and failing afterwards would consume the instant

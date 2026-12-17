@@ -6,6 +6,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isoWeekToken } from '../reports/report-contract.js'
 import { invalidInput } from '../errors.js'
+import { parseFrontmatter } from './frontmatter.js'
 
 /** One parsed role line from a template frontmatter block. */
 export interface TemplateRole {
@@ -68,90 +69,6 @@ export interface TemplateDefaults {
   month: string
   workspaceRoot: string
   reportRoot: string
-}
-
-interface ParsedFrontmatter {
-  meta: Record<string, unknown>
-  body: string
-}
-
-export function parseScalar(value: string): string | string[] {
-  const trimmed = value.trim()
-  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-    const inner = trimmed.slice(1, -1).trim()
-    if (inner.length === 0) return []
-    return inner.split(',').map(item => item.trim().replace(/^["']|["']$/g, ''))
-  }
-  return trimmed.replace(/^["']|["']$/g, '')
-}
-
-/** Assign one `key: value` pair into a target object (used inside a roles item). */
-function assignRoleProp(target: Record<string, string | string[]>, text: string): void {
-  const at = text.indexOf(':')
-  if (at <= 0) return
-  target[text.slice(0, at).trim()] = parseScalar(text.slice(at + 1))
-}
-
-/**
- * Parse an indented `roles:` list block: a sequence of `- id: ...` items with
- * further `key: value` lines belonging to the same item. Stops at the next
- * unindented top-level key or the frontmatter end.
- *
- * @returns the parsed items and the index of the first line after the block.
- */
-function parseRolesBlock(
-  lines: readonly string[],
-  start: number,
-  end: number,
-): { roles: Array<Record<string, string | string[]>>; next: number } {
-  const roles: Array<Record<string, string | string[]>> = []
-  let current: Record<string, string | string[]> | null = null
-  let i = start
-  for (; i < end; i++) {
-    const raw = lines[i]
-    if (raw.trim() === '') continue
-    if (!/^\s/.test(raw)) break // next top-level key
-    const item = /^\s*-\s+(.*)$/.exec(raw)
-    if (item) {
-      if (current) roles.push(current)
-      current = {}
-      assignRoleProp(current, item[1])
-      continue
-    }
-    const prop = /^\s+([A-Za-z0-9_-]+):\s*(.*)$/.exec(raw)
-    if (prop && current) current[prop[1]] = parseScalar(prop[2])
-  }
-  if (current) roles.push(current)
-  return { roles, next: i }
-}
-
-export function parseFrontmatter(text: string): ParsedFrontmatter {
-  const lines = text.split(/\r?\n/)
-  if (lines[0] !== '---') return { meta: {}, body: text }
-  let end = -1
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i] === '---') { end = i; break }
-  }
-  if (end < 0) return { meta: {}, body: text }
-  const meta: Record<string, unknown> = {}
-  let i = 1
-  while (i < end) {
-    const line = lines[i]
-    const at = line.indexOf(':')
-    if (at <= 0) { i++; continue }
-    const key = line.slice(0, at).trim()
-    const rest = line.slice(at + 1)
-    // A bare `roles:` opens an indented list block; everything else is scalar.
-    if (key === 'roles' && rest.trim() === '') {
-      const block = parseRolesBlock(lines, i + 1, end)
-      meta.roles = block.roles
-      i = block.next
-      continue
-    }
-    meta[key] = parseScalar(rest)
-    i++
-  }
-  return { meta, body: lines.slice(end + 1).join('\n').trim() }
 }
 
 /** Normalize a raw parsed roles list into `{ id, wave, output?, prompt? }`. */

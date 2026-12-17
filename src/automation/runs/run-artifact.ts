@@ -18,7 +18,7 @@ export type ArtifactVerdict =
   | { kind: 'empty'; file: string }
 
 /** Categories whose run is expected to leave a report behind. */
-export const REPORT_CATEGORIES: readonly string[] = ['daily', 'weekly', 'monthly']
+export const ARTIFACT_CATEGORIES: readonly string[] = ['daily', 'weekly', 'monthly']
 
 /**
  * A file with no non-whitespace content is a stub, not a report. Size alone is
@@ -60,7 +60,7 @@ export function inspectArtifact(
   startedAtMs: number,
   category: string,
 ): ArtifactVerdict {
-  if (!REPORT_CATEGORIES.includes(String(category || ''))) {
+  if (!ARTIFACT_CATEGORIES.includes(String(category || ''))) {
     return { kind: 'skipped', reason: 'not-a-report-category' }
   }
   const reportRoot = workspaceRoot ? join(workspaceRoot, 'reports') : ''

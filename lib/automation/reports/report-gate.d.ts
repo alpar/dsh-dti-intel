@@ -49,7 +49,7 @@ export interface NumberedEntryBlock {
 export declare function countEntries(markdown: unknown): number;
 /** Entries that carry no dated source link cannot be verified later. */
 export declare function entriesMissingSource(markdown: unknown): string[];
-/** Which of the given categories actually appear, by emoji or by label. */
+/** Which of the given categories actually appear at a structural line start. */
 export declare function categoriesPresent(markdown: unknown, categories?: readonly ReportCategory[]): string[];
 /**
  * Run every observable check. Returns a verdict the page and the pipeline both

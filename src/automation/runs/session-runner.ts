@@ -23,9 +23,10 @@ import { inspectArtifact } from './run-artifact.js'
 import { reconcileRecordedErrors } from './run-error-reconcile.js'
 import { mergeRoleMetrics, readRunTree, type SessionsLike } from './run-role-backfill.js'
 import { normalizePipelinePaths } from '../../paths.js'
+import { TASK_PREFIX } from '../tasks/task-model.js'
 import { outcomeOf } from './run-status.js'
 import { markAutomationSession, unmarkAutomationSession } from './automation-sessions.js'
-import { notConfigured, upstream } from '../errors.js'
+import { markDispatchPhase, notConfigured, upstream } from '../errors.js'
 import {
   appendError,
   sendOverrunNudge,
@@ -89,6 +90,7 @@ export const taskRunState: TaskRunState = {
   active: new Map(),
   lastFinishedAt: new Map(),
   schedulerState: undefined,
+  terminalWriteFailures: 0,
 }
 
 /** Share the scheduler's in-memory state so a manual run advances it too. */
@@ -99,6 +101,16 @@ export function bindSchedulerState(state: unknown): void {
 /** Whether a task currently owns a live run in this process. */
 export function isTaskRunning(taskId: unknown): boolean {
   return taskRunState.active.has(String(taskId ?? ''))
+}
+
+/** Surface a terminal-write failure without letting the logger erase the run. */
+function warnTerminalWriteFailed(ctx: DshContext, runId: string, error: unknown): void {
+  try {
+    const logger = isObjectLike(ctx.logger) ? ctx.logger : undefined
+    const warn = logger && typeof logger.warn === 'function' ? logger.warn : undefined
+    if (warn === undefined) return
+    warn.call(logger, 'run_record_write_failed ' + JSON.stringify({ runId, message: messageOf(error) }))
+  } catch { /* diagnostics must never fail the run */ }
 }
 
 /**
@@ -215,7 +227,9 @@ export async function runTaskInNewSession(
   // `isTaskRunning(task.id)` still answered true.
   let context: RunContext | undefined
   try {
-    context = await prepareRun(ctx, task, options)
+    // Only a failure here, before a Session exists, is safe for the scheduler
+    // to retry; failures after prepare must never replay an existing Session.
+    try { context = await prepareRun(ctx, task, options) } catch (error) { throw markDispatchPhase(error, 'prepare') }
     await superviseRun(context)
     return await finalizeRun(context)
   } finally {
@@ -510,7 +524,7 @@ async function composeRunPrompt(context: RunContext): Promise<string> {
     : { feishu: true }
   const prompt = buildRunPrompt({
     id: task.id,
-    title: '[DTI] ' + String(task.title || task.id || ''),
+    title: TASK_PREFIX + String(task.title || task.id || ''),
     description: task.description,
     instruction: task.instruction,
     category: task.category,
@@ -770,7 +784,11 @@ async function finalizeRun(context: RunContext): Promise<SessionRunRecord> {
   if (message) record.message = message
   // Write the record first, then advance the water marks: the reverse order
   // would let a crash drop the run while the task already counted as fired.
-  await writeTerminalRun(runRoot, record)
+  const written = await writeTerminalRun(runRoot, record)
+  if (!written.ok) {
+    taskRunState.terminalWriteFailures += 1
+    warnTerminalWriteFailed(ctx, runId, written.error)
+  }
   // A manual run is the day's fire. Advance both the live scheduler state
   // and scheduler.json, otherwise the next tick catches up behind it and
   // creates a duplicate independent Session.

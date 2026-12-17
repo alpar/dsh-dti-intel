@@ -76,6 +76,19 @@ test('release docs scope the QA gate to a GitHub Release only', async () => {
   assert.ok(index.includes('release-qa.md'))
 })
 
+test('release docs keep the three-action QA boundary table stable', async () => {
+  const qa = await readFile(join(ROOT, 'docs/release-qa.md'), 'utf8')
+  assert.match(qa, /^\| 日常提交 \/ 合并 PR \| 不需要 \| CI 通过即可 `merge` \|$/m)
+  assert.match(qa, /^\| 打 tag、升小版本 \| 不需要 \| CI 通过 → 打 tag → 推送 \|$/m)
+  assert.match(qa, /^\| \*\*发 GitHub Release\*\* \| \*\*必须\*\* \| .*`gh release create` \|$/m)
+
+  const releasing = await readFile(join(ROOT, 'RELEASING.md'), 'utf8')
+  assert.match(releasing, /^\| 合并 PR \|.*\| 不需要 \| CI 两个检查通过 \|$/m)
+  assert.match(releasing, /^\| 打 tag \/ 升小版本 \|.*\| 不需要 \| CI 通过 → tag 推送 \|$/m)
+  assert.match(releasing, /^\| \*\*发 GitHub Release\*\* \|.*\| \*\*必须\*\* \| .*`gh release create` \|$/m)
+  assert.ok(releasing.includes('`merge` 只等 CI，不校验任何 QA 回执'))
+})
+
 test('parseQaReport accepts the six-section contract and rejects missing sections', () => {
   const sha = 'a'.repeat(40)
   const good = parseQaReport(report(sha))

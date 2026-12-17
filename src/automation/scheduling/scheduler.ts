@@ -45,7 +45,7 @@
  *   onStateChange?(state) -> Promise        persist scheduler.json
  *   intervalMs / leaseMs                    timer cadence / stale-lease TTL
  */
-import { invalidInput } from '../errors.js'
+import { dispatchPhaseOf, invalidInput } from '../errors.js'
 import { occurrenceKeyOf, scheduleVersionOf } from './occurrence.js'
 import { isObjectLike } from '../../shared/guards.js'
 
@@ -56,6 +56,7 @@ export type SchedulerMode = typeof MODE_DUAL_WRITE | typeof MODE_OWN
 
 const DEFAULT_INTERVAL_MS = 60_000
 const DEFAULT_LEASE_MS = 30 * 60 * 1000
+const MAX_DISPATCH_ATTEMPTS = 3
 
 export interface SchedulerCounters {
   ticks: number
@@ -64,6 +65,20 @@ export interface SchedulerCounters {
   fired: number
   due: number
   errors: number
+  /** Dispatch attempts that exhausted the retry budget. */
+  dispatchFailed: number
+}
+
+/** A prepare failure retained across ticks for the same occurrence. */
+export interface DispatchFailure {
+  occurrenceKey: string
+  attempts: number
+  lastError: string
+}
+
+export interface DispatchFailedInfo extends DispatchFailure {
+  scheduledFor: string
+  runId: string
 }
 
 export interface SchedulerLease {
@@ -86,6 +101,8 @@ export interface SchedulerState {
   leases: Record<string, SchedulerLease>
   /** Last occurrence key handled per task; survives a restart. */
   lastHandled: Record<string, string>
+  /** Prepare failures that have not yet reached the retry limit. */
+  dispatchFailures: Record<string, DispatchFailure>
   ticking: boolean
   counters: SchedulerCounters
 }
@@ -95,6 +112,8 @@ export interface SchedulerStateInput {
   [key: string]: unknown
   lastFiredAt?: Record<string, unknown>
   leases?: Record<string, SchedulerLease>
+  lastHandled?: Record<string, string>
+  dispatchFailures?: Record<string, DispatchFailure>
   ticking?: boolean
   counters?: SchedulerCounters
 }
@@ -117,6 +136,7 @@ export interface TickSummary {
   mismatched?: number
   due?: number
   fired?: number
+  dispatchFailed?: number
   skippedRunning?: number
   uncomparable?: number
   errors?: number
@@ -136,6 +156,7 @@ interface TickSummaryInternal {
   mismatched: number
   due: number
   fired: number
+  dispatchFailed: number
   skippedRunning: number
   uncomparable: number
   errors: number
@@ -205,6 +226,8 @@ export interface SchedulerOptions {
   keyPrefix?: string
   /** Called when a due occurrence is not run, so the caller can record it. */
   onSkipped?: (task: Record<string, unknown>, info: SkippedOccurrence) => unknown
+  /** Called once when prepare failures exhaust the retry budget. */
+  onDispatchFailed?: (task: Record<string, unknown>, info: DispatchFailedInfo) => unknown
   /**
    * Whether the host is ready to start a run. Checked before an occurrence is
    * claimed: claiming first and failing afterwards would consume the instant
@@ -256,9 +279,15 @@ function normalizeState(input: SchedulerStateInput): SchedulerState {
   if (!state.lastFiredAt || typeof state.lastFiredAt !== 'object') state.lastFiredAt = {}
   if (!state.leases || typeof state.leases !== 'object') state.leases = {}
   if (!state.lastHandled || typeof state.lastHandled !== 'object') state.lastHandled = {}
+  if (!state.dispatchFailures || typeof state.dispatchFailures !== 'object') state.dispatchFailures = {}
   if (typeof state.ticking !== 'boolean') state.ticking = false
   if (!state.counters || typeof state.counters !== 'object') {
-    state.counters = { ticks: 0, skipped: 0, mismatches: 0, fired: 0, due: 0, errors: 0 }
+    state.counters = { ticks: 0, skipped: 0, mismatches: 0, fired: 0, due: 0, errors: 0, dispatchFailed: 0 }
+  } else {
+    const counters = state.counters as unknown as Record<string, unknown>
+    for (const key of ['ticks', 'skipped', 'mismatches', 'fired', 'due', 'errors', 'dispatchFailed']) {
+      if (typeof counters[key] !== 'number') counters[key] = 0
+    }
   }
   return state as unknown as SchedulerState
 }
@@ -285,6 +314,7 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     ownership,
     keyPrefix = 'dti',
     onSkipped,
+    onDispatchFailed,
     isReady,
     shouldStop,
   } = options
@@ -324,6 +354,7 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       mismatched: 0,
       due: 0,
       fired: 0,
+      dispatchFailed: 0,
       skippedRunning: 0,
       uncomparable: 0,
       errors: 0,
@@ -573,6 +604,10 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       log('info', 'task_skipped_handled', { taskId: key, occurrenceKey })
       return
     }
+    const previousFailure = state.dispatchFailures[key]
+    if (previousFailure !== undefined && previousFailure.occurrenceKey !== occurrenceKey) {
+      delete state.dispatchFailures[key]
+    }
     // Claim before firing so the record exists even if this process dies
     // mid-run; the recovery path then settles it instead of re-firing.
     state.lastHandled[key] = occurrenceKey
@@ -594,10 +629,76 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
       delete state.leases[key]
       if (error === undefined) {
         state.lastFiredAt[key] = now().toISOString()
+        delete state.dispatchFailures[key]
         log('info', 'task_fired', { taskId: key, runId })
       } else {
         state.counters.errors += 1
-        log('warn', 'task_fire_failed', { taskId: key, message: String((isObjectLike(error) && error.message) || error) })
+        const lastError = String((isObjectLike(error) && error.message) || error)
+        log('warn', 'task_fire_failed', { taskId: key, message: lastError })
+        // Only a prepare failure happened before any Session existed. Releasing
+        // the claim for anything else could replay a Session that already ran.
+        if (dispatchPhaseOf(error) === 'prepare' && state.lastHandled[key] === occurrenceKey) {
+          const previous = state.dispatchFailures[key]
+          const attempts = previous !== undefined && previous.occurrenceKey === occurrenceKey
+            ? previous.attempts + 1
+            : 1
+          state.dispatchFailures[key] = { occurrenceKey, attempts, lastError }
+          if (attempts < MAX_DISPATCH_ATTEMPTS) {
+            // Release the claimed occurrence and lease so the next due tick can
+            // retry the same scheduled instant.
+            delete state.lastHandled[key]
+            log('warn', 'task_dispatch_retry', {
+              taskId: key,
+              occurrenceKey,
+              attempts,
+              maxAttempts: MAX_DISPATCH_ATTEMPTS,
+              message: lastError,
+            })
+          } else {
+            // The claim stays in place, so later ticks skip this occurrence
+            // without calling the runner again.
+            state.counters.dispatchFailed += 1
+            summary.dispatchFailed += 1
+            log('warn', 'task_dispatch_exhausted', {
+              taskId: key,
+              occurrenceKey,
+              attempts,
+              maxAttempts: MAX_DISPATCH_ATTEMPTS,
+              runId,
+              message: lastError,
+            })
+            if (typeof onDispatchFailed === 'function') {
+              try {
+                const pending = onDispatchFailed(task, {
+                  occurrenceKey,
+                  scheduledFor,
+                  attempts,
+                  lastError,
+                  runId,
+                })
+                if (pending && typeof (pending as Promise<unknown>).then === 'function') {
+                  void (pending as Promise<unknown>).catch(recordError => {
+                    log('warn', 'dispatch_failure_record_failed', {
+                      taskId: key,
+                      runId,
+                      message: String((isObjectLike(recordError) && recordError.message) || recordError),
+                    })
+                  })
+                }
+              } catch (recordError) {
+                log('warn', 'dispatch_failure_record_failed', {
+                  taskId: key,
+                  runId,
+                  message: String((isObjectLike(recordError) && recordError.message) || recordError),
+                })
+              }
+            }
+          }
+        } else {
+          // A Session already exists (or the occurrence changed underneath us):
+          // keep its claim and drop only the pending prepare-failure state.
+          delete state.dispatchFailures[key]
+        }
       }
       if (typeof onStateChange === 'function') {
         void Promise.resolve().then(() => onStateChange(state)).catch(() => {})

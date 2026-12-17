@@ -20,6 +20,7 @@ import { getRuntimeConfig } from '../../config/index.js'
 import { DtiError } from '../errors.js'
 import {
   STATES, LIMIT_DEFAULTS,
+  TASK_PREFIX,
   defaultCustomConfig, normalizeTrigger, validateWire,
   resolveTask, buildStoredPatch, copyAsMine,
   isDeepEqual,
@@ -29,8 +30,6 @@ import type {
 } from './task-model.js'
 import type { TaskRow, TaskStore } from './task-store.js'
 import { isRecord } from '../../shared/guards.js'
-
-export const TASK_PREFIX = '[DTI] '
 
 /** Options accepted by the task service; the store is the only hard dependency. */
 export interface TaskServiceOptions {

@@ -89,7 +89,7 @@
 1. `docs/layout.md` 的目录地图与归属决策。
 2. `test/architecture.test.mjs` 里 `src/automation` 顶层目录白名单。
 3. `CONTRIBUTING.md` 的落点速查。
-4. PR 说明写清现有六个域放不下的理由。
+4. PR 说明写清现有七个域放不下的理由。
 
 新增顶层目录时，默认不做。确认必须新增后，同时改六处：`docs/layout.md`、`test/architecture.test.mjs` 顶层目录白名单、`scripts/build-server.mjs`（若运行时资源要复制）、`package.json` 的 `files`、`scripts/check-pack.mjs` 的必需清单、`README.md` 与 `CONTRIBUTING.md` 的结构说明。
 

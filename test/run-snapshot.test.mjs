@@ -65,6 +65,49 @@ test('adding and removing a row both change the fingerprint', () => {
   assert.equal(removed, before, 'removing it again returns to the earlier fingerprint')
 })
 
+test('changing only sessionId or an equal-length errors payload invalidates the snapshot', () => {
+  const table = tableOf({
+    r1: {
+      runId: 'r1', status: 'succeeded', taskId: 't1', title: 'same',
+      sessionId: 'session-aaa', errors: [{ at: '2026-12-17T00:00:00Z', message: 'abc' }],
+    },
+  })
+  let normalizations = 0
+  const normalize = () => { normalizations += 1; return [{ sessionId: table.map.get('r1').sessionId }] }
+  runsSnapshot(table, 40, normalize)
+  const original = fingerprintOf(table)
+
+  table.map.set('r1', { ...table.map.get('r1'), sessionId: 'session-aab' })
+  const nextSession = fingerprintOf(table)
+  assert.notEqual(nextSession, original, 'sessionId participates even when length and status stay fixed')
+  runsSnapshot(table, 40, normalize)
+  assert.equal(normalizations, 2, 'a new sessionId forces normalization')
+
+  table.map.set('r1', {
+    ...table.map.get('r1'),
+    errors: [{ at: '2026-12-17T00:00:00Z', message: 'xyz' }],
+  })
+  const nextErrors = fingerprintOf(table)
+  assert.notEqual(nextErrors, nextSession, 'equal-length errors payloads still differ')
+  runsSnapshot(table, 40, normalize)
+  assert.equal(normalizations, 3, 'new error contents force normalization')
+})
+
+test('adding, deleting or reordering fields is reflected by whole-row serialization', () => {
+  const table = tableOf({ r1: { runId: 'r1', status: 'succeeded', nested: { a: 1, b: [2, 3] } } })
+  const original = fingerprintOf(table)
+  table.map.set('r1', { ...table.map.get('r1'), roleMetrics: [{ role: 'analyst' }] })
+  const withField = fingerprintOf(table)
+  assert.notEqual(withField, original, 'a newly added field invalidates the fingerprint')
+
+  const reordered = { nested: { b: [2, 3], a: 1 }, status: 'succeeded', runId: 'r1', roleMetrics: [{ role: 'analyst' }] }
+  table.map.set('r1', reordered)
+  assert.equal(fingerprintOf(table), withField, 'object key order is stable canonicalization, not content')
+
+  table.map.set('r1', { nested: { a: 1, b: [2, 3] }, status: 'succeeded', runId: 'r1' })
+  assert.equal(fingerprintOf(table), original, 'deleting that field returns to the original fingerprint')
+})
+
 test('iteration order does not change the fingerprint', () => {
   // The domain makes no ordering promise; two equal tables in different orders
   // are the same content and must not force a re-read.

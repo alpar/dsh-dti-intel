@@ -236,3 +236,34 @@ test('/report/html renders HTML and prefers a sibling .html file', async () => {
     assert.equal(c.statusCode, 404)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('/report/html inlines images inside the workspace but never a prefix-sibling directory', async () => {
+  const parent = mkdtempSync(join(tmpdir(), 'dti-image-boundary-'))
+  const workspace = join(parent, 'ws')
+  const sibling = join(parent, 'ws-secret')
+  try {
+    mkdirSync(join(workspace, 'reports'), { recursive: true })
+    mkdirSync(join(workspace, 'img'), { recursive: true })
+    mkdirSync(sibling, { recursive: true })
+    const insideSvg = '<svg xmlns="http://www.w3.org/2000/svg"><text>INSIDE-OK</text></svg>'
+    const secretSvg = '<svg xmlns="http://www.w3.org/2000/svg"><text>SIBLING-SECRET</text></svg>'
+    writeFileSync(join(workspace, 'img', 'inside.svg'), insideSvg)
+    writeFileSync(join(sibling, 'secret.svg'), secretSvg)
+    writeFileSync(join(workspace, 'reports', '2026-12-05-pictorial-image-boundary.md'), [
+      '## 🌙 图片边界 2026-12-05',
+      '### 今晚的故事',
+      '正文。',
+      '![工作区内图片](img/inside.svg)',
+      '![兄弟目录图片](../ws-secret/secret.svg)',
+    ].join('\n'))
+    const handler = createPageHandler({ workspaceRoot: workspace, schedule: () => ({ list: async () => ({ items: [] }) }) })
+    const response = res()
+    await handler({ method: 'GET', url: '/dti-page/report/html?date=2026-12-05-pictorial-image-boundary', headers: {} }, response)
+    assert.equal(response.statusCode, 200)
+    const html = String(response.body)
+    assert.ok(html.includes(Buffer.from(insideSvg).toString('base64')), 'an image inside the workspace is still inlined')
+    assert.equal(html.includes(Buffer.from(secretSvg).toString('base64')), false,
+      'a sibling whose path starts with the workspace prefix must be rejected')
+    assert.equal(html.includes('secret.svg'), false, 'the rejected sibling reference never becomes a rendered image')
+  } finally { rmSync(parent, { recursive: true, force: true }) }
+})

@@ -13,10 +13,8 @@ import {
   listReports,
   reportPeriodOf,
   reportDigest,
-  renderLegacyReportHtml,
   reportTitle,
   reportPeriod,
-  markdownToHtml,
   reportCategory,
   reportSummary,
   reportItemCount,
@@ -721,108 +719,15 @@ test('reportDigest pulls a summary and item titles from a daily report', () => {
   assert.match(d.items[0].source, /媒体 A/)
 })
 
-test('renderReportHtml wraps markdown into a readable html document', () => {
-  const html = renderLegacyReportHtml({ title: 'T', markdown: '## 标题\n\n### 条目\n- **来源：** 媒体 A', date: '2026-12-05' })
-  assert.match(html, /<article class="report">/)
-  assert.match(html, /article\.report\{[^}]*max-width:60rem/, 'long lines stay within a readable measure')
-  // The page is embedded in the board panel, so its own chrome must stay tight.
-  assert.match(html, /article\.report\{[^}]*padding:14px 12px/, 'report padding must stay small')
-  assert.match(html, /<h2>标题<\/h2>/)
-  assert.match(html, /<strong>来源：<\/strong>/)
-  assert.match(markdownToHtml('- a\n- b'), /<ul>\n<li>a<\/li>\n<li>b<\/li>\n<\/ul>/)
-})
-
 test('reportPeriod extracts the period token from a report key', () => {
   assert.equal(reportPeriod('2026-12-05-digital-twin-intel'), '2026-12-05')
   assert.equal(reportPeriod('2026-W02-research-brief'), '2026-W02')
   assert.equal(reportPeriod('2026-12-deepdive'), '2026-12')
 })
 
-test('report html has no duplicate meta header and keeps quote hierarchy', () => {
-  const markdown = [
-    '## 标题',
-    '',
-    '> 今日判断：一句话结论。',
-    '',
-    '> 2026-12-06 | 共 21 条 | 数据源：A/B',
-    '',
-    '### 1. 条目 🏭',
-    '> 影响：次要说明。',
-    '正文（[来源](https://example.com/a)，2026-12-06）。',
-    '> 旁注：更次要。',
-  ].join('\n')
-  const html = renderLegacyReportHtml({ title: 'T', markdown, date: '2026-12-06', kind: '日报' })
-  assert.equal(/<blockquote>2026-12-06 · 日报<\/blockquote>/.test(html), false, 'no duplicate date/kind header')
-  assert.ok(html.includes('q-lead'), 'conclusion quote must be classified')
-  assert.ok(html.includes('q-impact'), 'impact quote must be classified')
-  assert.ok(html.includes('q-note'), 'note quote must be classified')
-  assert.ok(html.includes('q-meta'), 'data line must be a colophon')
-  assert.match(html, /--r-fs-label:11px/, 'type scale must mirror am (label 11px)')
-  assert.match(html, /q-meta\{[^}]*var\(--r-fs-label\)/, 'meta must use the smallest label size')
-  assert.match(html, /--r-ink-3:#8b929e/, 'must expose an ink-3 muted level')
-  assert.equal(/blockquote\{margin:0 0 20px[^}]*background:#f1f5ff/.test(html), false, 'impact/note must not share the conclusion card style')
-})
-
-test('report html drops empty bullets and keeps section headings readable', () => {
-  const html = renderLegacyReportHtml({ title: 'T', markdown: '## 标题\n\n#### 事件链\n- \n-  -\n- 真实条目', date: '2026-12-06' })
-  assert.equal((html.match(/<li>/g) || []).length, 1, 'empty bullets must not render')
-  assert.ok(html.includes('<li>真实条目</li>'))
-  // Section labels sit below body text and carry no rule: they must not read as
-  // a second title bar under the item heading.
-  assert.match(html, /\.item-section h4\{font-size:var\(--r-fs-text\)/, 'a label h4 must keep the small section size')
-  assert.equal(/h4\{[^}]*border-bottom/.test(html), false, 'h4 must not draw a rule')
-  assert.equal(html.includes('h3::before'), false, 'h3 must carry no marker glyph')
-  assert.equal(/h3\{[^}]*border-left/.test(html), false, 'the coloured rail must be gone')
-  assert.equal(html.includes('▷'), false, 'no triangle marker anywhere')
-})
-
-test('report typography: item title and prose are larger, sections are indented', () => {
-  const md = [
-    '## 标题',
-    '',
-    '> 报告结论一句话。',
-    '',
-    '> 2026-W49 · 共 2 个主题',
-    '',
-    '### 1. 🏭 主题标题',
-    '主题自己的结论，应是正文。',
-    '#### 事件链',
-    '- 12-04 某事件（[来源](https://example.com/a)，2026-12-04）',
-    '#### 影响判断',
-    '影响正文。',
-  ].join('\n')
-  const html = renderLegacyReportHtml({ title: 'T', markdown: md, date: '2026-W49' })
-  // Report lead keeps the card; the data line is meta, not a second card.
-  // Count rendered elements, not CSS mentions: the stylesheet also names the class.
-  assert.equal((html.match(/<blockquote class="q-lead">/g) || []).length, 1, 'exactly one report lead card')
-  assert.match(html, /--r-fs-lead:17px/, 'the lead must be two steps above body text')
-  assert.ok(html.includes('q-meta'), 'the data line is a colophon')
-  // The topic's own conclusion is prose, not a callout.
-  assert.equal(html.includes('q-topic-lead'), false, 'topic lead must not be a callout')
-  // A topic lead written as plain markdown prose renders as the item's own
-  // paragraph (larger body), never as a callout.
-  assert.ok(html.includes('主题自己的结论，应是正文。'))
-  assert.equal(/<blockquote[^>]*>[^<]*主题自己的结论/.test(html), false, 'topic lead must not be a quote')
-  // h4 sections are nested in an indent container.
-  assert.ok(html.includes('<div class="item-section">'), 'sections must be wrapped')
-  // Two levels: the item prose indents once, the section block indents again.
-  assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
-  assert.match(html, /\.item-section\{margin-left:16px/, 'sections share the secondary indent level')
-  assert.match(html, /\.item-section h4\{font-size:var\(--r-fs-text\)/, 'section labels are one step larger')
-  assert.match(html, /\.item-section p\{line-height:1\.7/, 'section prose uses calmer leading')
-  // Item title and prose are one step larger than the section body.
-  assert.match(html, /--r-fs-item-title:17px/)
-  assert.match(html, /--r-fs-item-body:15px/)
-  assert.match(html, /p\.item-body\{font-size:var\(--r-fs-item-body\)/)
-})
-
-test('a trailing category emoji is moved before the title at render time', () => {
-  const html = renderLegacyReportHtml({ title: 'T', markdown: '### 1. 标题文字 🤖', date: '2026-12-06' })
-  assert.ok(html.includes('<h3>1. 🤖 标题文字</h3>'), 'emoji must render before the title text')
-  assert.equal(html.includes('标题文字 🤖'), false, 'trailing emoji must not survive')
-  // A heading without an emoji is left exactly as written.
-  const plain = renderLegacyReportHtml({ title: 'T', markdown: '### 2. 没有表情的标题', date: '2026-12-06' })
-  assert.ok(plain.includes('<h3>2. 没有表情的标题</h3>'))
+test('reportTitle strips only the document title decoration', () => {
+  assert.equal(reportTitle('## 📰 行业情报 2026-12-06', 'x'), '行业情报 2026-12-06')
+  assert.equal(reportTitle('## 行业情报 2026-12-06 📰', 'x'), '行业情报 2026-12-06')
 })
 
 test('digest reads an inline citation when the report no longer has a 来源 line', () => {
@@ -839,124 +744,6 @@ test('digest reads an inline citation when the report no longer has a 来源 lin
   const d = reportDigest(md)
   assert.equal(d.items[0].source, '36氪', 'inline citation must yield the link label')
   assert.equal(d.items[1].source, '媒体 B', 'legacy 来源 line must still work')
-})
-
-test('a document title emoji moves to the front, entries keep their own rule', () => {
-  const trailing = renderLegacyReportHtml({ title: 't', markdown: '## 行业情报 2026-12-06 📰', date: '2026-12-06' })
-  assert.ok(trailing.includes('<h2>📰 行业情报 2026-12-06</h2>'), 'trailing title emoji must move to the front')
-  const leading = renderLegacyReportHtml({ title: 't', markdown: '## 📰 行业情报 2026-12-06', date: '2026-12-06' })
-  assert.ok(leading.includes('<h2>📰 行业情报 2026-12-06</h2>'), 'a leading title emoji stays put')
-  // The page <title> and list rows carry the words only, never the decoration.
-  assert.equal(reportTitle('## 📰 行业情报 2026-12-06', 'x'), '行业情报 2026-12-06')
-  assert.equal(reportTitle('## 行业情报 2026-12-06 📰', 'x'), '行业情报 2026-12-06')
-})
-
-test('an item main line is indented prose, not a quote, and drops its prefix', () => {
-  const md = ['### 1. 🤖 标题', '> 影响：为什么重要', '正文段落。', '> 旁注：注。'].join('\n')
-  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
-  assert.equal(html.includes('影响：'), false, 'the 影响 prefix must be gone')
-  assert.equal(/<blockquote class="q-impact">/.test(html), false, 'the main line must not be a quote')
-  assert.ok(html.includes('<p class="item-body">为什么重要</p>'), 'the main line is indented prose')
-  assert.match(html, /p\.item-body\{[^}]*font-size:var\(--r-fs-item-body\)/, 'main line is larger than section text')
-  // A daily item has no h4 sections, so nothing may be wrapped in a section box.
-  assert.equal(html.includes('class="item-section"'), false, 'daily items carry no section wrapper')
-})
-
-test('every paragraph before the first h4 belongs to the item main content', () => {
-  const daily = renderLegacyReportHtml({
-    title: 't',
-    markdown: '### 1. 🤖 标题\n主内容第一段。\n主内容第二段。\n> 旁注：注。',
-    date: '2026-12-06',
-  })
-  assert.equal((daily.match(/class="item-body"/g) || []).length, 2, 'both main paragraphs indent')
-  // A topic report stops the lead at its first section heading.
-  const weekly = renderLegacyReportHtml({
-    title: 't',
-    markdown: '### 1. 🤖 主题\n结论段。\n#### 事件链\n- 条目',
-    date: '2026-12-06',
-  })
-  assert.equal((weekly.match(/class="item-body"/g) || []).length, 1, 'only the lead paragraph sizes up')
-})
-
-test('every item paragraph is indented prose, and a note indents with it', () => {
-  const md = ['### 1. 🤖 标题', '主内容第一段。', '主内容第二段。', '> 旁注：注。'].join('\n')
-  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
-  assert.equal((html.match(/class="item-body"/g) || []).length, 2, 'both item paragraphs take the prose size')
-  assert.match(html, /p\.item-body\{[^}]*margin:10px 0 10px 16px/, 'item prose indents one level')
-  assert.match(html, /blockquote\.q-note\{margin:8px 0 0 16px/, 'the note starts at the prose indent')
-})
-
-test('section content indents deeper than the item prose', () => {
-  const md = ['### 1. 🤖 主题', '结论段。', '#### 事件链', '- 条目'].join('\n')
-  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12-06' })
-  assert.ok(html.includes('<div class="item-section">'), 'an h4 opens a section wrapper')
-  // Secondary content sits at the same depth as a daily item's note (16px).
-  assert.match(html, /\.item-section\{margin-left:16px/, 'sections use the shared secondary indent')
-  assert.match(html, /\.item-section blockquote\.q-note\{margin-left:0/, 'a note inside a section does not double-indent')
-})
-
-test('a bare quote under a topic heading renders as the topic main line, not a quote', () => {
-  // Regression: the W50 weekly wrote every topic's main line as a bare `>`
-  // quote; the contract wants it as plain prose, so the renderer repairs the
-  // shape by position instead of demoting it to a grey quote.
-  const md = [
-    '### 1. 🏭 主题标题',
-    '> 主题主内容一句话，被 writer 误写成引用块。',
-    '#### 事件链',
-    '- 条目',
-    '> 旁注：口径说明。',
-  ].join('\n')
-  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-W50' })
-  assert.ok(html.includes('<p class="item-body">主题主内容一句话，被 writer 误写成引用块。</p>'),
-    'the bare main-line quote renders as indented prose')
-  assert.ok(html.includes('blockquote class="q-note"'), 'the labelled note stays a note')
-  assert.equal(/blockquote[^>]*>主题主内容/.test(html), false, 'the main line must not stay a quote')
-})
-
-test('a quote between topic sections stays a neutral quote', () => {
-  // Inside an h4 section the topic-lead window is closed: an unlabelled quote
-  // there is an ordinary quotation, not the topic main line.
-  const md = [
-    '### 1. 🏭 主题标题',
-    '主内容段落。',
-    '#### 影响判断',
-    '> 无前缀的普通引用文字。',
-  ].join('\n')
-  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-W50' })
-  assert.ok(html.includes('blockquote class="q-quote"'), 'section quotes stay neutral quotes')
-})
-
-test('a monthly content h4 anchors its prose instead of sinking into a small section', () => {
-  // Regression: in the 2026-12 deepdive every h4 (趋势1、转折点2、上期 T1…)
-  // opened a small-type section block, so ten-page sections rendered as
-  // 12px grey labels over stacked paragraphs.
-  const md = [
-    '### 🧭 本月结论与跨月趋势',
-    '章节导语段落。',
-    '#### 趋势1 · 物理AI条目数第一（推断，置信度 medium）',
-    '趋势主内容段落，带 **27** 条关键数字。',
-    '影响判断（推断，置信度 medium）：短期看发布会数量还会涨。',
-    '反例与不确定性：429 台是单公司单月销量。',
-    '观察指标：物理AI verified 占比是否到 20%。',
-  ].join('\n')
-  const html = renderLegacyReportHtml({ title: 't', markdown: md, date: '2026-12' })
-  assert.ok(html.includes('<h4>趋势1 · 物理AI条目数第一（推断，置信度 medium）</h4>'),
-    'a content h4 keeps its own title text')
-  assert.ok(html.includes('<p class="item-body">趋势主内容段落，带 <strong>27</strong> 条关键数字。</p>'),
-    'prose under a content h4 reads as main content, not a buried section')
-  assert.ok(html.includes('<h4>影响判断（推断，置信度 medium）</h4>'),
-    'a prefixed paragraph is promoted to a section label')
-  assert.ok(html.includes('<p>短期看发布会数量还会涨。</p>'), 'the prefixed body becomes the section paragraph')
-  assert.equal((html.match(/<div class="item-section">/g) || []).length, 3,
-    'each labelled block opens its own section')
-})
-
-test('report reading experience: bold facts highlight, paragraphs indent, lines stay bounded', () => {
-  const html = renderLegacyReportHtml({ title: 't', markdown: '正文 **84** 条。', date: '2026-12' })
-  assert.match(html, /strong\{color:var\(--r-accent\)/, 'bold facts read as the highlighted layer')
-  assert.match(html, /p\{margin:9px 0;text-indent:2em\}/, 'body paragraphs open with a two-character indent')
-  assert.match(html, /article\.report\{[^}]*max-width:60rem/, 'long lines stay within a readable measure')
-  assert.match(html, /h4\{font-size:var\(--r-fs-heading\)/, 'a content h4 is a real subheading')
 })
 
 test('the list summary comes from the report lead, not the first item', () => {

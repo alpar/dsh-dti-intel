@@ -243,6 +243,15 @@ export function sendScriptPath(): string {
 }
 
 /**
+ * Markdown templates shipped inside this package (`lib/automation/templates`
+ * after build). Same location derivation wherever a consumer runs.
+ */
+export function bundledTemplateDir(): string {
+  // lib/paths.js -> lib/automation/templates
+  return normalize(join(dirname(fileURLToPath(import.meta.url)), 'automation', 'templates'))
+}
+
+/**
  * Absolute path of the pictorial footer whale SVG this package ships.
  *
  * The detailed vector is ~220 KB of path data, far too large to keep as a

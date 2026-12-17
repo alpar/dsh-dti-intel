@@ -11,6 +11,8 @@ export interface TaskRunState {
     active: Map<string, string>;
     lastFinishedAt: Map<string, string>;
     schedulerState: SchedulerStateLike | undefined;
+    /** Terminal records that could not be written in this process. */
+    terminalWriteFailures: number;
 }
 /** A stored task row; every field is normalized at the point of use. */
 export interface TaskRecord {
@@ -222,7 +224,10 @@ export declare function dedupeErrors(errors: readonly RunErrorEntry[]): RunError
 /** Write the live (running) row plus its wave/agent placeholders. */
 export declare function writeLiveRun(runRoot: unknown, record: Record<string, unknown>): Promise<void>;
 /** Write the terminal run row plus its final wave/agent rows. */
-export declare function writeTerminalRun(runRoot: unknown, record: SessionRunRecord): Promise<void>;
+export declare function writeTerminalRun(runRoot: unknown, record: SessionRunRecord): Promise<{
+    ok: boolean;
+    error?: unknown;
+}>;
 /** What the main session is told once the wall-clock budget is spent. */
 export declare function overrunNudgeText(minutes: number): string;
 /**

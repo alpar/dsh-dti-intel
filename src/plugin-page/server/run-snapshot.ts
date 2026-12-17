@@ -31,14 +31,6 @@
  * Lives in server/, not service/: `server/runs.ts` is a reader, and a server module
  * must not import from service/ or the layering inverts.
  */
-/** The slice of a run row the fingerprint depends on: identity plus terminal state. */
-interface FingerprintableRun {
-  runId?: unknown
-  status?: unknown
-  finishedAt?: unknown
-  startedAt?: unknown
-}
-
 interface Snapshot {
   fingerprint: string
   /**
@@ -57,19 +49,52 @@ interface Snapshot {
 const CACHE = new WeakMap<object, Snapshot>()
 
 /**
- * A string that changes whenever a row is added, removed, or updated.
+ * Canonicalize any JSON-like value with sorted object keys. A run row carries
+ * IDs, messages, errors, waves, role metrics and future fields that
+ * `normalizeRun` reads; hashing only a fixed subset let every other change hide
+ * behind the cache. Values that JSON would collapse (undefined, NaN, Infinity)
+ * get distinct markers so adding or changing them still moves the fingerprint.
+ */
+function canonical(value: unknown, seen: WeakSet<object> = new WeakSet()): string {
+  if (value === undefined) return 'undefined'
+  if (value === null) return 'null'
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (typeof value === 'number') {
+    if (Number.isNaN(value)) return 'number:NaN'
+    if (value === Infinity) return 'number:Infinity'
+    if (value === -Infinity) return 'number:-Infinity'
+    if (Object.is(value, -0)) return 'number:-0'
+    return 'number:' + String(value)
+  }
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'bigint') return 'bigint:' + value.toString()
+  if (typeof value !== 'object') return typeof value + ':' + String(value)
+  if (value instanceof Date) return 'date:' + value.toISOString()
+  if (seen.has(value)) return 'circular'
+  seen.add(value)
+  try {
+    if (Array.isArray(value)) return '[' + value.map(item => canonical(item, seen)).join(',') + ']'
+    const record = value as Record<string, unknown>
+    return '{' + Object.keys(record).sort()
+      .map(key => JSON.stringify(key) + ':' + canonical(record[key], seen)).join(',') + '}'
+  } finally {
+    seen.delete(value)
+  }
+}
+
+/**
+ * A string that changes whenever a row is added, removed, or any field in its
+ * content changes.
  *
- * `status` and `finishedAt` are the fields the live→terminal overwrite changes,
- * so they are what makes an overwrite visible. `runId` identifies the row; the
- * iteration key is not used because the domain's key is the caller's, not ours.
+ * The whole row is serialized rather than a hand-picked field list so the key
+ * cannot drift behind `normalizeRun` (taskId, title, sessionId, message, errors,
+ * waves, roleMetrics, runtime/delivery and any future field all participate).
  */
 export function fingerprintOf(table: { entries(): IterableIterator<[string, unknown]> } | undefined): string {
   if (table === undefined || typeof table.entries !== 'function') return ''
   const parts: string[] = []
   for (const [, value] of table.entries()) {
-    const row = value as FingerprintableRun | null | undefined
-    if (row === null || typeof row !== 'object') { parts.push('?'); continue }
-    parts.push([String(row.runId ?? ''), String(row.status ?? ''), String(row.finishedAt ?? ''), String(row.startedAt ?? '')].join('|'))
+    parts.push(canonical(value))
   }
   // Sorted so an equivalent table in a different iteration order is recognised
   // as unchanged; the domain makes no ordering promise.

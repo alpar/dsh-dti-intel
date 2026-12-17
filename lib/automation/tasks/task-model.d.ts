@@ -15,6 +15,8 @@ export declare const CATEGORIES: readonly string[];
 export declare const DEFAULT_CATEGORY = "research";
 export declare const ORIGINS: readonly string[];
 export declare const STATES: readonly string[];
+/** Every DTI-owned title carries this prefix; it is the plugin's only title marker. */
+export declare const TASK_PREFIX = "[DTI] ";
 /** One numeric limits block; every field is required after normalization. */
 export interface TaskLimits {
     runTimeoutMinutes: number;

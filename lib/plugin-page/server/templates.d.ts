@@ -1,3 +1,4 @@
+export type { ParsedFrontmatter } from '../../automation/tasks/frontmatter.js';
 /** The timing union the host schedule service accepts. */
 export interface TemplateTiming {
     kind: string;
@@ -47,10 +48,6 @@ export interface TemplateRow {
     source?: string;
     timing: TemplateTiming;
 }
-export interface ParsedFrontmatter {
-    meta: TemplateMeta;
-    body: string;
-}
 /**
  * CapGen template order: daily -> weekly -> monthly -> once, then title.
  * Used by both the JSON and markdown template lists so the UI order is stable.
@@ -98,7 +95,5 @@ export declare function listMarkdownTemplates(dir: string): TemplateRow[];
 export declare function taskCategoryKey(category: unknown, cadence: unknown): string;
 /** Human trigger line rebuilt from cadence fields, never hand-written. */
 export declare function describeCadence(meta: TemplateMeta | null | undefined): string;
-/** Minimal frontmatter reader: key: value, and [a, b] lists. */
-export declare function parseFrontmatter(text: unknown): ParsedFrontmatter;
 /** Placeholders still present after rendering. */
 export declare function unresolvedPlaceholders(text: unknown): string[];

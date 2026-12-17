@@ -12,7 +12,7 @@
 
 修改一条规则，只应改这一个文件。
 
-`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 14 份模板；改它时同步这里与 `test/prompt.test.mjs`。
+`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 15 份模板；改它时同步这里与 `test/prompt.test.mjs`。
 
 ### 1.1 导出的常量
 
@@ -57,7 +57,7 @@
 ## 📰 数字孪生日报 2026-12-06
 ```
 
-emoji 在最前。写成末尾也能渲染，渲染器会把它移到最前（`normaliseTitleEmoji`），但 md 本身应该是对的。
+emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`TITLE_EMOJI`），md 本身仍应写对。
 
 ### 2.2 日报条目
 
@@ -138,53 +138,9 @@ emoji 在最前。写成末尾也能渲染，渲染器会把它移到最前（`n
 
 ---
 
-## 三、渲染层级
+## 三、HTML 渲染
 
-`plugin-page/server/reports.ts` 的 `markdownToHtml` 把 md 转成一个固定层级。样式 token 对齐 answer-me-with-html：字号 11 / 12 / 13 / 14 / 15 / 24，ink-1..3 三级灰。
-
-### 3.1 引用块分档
-
-`quoteKind()` 按前缀与位置判断：
-
-| 类型 | 判定 | 呈现 |
-| :-- | :-- | :-- |
-| `lead` | 首个条目之前的引用，或带「今日判断/核心判断」前缀 | 唯一带底色卡片，字号 17px |
-| `topic-lead` | 带「结论先行」前缀，或紧跟主题标题的无前缀裸引用（第一个标签型 H4 之前） | 普通段落（兼容旧写法，渲染器按位置修复） |
-| `impact` | 带「影响：」前缀 | 普通段落，剥离前缀 |
-| `note` | 带「旁注：」前缀 | 点线引用，最小字号 |
-| `meta` | 含「数据源」或「共 N 条」 | 11px 等宽小字 |
-| `quote` | 其余 | 中性灰线 |
-
-### 3.2 缩进阶梯
-
-| 层级 | 缩进 | 说明 |
-| :-- | :-- | :-- |
-| 条目标题 | 0 | 定位基准 |
-| 主内容段落 | 16px | `p.item-body`，字号 15px，段首缩进 2em |
-| 次级内容 | 16px + 左细线 | `.item-section`，由标签型 H4 或前缀段落触发 |
-| 旁注 | 16px | 与主内容同起点，点线区分 |
-
-H4 分两种形态，由 `isSectionLabel()` 区分：
-
-- **内容型 H4**（趋势1、转折点2、上期 T1…）：渲染为真小节标题（15px 深色），其下正文按主内容排版。月度深潜靠它撑起层级。
-- **标签型 H4**（`SECTION_LABELS` 中的名字）：安静的小节标签（13px 灰色），打开 `.item-section` 次级区块。
-
-writer 把小节写成段落前缀（「影响判断（置信度 medium）：正文…」）时，`splitSectionPrefix()` 在渲染时把前缀升格为标签型 H4，两种写法观感一致。
-
-三种报告共用同一套缩进，日报、周报、月报的阅读深度一致。
-
-### 3.3 阅读体验约定
-
-- `**` 加粗以强调色高亮（`--r-accent`），writer 只给关键数字、关键结论与风险词加粗。
-- 正文段落段首缩进 2em；引用块、列表、标题不受影响。
-- 次级段落行距 1.7、段间距 8px；正文行长上限 60rem。
-- 报告 HTML 在每次打开时按 md 重新渲染覆盖，改渲染器后旧报告自动生效。
-
-### 3.4 单一渲染器
-
-`/report/html` 只由插件渲染：读取 md、渲染、覆盖同名 `.html`。writer 不再自己出 HTML，避免同一份报告出现两套观感。
-
-`renderReportHtml()` 是唯一入口，按报告分类在两套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`renderReportHtml` 的 `layout` 参数只为旧调用方保留，已不改变输出；`renderLegacyReportHtml()` 是退役的单栏阅读视图，只有 md 解析测试还在用。
+`renderReportHtml()` 是唯一入口，按报告分类在两套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`layout` 参数仍被接受以兼容旧调用方，但不再改变输出。旧单栏阅读视图与 `markdownToHtml()` 已删除，不再有第三套渲染路径。
 
 版式规则：
 
@@ -195,6 +151,7 @@ writer 把小节写成段落前缀（「影响判断（置信度 medium）：正
 | 收窄 | `@media(max-width:760px)` 收成单栏；栏宽不足 240px 时浏览器自动减栏 |
 | 分栏来源 | 日报按条目分类 emoji 归入固定栏目；周报用编号条目加 `####`（事件链 / 影响判断…）拼出主题内部结构；月报用 `###` 作栏目、`####` 作主题 |
 | 分类识别 | 卡片分类由 `report-derived.ts` 的 `reportCategory()` 按文件名判断：`/newspaper|报纸/` 为 newspaper，monitor、market 同理，其余交给 `reportKindOf` |
+| 链接与图片 | 只把 `https?://` 链接渲染成 `href`；危险 scheme 保持转义文本。画报图片只接受 `http(s)` 或 `data:image/`，其余引用不成为 `img src` |
 
 报告详情骨架屏沿用同一套列数口径（容器查询 1038 / 772 / 506px 分别是 4 / 3 / 2 栏，760px 以下单栏），加载占位与真实报告列数一致，替换时不跳版。
 
@@ -257,24 +214,11 @@ interface RunErrorEntry {
 
 ---
 
-## 五、历史回溯
+## 五、历史回溯（已退役）
 
-`scripts/backfill-run-errors.mjs`（`npm run backfill:runs`）从会话日志重读失败并回填 `runs.jsonl`。
+运行记录与错误明细现在只存于宿主 storageDomain 的 `runs` 表。旧的 `scripts/backfill-run-errors.mjs` 与 `runs.jsonl` 属于文件时代，已不能修复当前历史记录：`backfill:runs` npm 命令和文档推荐已删除。
 
-~~~bash
-npm run backfill:runs -- --dry   # 只预览，不写入
-npm run backfill:runs            # 写入
-~~~
-
-行为：
-
-- 按运行记录的 `sessionId` 找会话日志（支持 zstd 多帧解压）
-- 沿子代理血缘展开整棵会话树
-- 与已有 `errors[]` 合并去重，保留最近 20 条
-- 支持 `--run <runId>` 只回填单个运行；仍在 running 的运行自动跳过（其终态行会覆盖，等结算后再补）
-- 幂等：重复执行不叠加
-
-边界：无 `sessionId` 的运行无法回溯；有 `sessionId` 且日志中无 `isError` 的运行确认干净。
+脚本路径暂时保留，仅用于让旧书签或旧脚本明确失败并打印退役说明；它会以非零状态退出，不读取或改写任何文件。需要修复当前记录时应新增幂等的插件启动迁移，通过 storageDomain 接口读写，不能直接编辑宿主的 storage 文件。
 
 ---
 

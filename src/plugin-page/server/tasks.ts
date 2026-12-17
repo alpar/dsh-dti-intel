@@ -3,6 +3,7 @@
  * than the list needs, so these pure helpers pick the fields the page renders
  * and turn a trigger rule into one readable line.
  */
+import { TASK_PREFIX } from '../../automation/tasks/task-model.js'
 
 export interface ScheduleEntry {
   id?: unknown
@@ -67,9 +68,6 @@ export function toTaskRow(entry: ScheduleEntry | null | undefined): TaskRow {
     scheduledAt: String(entry?.scheduledAt ?? ''),
   }
 }
-
-/** Keep only tasks this plugin created; the title prefix is the only marker we own. */
-export const TASK_PREFIX = '[DTI] '
 
 export function filterDtiTasks(items: unknown): TaskRow[] {
   const rows = (Array.isArray(items) ? items : []) as ScheduleEntry[]

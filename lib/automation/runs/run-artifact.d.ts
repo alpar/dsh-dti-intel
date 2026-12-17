@@ -11,7 +11,7 @@ export type ArtifactVerdict = {
     file: string;
 };
 /** Categories whose run is expected to leave a report behind. */
-export declare const REPORT_CATEGORIES: readonly string[];
+export declare const ARTIFACT_CATEGORIES: readonly string[];
 /**
  * A file with no non-whitespace content is a stub, not a report. Size alone is
  * the wrong test: a crashed turn can leave a header, and a legitimate short

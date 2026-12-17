@@ -18,6 +18,14 @@ export declare class DtiError extends Error {
     detail?: unknown;
     constructor(code: string, message: string, detail?: unknown);
 }
+/** A dispatch failure before a Session exists is safe for the scheduler to retry. */
+export type DispatchPhase = 'prepare';
+/**
+ * Mark where a run failed. The scheduler must never guess retryability from an
+ * error message: only a `prepare` failure happened before a Session existed.
+ */
+export declare function markDispatchPhase<T>(error: T, phase: DispatchPhase): T;
+export declare function dispatchPhaseOf(error: unknown): DispatchPhase | undefined;
 export declare function invalidInput(message: string, detail?: unknown): DtiError;
 export declare function notConfigured(message: string, detail?: unknown): DtiError;
 export declare function upstream(message: string, detail?: unknown): DtiError;

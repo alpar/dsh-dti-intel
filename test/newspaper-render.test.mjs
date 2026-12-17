@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { NEWSPAPER_HTML_STYLE, parseNewspaper, renderNewspaperHtml } from '../lib/plugin-page/server/report-newspaper.js'
 import { renderReportHtml, reportCategory } from '../lib/plugin-page/server/reports.js'
 
@@ -22,6 +23,26 @@ const SAMPLE = [
   '本轮缺一块硬证据。',
   '明日优先补一手来源。',
 ].join('\n')
+
+test('the newspaper golden stays byte-identical', () => {
+  const markdown = [
+    '## 📰 每日新闻报纸 2026-12-12',
+    '> 2026-12-12 · 第 001 期 · 私人订阅版',
+    '',
+    '## 今日头条',
+    '### 1. 🤖 某模型发布新版本',
+    '这是一条正文，含 **关键数字** 与 [官方博客](https://example.com/a)（2026-12-11）。',
+    '> 来源：[官方博客](https://example.com/a)（2026-12-11）',
+    '',
+    '## 信息缺口与明日关注',
+    '本轮缺一块硬证据。',
+  ].join('\n')
+  const html = renderNewspaperHtml({ markdown, title: 'T', date: '2026-12-12', issue: '007' })
+  assert.equal(
+    createHash('sha256').update(html).digest('hex'),
+    '28ca9b1ec6ca532ada3157a19ca480835d5ffd529a9744787df18e9181a3d781',
+  )
+})
 
 test('parses a newspaper report into masthead, columns and sourced stories', () => {
   const doc = parseNewspaper(SAMPLE)
@@ -51,6 +72,20 @@ test('escapes markup instead of emitting it into the newspaper', () => {
   const html = renderNewspaperHtml({ markdown: '## 报纸\n### 1. <script>alert(1)</script>\n正文' })
   assert.ok(html.includes('&lt;script&gt;'))
   assert.equal(html.includes('<script>'), false)
+})
+
+test('dangerous link schemes never become href while https links remain clickable', () => {
+  const markdown = [
+    '## 📰 安全测试 2026-12-17',
+    '### 1. 🏭 条目',
+    '[脚本](javascript:alert) [数据](data:text/html;base64,PHNjcmlwdD4=) [旧脚本](vbscript:msgbox)',
+    '[正常来源](https://example.com/safe)',
+  ].join('\n')
+  const html = renderNewspaperHtml({ markdown })
+  for (const scheme of ['javascript:', 'data:', 'vbscript:']) {
+    assert.equal(html.includes('href="' + scheme), false, `${scheme} must not become an href`)
+  }
+  assert.ok(html.includes('href="https://example.com/safe"'), 'a normal https source stays clickable')
 })
 
 test('escapes HTML in the masthead title and edition line', () => {
@@ -118,8 +153,7 @@ test('columns flow instead of using a grid that stretches short sections', () =>
 test('every report category opens as a newspaper front page', () => {
   const newspaper = renderReportHtml({ markdown: SAMPLE, layout: 'newspaper' })
   assert.ok(newspaper.includes('<article class="paper">'))
-  // renderReportHtml has one output path now: the front page. The reading view
-  // survives only as renderLegacyReportHtml for the parsing tests.
+  // renderReportHtml has one production output path now: the front page.
   const daily = renderReportHtml({ markdown: SAMPLE, layout: 'daily' })
   assert.ok(daily.includes('<article class="paper">'))
   assert.equal(daily.includes('<article class="report">'), false)

@@ -79,6 +79,42 @@ test('a fresh store with no file starts empty', async () => {
   assert.equal(await store.get('missing'), undefined)
 })
 
+test('two stores over one table read each other’s writes', async () => {
+  const { table } = scratch()
+  const storeA = createTaskStore({ table: () => table })
+  const storeB = createTaskStore({ table: () => table })
+  await storeA.put({ id: 't1', origin: 'custom', state: 'active', category: 'daily', title: 'A' })
+
+  assert.equal((await storeA.list())[0].state, 'active')
+  await storeB.patch('t1', row => ({ ...row, state: 'paused' }))
+  assert.equal((await storeA.list())[0].state, 'paused', 'the first store must not return a stale cached row')
+  assert.equal((await storeA.get('t1')).state, 'paused')
+})
+
+test('concurrent first reads and a failed ready do not poison later reads', async () => {
+  const { table } = scratch()
+  table.put('t1', { id: 't1', origin: 'custom', state: 'active', category: 'daily', title: 'A' })
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const store = createTaskStore({ table: () => table, ready: () => gate })
+  const pending = Promise.all([store.list(), store.list()])
+  release()
+  const [first, second] = await pending
+  assert.equal(first[0].id, 't1')
+  assert.equal(second[0].id, 't1')
+
+  let attempts = 0
+  const retrying = createTaskStore({
+    table: () => table,
+    ready: async () => {
+      attempts += 1
+      if (attempts === 1) throw new Error('domain is not open yet')
+    },
+  })
+  await assert.rejects(() => retrying.list(), /not open yet/)
+  assert.equal((await retrying.list())[0].id, 't1', 'a failed ready attempt must not permanently poison the store')
+})
+
 test('an older tasks.json is imported once, explicitly', async () => {
   // Repair-on-read fixes values; a migration fixes shape. The import is the one
   // path that still reads a file, and it must be idempotent: a second run cannot

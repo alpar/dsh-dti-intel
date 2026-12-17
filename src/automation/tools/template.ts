@@ -8,6 +8,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { buildRunPrompt } from '../roles/prompt-builder.js'
 import { getRuntimeConfig } from '../../config/index.js'
 import { defaultVars, unresolvedVars } from '../tasks/template-engine.js'
+import { TASK_PREFIX } from '../tasks/task-model.js'
 import { invalidInput } from '../errors.js'
 import type { TemplateArgs } from '../tasks/template-engine.js'
 import { renderJson } from './types.js'
@@ -82,7 +83,7 @@ export function registerTemplateTools(ctx: PluginContext, deps: ToolDeps): void 
       // contract, not the bare template body. One builder for every surface.
       const prompt = buildRunPrompt({
         id: template.id,
-        title: '[' + 'DTI] ' + template.title,
+        title: TASK_PREFIX + template.title,
         description: template.description,
         instruction: template.instruction.trim(),
         context: template.body.trim(),

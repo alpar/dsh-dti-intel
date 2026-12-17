@@ -29,6 +29,8 @@ export interface TaskRunState {
   active: Map<string, string>
   lastFinishedAt: Map<string, string>
   schedulerState: SchedulerStateLike | undefined
+  /** Terminal records that could not be written in this process. */
+  terminalWriteFailures: number
 }
 
 /** A stored task row; every field is normalized at the point of use. */
@@ -503,14 +505,21 @@ export async function writeLiveRun(runRoot: unknown, record: Record<string, unkn
 }
 
 /** Write the terminal run row plus its final wave/agent rows. */
-export async function writeTerminalRun(runRoot: unknown, record: SessionRunRecord): Promise<void> {
+export async function writeTerminalRun(
+  runRoot: unknown,
+  record: SessionRunRecord,
+): Promise<{ ok: boolean; error?: unknown }> {
   const runId = String(record.runId || '')
   const status = String(record.status || '')
   try {
     await writeRun(runRoot, record)
     await writeWave(runRoot, runId, { wave: 1, status, roles: ['main'] })
     await writeAgent(runRoot, runId, { wave: 1, role: 'main', status })
-  } catch { /* a recording failure must not erase the task result */ }
+    return { ok: true }
+  } catch (error) {
+    // A recording failure must not erase the task result; the caller reports it.
+    return { ok: false, error }
+  }
 }
 
 /** What the main session is told once the wall-clock budget is spent. */
