@@ -8,6 +8,7 @@
 2. `CONTRIBUTING.md` — 分层、命令、硬性约束、已知的坑。**动手前必读第 4、8、9 节。**
 3. `docs/README.md` — 文档索引；再看 `docs/engineering-lessons-2026-12-09.md`（截图验证、宿主组件、多语言、分页、缓存、重启恢复）与 `docs/engineering-lessons-2026-12-14.md`（配置卡与设置入口）。
 4. `docs/layout.md` — 目录与代码归属规范；加模块、改目录前必读。
+5. `RELEASING.md` — 发布流程（合并 / 打 tag / 发 Release 三件事的边界）；`SECURITY.md` — 什么不能进仓库。
 
 对照 CapGen 实现时看它的源码仓库 **https://github.com/v587d/capital-generation**。本机 `~/.dsh/CapGen-automation-workspace/desktop/.tmp/capgen-src/repo` 里的 `automation/client.js` 是压缩产物，同目录的 `client.src.cjs` 才是可读源码——UI 结构、类名、样式都在里面。
 
