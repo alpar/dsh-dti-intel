@@ -12,6 +12,12 @@ merge 前强制 QA 闸门落地，并把发布流程的术语与确认规则写�
 
 **发布术语与确认。** 明确「推送、打 tag」只打 Git tag，「发布、发版本」才是 tag + GitHub Release；发 Release 前先判断再向用户确认。报告版式文档同步为 newspaper / pictorial 两套生产版式。
 
+**报纸标题喂进 HTML 未转义。** `renderNewspaperHtml` 把 markdown 的首个标题与期号行直接拼进 `<title>`/`<h1>`，标题来自汇总的网页内容，含 `<img onerror>` 时会在报告页执行脚本。现统一走 `escapeHtml`，并补标题含 HTML 的回归测试。
+
+**停用插件后调度器仍在跑。** 插件页关掉 DTi 后页面已 404，但调度器仍每 60 秒 tick 并续写 owner 租约，到期任务可能继续触发。根因是自动化插件挂在 agent preset 作用域，`ctx.effect` 的清理只在 fiber 卸载时执行，而停用开关只拆 bundle。现新增 `bundle-probe`：每次 tick 读 profile 的 `package.json` 判断本包是否仍启用，停用即 `stop()` 并释放租约；桌面宿主经 argv 传 profile 路径、不设 `DSH_PROFILE`，故同时从 `DSH_PROFILE_DIR`、`--profile` 与 argv 目录推导。
+
+**报告契约 fallback 缺字段无声明。** `pipeline/lint_report.py` 的 `_FALLBACK` 只内嵌 12 个键，比 `config/report-contract.json` 少 8 个且无显式说明，谁新增契约字段都可能静默漂移。现加 `_FALLBACK_ABSENT` 白名单逐条写明为何不内嵌，并新增对拍测试：未声明的缺键、过期白名单、共有键值漂移都会失败。
+
 ## [1.6.1] - 2026-12-17
 
 修掉运行页热力图「今天明明跑了、日历却是空的」的统计缺陷，并让未来日期不再看着像空白。
