@@ -11,8 +11,7 @@
 | 打 tag / 升小版本 | 改版本号四处、打 `vX.Y.Z`、推送 | 不需要 | CI 通过 → tag 推送 |
 | **发 GitHub Release** | 在 tag 上开 Release 页 | **必须** | 独立子 agent 质检 `PASS` → `gh release create` |
 
-本插件**不发 npm**（`npm view` 是 404），靠路径安装。所有发布动作都围绕 git tag 与 GitHub Release，
-没有 `npm publish`、没有 2FA、没有 registry 核验。
+**本插件不发布到 npm**，靠路径安装。所有发布动作都围绕 git tag 与 GitHub Release。
 
 ## 前置条件
 
