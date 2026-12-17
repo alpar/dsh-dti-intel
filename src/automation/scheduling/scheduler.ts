@@ -211,6 +211,13 @@ export interface SchedulerOptions {
    * permanently, because a claimed occurrence is never retried.
    */
   isReady?: () => unknown
+  /**
+   * Whether this scheduler should stand down for good (for example, because
+   * the plugin was disabled in the profile). `true` stops the timer and
+   * releases the owner lease on the next tick; `undefined` means "cannot
+   * tell" and keeps running, so an unknown host never stops scheduling.
+   */
+  shouldStop?: () => unknown
 }
 
 export interface Scheduler {
@@ -277,6 +284,7 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     keyPrefix = 'dti',
     onSkipped,
     isReady,
+    shouldStop,
   } = options
 
   if (typeof listTasks !== 'function') throw invalidInput('scheduler: listTasks() is required')
@@ -354,6 +362,28 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     state.counters.skipped += 1
     log('warn', 'tick_skipped', { reason: 'not_owner', ownerId: owner.ownerId })
     return { tickId: null, skipped: true, reason: 'not_owner' }
+  }
+
+  /**
+   * Gate — the plugin may have been disabled in its profile.
+   *
+   * A preset-scope fiber outlives the plugin manager's enable switch, so the
+   * timer started inside it would otherwise tick forever and keep renewing the
+   * owner lease behind a removed UI row. The caller's probe decides; `undefined`
+   * means "cannot tell" and keeps this scheduler running, because stopping on a
+   * guess would silently disable scheduling on an unfamiliar host.
+   *
+   * Returns the summary to return verbatim when this scheduler must stand down,
+   * or undefined to proceed.
+   */
+  function enterDisabledGate(): TickSummary | undefined {
+    if (typeof shouldStop !== 'function') return undefined
+    let disabled = false
+    try { disabled = shouldStop() === true } catch { disabled = false }
+    if (!disabled) return undefined
+    stop()
+    log('info', 'scheduler_stopped_disabled', { mode: normalizedMode })
+    return { tickId: null, skipped: true, reason: 'disabled' }
   }
 
   /** Host schedule rows keyed by carrier id; the dual-write compare needs only this map. */
@@ -594,6 +624,9 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
    * `fireDueTask`.
    */
   async function tick(): Promise<TickSummary> {
+    // Gate 0 — the plugin may have been disabled since the timer was armed.
+    const disabled = enterDisabledGate()
+    if (disabled !== undefined) return disabled
     // Gate 1 — re-entrancy. A second tick while one is mid-flight is skipped
     // outright, so overlapping timer ticks can never double-scan or double-fire.
     if (state.ticking) {

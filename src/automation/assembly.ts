@@ -22,6 +22,7 @@ import type { RunTable as RunTableLike } from './runs/run-record.js'
 import type { TaskService, TaskServiceOptions } from './tasks/task-service.js'
 import { createScheduler } from './scheduling/scheduler.js'
 import type { Scheduler, SchedulerStateInput } from './scheduling/scheduler.js'
+import { createBundleEnabledProbe } from './scheduling/bundle-probe.js'
 import { runTaskInNewSession, isTaskRunning, taskRunState, bindSchedulerState } from './runs/session-runner.js'
 import { runWorkspaceFor, schedulerTaskView } from './runs/session-runner-support.js'
 import type { TaskRecord } from './runs/session-runner.js'
@@ -466,6 +467,11 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
         return getService.call(ctx, 'sessionController') !== undefined
       } catch { return false }
     },
+    // The plugin manager's enable switch removes this bundle from the profile
+    // but does not dispose a preset fiber, so the interval started here would
+    // tick forever and keep renewing the owner lease. Probe the profile's
+    // bundle list each tick and stand down as soon as it no longer lists us.
+    shouldStop: createBundleEnabledProbe({}),
     // A skipped occurrence is recorded, so a gap on the board has an explanation
     // instead of looking like nothing ever happened.
     onSkipped: async (task, info) => {

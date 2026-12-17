@@ -117,6 +117,13 @@ export interface SchedulerOptions {
      * permanently, because a claimed occurrence is never retried.
      */
     isReady?: () => unknown;
+    /**
+     * Whether this scheduler should stand down for good (for example, because
+     * the plugin was disabled in the profile). `true` stops the timer and
+     * releases the owner lease on the next tick; `undefined` means "cannot
+     * tell" and keeps running, so an unknown host never stops scheduling.
+     */
+    shouldStop?: () => unknown;
 }
 export interface Scheduler {
     tick(): Promise<TickSummary>;
