@@ -2,7 +2,7 @@
 
 面向参与本插件开发的同事。读完后你应该能本地跑起来、知道改哪一层、避开已知的坑，并让改动通过全部门禁。
 
-配套阅读：[README.md](README.md)（项目概览）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史版本（已被取代的方案与复盘）见 git 历史。
+配套阅读：[README.md](README.md)（项目概览）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/release-qa.md](docs/release-qa.md)（发布前强制 QA 闸门）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史版本（已被取代的方案与复盘）见 git 历史。
 
 ---
 
@@ -351,6 +351,15 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 **提交信息**：`<type>(dti): <一句话>`，type 用 feat / fix / refactor / docs / style / test。
 
 **CHANGELOG**：可见变更写进 `CHANGELOG.md` 顶部当前版本段。每个版本一段话，1–2 句说清改了什么，需要时点名文件、组件或字段；不写「问题 / 根因 / 验证」小节，不复述测试与截图过程。细节留给 git 与 PR。
+
+### 发布前强制 QA 闸门
+
+决定 release（合并 PR、打 tag、开 GitHub Release）之前，主会话必须用 `subagent` 启动独立子 agent：先让它调用 `skill({ name: "dti-release-qa" })` 加载 `.dsh/skills/dti-release-qa/SKILL.md`，按该 skill 跑完一轮测试与质检并返回六段报告。只有 `PASS` 才能继续；`CONDITIONAL PASS` 须经用户明确接受；`BLOCK` 必须修完重跑。主会话不得跳过或自己代跑。
+
+- 顺序：`node scripts/release-flow.mjs verify` → `start` / commit / `publish` → **QA 子 agent** → `merge`。
+- 回执：把报告原样写到 `.tmp/release-qa/<commit>.md`，跑 `node scripts/release-flow.mjs qa-record <报告>`；`merge` 会校验当前 HEAD 的合格回执。
+- 任何提交变化（修复、rebase、改版本号）都会让旧回执失效，必须重跑 QA。
+- 细节见 [docs/release-qa.md](docs/release-qa.md)。
 
 **发布**（维护者）：两个词分开，别混。
 

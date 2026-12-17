@@ -36,6 +36,8 @@ npm run rubric         # 质量评分
 
 发布前四件套：`build && test && check:compat && check:pack && rubric`。
 
+发布前还必须过 QA 闸门：主会话用 `subagent` 启动独立子 agent，先加载 `dti-release-qa` skill 跑完一轮测试与质检，`PASS` 才能继续；细节见 `docs/release-qa.md`。
+
 ## 目录速查
 
 目录与归属的现行规范是 `docs/layout.md`。新代码按职责域放，不重建 `src/automation/lib/` 或 `utils/` 桶；新增顶层目录或职责域要同步该文档与 `test/architecture.test.mjs` 守卫。
@@ -71,4 +73,6 @@ npm run rubric         # 质量评分
 
 见 `CONTRIBUTING.md` 第 11 节。改版本走 `package.json` + `package-lock.json` + `README` 当前版本 + `CHANGELOG` 定版，四处一起改。
 
-发布需要调用仓库自带的skill：dti-release，本项目授权推送分支或对外开 PR
+发布需要调用仓库自带的 skill：`dti-release`（`verify` → 提交/开 PR → 强制 QA 子 agent → `merge`），本项目授权推送分支或对外开 PR。
+
+决定 release 前必须用 `subagent` 启动独立子 agent：让它先调用 `skill({ name: "dti-release-qa" })` 按该 skill 跑完一轮测试与质检并返回六段报告；只有 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）才能继续，`BLOCK` 停下修复重跑。主会话不得跳过或自己代跑。`merge` 会校验当前 HEAD 的 QA 回执，详见 `docs/release-qa.md`。

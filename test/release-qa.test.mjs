@@ -1,0 +1,126 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { access, readFile } from 'node:fs/promises'
+import { readFileSync, rmSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { parseQaReport, qaReceiptAllowsMerge } from '../scripts/release-flow.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const QA_SKILL = join(ROOT, '.dsh', 'skills', 'dti-release-qa', 'SKILL.md')
+const RELEASE_SKILL = join(ROOT, '.dsh', 'skills', 'dti-release', 'SKILL.md')
+const SCRIPT = join(ROOT, 'scripts', 'release-flow.mjs')
+
+function report(commit, verdict = 'PASS') {
+  return [
+    '## 1. 结论',
+    verdict + ' —— 五道门全绿，无阻断项',
+    '',
+    '## 2. 基线',
+    'commit ' + commit + ' / version 1.0.0 / node v24 / 宿主 0.3.0 / 变更范围 2 文件',
+    '',
+    '## 3. 门禁结果',
+    '| 检查 | 命令 | 结果 | 证据 |',
+    '| G1 | npm run build | PASS | ok |',
+    '',
+    '## 4. 问题清单',
+    '无',
+    '',
+    '## 5. 未覆盖项',
+    '无',
+    '',
+    '## 6. 放行条件',
+    '无',
+    '',
+  ].join('\n')
+}
+
+function fails(args, cwd) {
+  try {
+    execFileSync(process.execPath, args, { cwd, stdio: 'pipe' })
+    return ''
+  } catch (error) {
+    return String(error.stderr ?? error.message)
+  }
+}
+
+test('dti-release-qa skill is discoverable at <name>/SKILL.md', async () => {
+  const text = await readFile(QA_SKILL, 'utf8')
+  const front = text.match(/^---\n([\s\S]*?)\n---\n/)
+  assert.ok(front, 'skill needs YAML frontmatter')
+  assert.match(front[1], /^name: dti-release-qa$/m)
+  assert.match(front[1], /^description: .+$/m)
+  assert.ok(text.includes('subagent'), 'skill must state the subagent gate')
+  await assert.rejects(access(join(ROOT, '.dsh', 'skills', 'dti-release-qa', 'dti-release-qa.md')))
+})
+
+test('release docs require the dti-release-qa subagent gate', async () => {
+  const release = await readFile(RELEASE_SKILL, 'utf8')
+  for (const doc of ['CONTRIBUTING.md', 'AGENTS.md', 'docs/release-qa.md']) {
+    const text = await readFile(join(ROOT, doc), 'utf8')
+    assert.ok(text.includes('dti-release-qa'), doc + ' must name the QA skill')
+    assert.ok(text.includes('subagent'), doc + ' must name the subagent gate')
+  }
+  assert.ok(release.includes('dti-release-qa'))
+  assert.ok(release.includes('qa-record'))
+  assert.ok(release.includes('--accepted-conditional'))
+  const index = await readFile(join(ROOT, 'docs', 'README.md'), 'utf8')
+  assert.ok(index.includes('release-qa.md'))
+})
+
+test('parseQaReport accepts the six-section contract and rejects missing sections', () => {
+  const sha = 'a'.repeat(40)
+  const good = parseQaReport(report(sha))
+  assert.equal(good.verdict, 'PASS')
+  assert.ok(good.baseline.includes(sha))
+
+  const bad = parseQaReport('## 1. 结论\nPASS\n')
+  assert.match(bad.error, /missing section/)
+})
+
+test('only PASS or an accepted CONDITIONAL PASS unlocks merge', () => {
+  assert.equal(qaReceiptAllowsMerge(undefined), false)
+  assert.equal(qaReceiptAllowsMerge({ verdict: 'BLOCK' }), false)
+  assert.equal(qaReceiptAllowsMerge({ verdict: 'PASS' }), true)
+  assert.equal(qaReceiptAllowsMerge({ verdict: 'CONDITIONAL PASS' }), false)
+  assert.equal(qaReceiptAllowsMerge({ verdict: 'CONDITIONAL PASS', acceptedConditional: true }), true)
+})
+
+test('qa-record writes a receipt for HEAD and refuses stale or blocked reports', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-release-qa-'))
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    execFileSync('git', ['config', 'user.email', 'qa@example.invalid'], { cwd: dir })
+    execFileSync('git', ['config', 'user.name', 'QA Test'], { cwd: dir })
+    writeFileSync(join(dir, 'a.txt'), 'first\n')
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    execFileSync('git', ['commit', '-qm', 'first'], { cwd: dir })
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim()
+
+    const file = join(dir, 'report.md')
+    writeFileSync(file, report(sha))
+    execFileSync(process.execPath, [SCRIPT, 'qa-record', file], { cwd: dir, encoding: 'utf8' })
+    const receiptPath = join(dir, '.tmp', 'release-qa', sha + '.json')
+    const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'))
+    assert.equal(receipt.verdict, 'PASS')
+    assert.equal(receipt.commit, sha)
+
+    writeFileSync(file, report(sha, 'BLOCK'))
+    assert.match(fails([SCRIPT, 'qa-record', file], dir), /BLOCK/)
+
+    writeFileSync(file, report(sha, 'CONDITIONAL PASS'))
+    assert.match(fails([SCRIPT, 'qa-record', file], dir), /CONDITIONAL PASS/)
+    execFileSync(process.execPath, [SCRIPT, 'qa-record', file, '--accepted-conditional'], { cwd: dir })
+    assert.equal(JSON.parse(readFileSync(receiptPath, 'utf8')).acceptedConditional, true)
+
+    writeFileSync(join(dir, 'a.txt'), 'second\n')
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    execFileSync('git', ['commit', '-qm', 'second'], { cwd: dir })
+    writeFileSync(file, report(sha))
+    assert.match(fails([SCRIPT, 'qa-record', file], dir), /baseline/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -184,7 +184,7 @@ writer 把小节写成段落前缀（「影响判断（置信度 medium）：正
 
 `/report/html` 只由插件渲染：读取 md、渲染、覆盖同名 `.html`。writer 不再自己出 HTML，避免同一份报告出现两套观感。
 
-`renderReportHtml()` 是唯一入口，内部固定调用 `report-newspaper.ts` 的 `renderNewspaperHtml()`：不分报告分类，日报、周报、月报与报纸任务产出的都是报纸版式。`renderReportHtml` 的 `layout` 参数只为旧调用方保留，已不改变输出；`renderLegacyReportHtml()` 是退役的单栏阅读视图，只有 md 解析测试还在用。
+`renderReportHtml()` 是唯一入口，按报告分类在两套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`renderReportHtml` 的 `layout` 参数只为旧调用方保留，已不改变输出；`renderLegacyReportHtml()` 是退役的单栏阅读视图，只有 md 解析测试还在用。
 
 版式规则：
 

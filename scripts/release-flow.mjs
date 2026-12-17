@@ -25,6 +25,8 @@
  *   node scripts/release-flow.mjs verify              # all gates, one command
  *   node scripts/release-flow.mjs start <branch>      # branch + commit (needs a message)
  *   node scripts/release-flow.mjs publish             # push + open PR (idempotent)
+ *   node scripts/release-flow.mjs qa                  # mandatory QA subagent gate
+ *   node scripts/release-flow.mjs qa-record <file>    # record the QA report for HEAD
  *   node scripts/release-flow.mjs merge               # wait for CI, merge, verify main
  *
  * Each command is independently runnable, so a failure resumes from that step
@@ -33,7 +35,8 @@
  * (or the agent acting for them).
  */
 import { execFileSync } from 'node:child_process'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
@@ -53,6 +56,19 @@ function resolveRepoRoot() {
 }
 
 const ROOT = resolveRepoRoot()
+
+/** Local QA-gate evidence. `.tmp/` is gitignored, so receipts never enter a commit. */
+const QA_DIR = join(ROOT, '.tmp', 'release-qa')
+
+/** The six section headings the dti-release-qa skill mandates, in order. */
+const QA_SECTIONS = [
+  '## 1. 结论',
+  '## 2. 基线',
+  '## 3. 门禁结果',
+  '## 4. 问题清单',
+  '## 5. 未覆盖项',
+  '## 6. 放行条件',
+]
 
 /** Print a step header so the log reads as a sequence, not a wall of output. */
 function step(title) {
@@ -83,6 +99,48 @@ function tryRun(command, args) {
   } catch (error) {
     return typeof error.status === 'number' ? error.status : 1
   }
+}
+
+function headCommit() {
+  return capture('git', ['rev-parse', 'HEAD'])
+}
+
+function qaReceiptPath(commit) {
+  return join(QA_DIR, commit + '.json')
+}
+
+function readQaReceipt(commit) {
+  const path = qaReceiptPath(commit)
+  if (!existsSync(path)) return undefined
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Parse the six-section report the QA subagent returns.
+ * The verdict is the first non-empty line after `## 1. 结论`.
+ */
+export function parseQaReport(text) {
+  const missing = QA_SECTIONS.filter(section => !text.includes(section))
+  if (missing.length > 0) return { error: 'missing section(s): ' + missing.join(', ') }
+
+  const conclusion = text.split(QA_SECTIONS[0])[1] ?? ''
+  const firstLine = conclusion.split('\n').map(line => line.trim()).find(Boolean) ?? ''
+  const verdict = firstLine.replace(/[*`]/g, '').match(/(CONDITIONAL PASS|PASS|BLOCK)/)
+  if (verdict === null) return { error: 'the line after "## 1. 结论" must contain PASS, CONDITIONAL PASS or BLOCK' }
+
+  const baseline = (text.split(QA_SECTIONS[1])[1] ?? '').split('## 3.')[0]
+  return { verdict: verdict[1], baseline }
+}
+
+/** A receipt only unlocks merge after PASS, or after the user accepted a conditional pass. */
+export function qaReceiptAllowsMerge(receipt) {
+  if (receipt === undefined) return false
+  if (receipt.verdict === 'PASS') return true
+  return receipt.verdict === 'CONDITIONAL PASS' && receipt.acceptedConditional === true
 }
 
 function requireCleanTree(what) {
@@ -142,7 +200,7 @@ function commandVerify() {
     }
   }
   step('all gates passed')
-  process.stdout.write('ready to publish\n')
+  process.stdout.write('ready to commit and publish (the QA subagent gate is mandatory before merge: node scripts/release-flow.mjs qa)\n')
 }
 
 function commandStart(branch) {
@@ -216,6 +274,7 @@ function commandPublish() {
   // CI settles here, before anyone decides to merge. A separate `merge` keeps the
   // decision explicit, and its own wait covers a run re-triggered by a new push.
   waitForCi(branch)
+  process.stdout.write('\nCI passed. Next: mandatory release-QA gate: node scripts/release-flow.mjs qa\n')
 }
 
 /**
@@ -248,6 +307,100 @@ function waitForCi(branch) {
   if (code !== 0) fail('CI did not pass', 'run: gh run view ' + runId + ' --log-failed')
 }
 
+function commandQa() {
+  const commit = headCommit()
+  const branch = currentBranch()
+  let version = 'unknown'
+  try {
+    version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
+  } catch {}
+  let lastTag = ''
+  try {
+    lastTag = capture('git', ['describe', '--tags', '--abbrev=0'])
+  } catch {}
+
+  step('mandatory release-QA subagent gate')
+  process.stdout.write([
+    'Start a separate subagent (subagent tool); the main session must not run the QA itself.',
+    '',
+    'Inputs to put in the subagent task:',
+    '  repo: ' + ROOT,
+    '  branch / commit: ' + branch + ' / ' + commit,
+    '  target version: ' + version,
+    '  release channel: <fill in>',
+    '  host version: <fill in>',
+    '  change scope: ' + (lastTag ? lastTag + '..HEAD' : 'git log / git diff --stat (no tag found)'),
+    '',
+    'Tell the subagent: first call skill({ name: "dti-release-qa" }), then follow that',
+    'skill end to end and return its six-section report verbatim. It must not modify code.',
+    '',
+    'After the report comes back:',
+    '  1. write it verbatim to .tmp/release-qa/' + commit + '.md',
+    '  2. node scripts/release-flow.mjs qa-record .tmp/release-qa/' + commit + '.md',
+    '',
+  ].join('\n'))
+}
+
+function commandQaRecord(file, acceptedConditional) {
+  if (!file) fail('qa-record needs the report file',
+    'node scripts/release-flow.mjs qa-record .tmp/release-qa/<commit>.md')
+
+  let report
+  try {
+    report = readFileSync(file, 'utf8')
+  } catch (error) {
+    fail('cannot read QA report: ' + file, error.message)
+  }
+
+  const parsed = parseQaReport(report)
+  if (parsed.error !== undefined) {
+    fail('QA report is not valid: ' + parsed.error,
+      'use the six-section report contract from the dti-release-qa skill verbatim')
+  }
+
+  const commit = headCommit()
+  const short = commit.slice(0, 7)
+  if (!parsed.baseline.includes(commit) && !parsed.baseline.includes(short)) {
+    fail('QA report baseline does not contain the current HEAD ' + short,
+      'the report is for another commit; re-run the QA subagent on HEAD')
+  }
+  if (parsed.verdict === 'BLOCK') {
+    fail('QA verdict is BLOCK; merge stays blocked',
+      'fix the findings, then re-run verify -> commit -> CI -> QA')
+  }
+  if (parsed.verdict === 'CONDITIONAL PASS' && !acceptedConditional) {
+    fail('QA verdict is CONDITIONAL PASS; the user has not accepted the risk yet',
+      'tell the user the uncovered items, then add --accepted-conditional only after explicit acceptance')
+  }
+
+  mkdirSync(QA_DIR, { recursive: true })
+  const receipt = {
+    commit,
+    branch: currentBranch(),
+    verdict: parsed.verdict,
+    acceptedConditional: parsed.verdict === 'CONDITIONAL PASS' && acceptedConditional,
+    report: file,
+    recordedAt: new Date().toISOString(),
+  }
+  writeFileSync(qaReceiptPath(commit), JSON.stringify(receipt, null, 2) + '\n')
+  step('QA receipt recorded: ' + receipt.verdict + ' @ ' + short)
+  process.stdout.write('next: node scripts/release-flow.mjs merge\n')
+}
+
+function requireQaReceipt() {
+  const commit = headCommit()
+  const receipt = readQaReceipt(commit)
+  if (!qaReceiptAllowsMerge(receipt)) {
+    if (receipt === undefined) {
+      fail('no QA receipt for commit ' + commit.slice(0, 7),
+        'run the mandatory dti-release-qa subagent, then: node scripts/release-flow.mjs qa-record <report>')
+    }
+    fail('QA receipt for ' + commit.slice(0, 7) + ' is ' + receipt.verdict + ', not a usable PASS',
+      'fix and re-run the QA subagent, then record the new report')
+  }
+  step('QA gate: ' + receipt.verdict + ' @ ' + commit.slice(0, 7))
+}
+
 function commandMerge() {
   requireGh()
   const branch = currentBranch()
@@ -265,6 +418,7 @@ function commandMerge() {
 
   step(`waiting for CI on #${info.number}`)
   waitForCi(branch)
+  requireQaReceipt()
 
   step(`merging #${info.number} into ${base}`)
   // A merge commit, not a squash: this branch has semantically distinct commits
@@ -299,6 +453,9 @@ function main() {
       '  verify           run every gate (test, compat, layout, pack, rubric)',
       '  start <branch>   create or switch to a branch, then show what would be committed',
       '  publish          push the branch and open (or reuse) its pull request',
+      '  qa               show the mandatory release-QA subagent gate instructions',
+      '  qa-record <file> record the six-section QA report for the current commit',
+      '                   (--accepted-conditional only after the user accepts it)',
       '  merge            wait for CI to pass, merge, then verify the base branch',
       '',
       'Exit codes: 0 success, 1 a step failed (the "next:" line says what to do).',
@@ -309,8 +466,10 @@ function main() {
   if (command === 'verify') return commandVerify()
   if (command === 'start') return commandStart(argument)
   if (command === 'publish') return commandPublish()
+  if (command === 'qa') return commandQa()
+  if (command === 'qa-record') return commandQaRecord(argument, process.argv.includes('--accepted-conditional'))
   if (command === 'merge') return commandMerge()
   fail(`unknown command: ${command}`, 'run without arguments to see the usage')
 }
 
-main()
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

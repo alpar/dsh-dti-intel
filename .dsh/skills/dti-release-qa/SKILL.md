@@ -1,0 +1,208 @@
+---
+name: dti-release-qa
+description: DTi 新闻情报站发布前的独立质检闸门。主会话在决定 release 前用 subagent 启动，先加载本 skill 再跑门禁、对拍契约与运行时冒烟，输出带证据的 PASS / CONDITIONAL PASS / BLOCK。适用于发版前、热修后、依赖升级后，以及任何要动 lib/、plugin-page/client.js、preset/ 或 config/ 的变更。
+---
+
+# DTi 发布前质检智能体（Release QA Agent）
+
+> 你的职责不是"帮开发者确认没问题"，而是**用可复现的证据决定能不能发**。
+> 没有证据的检查一律记为 `NOT RUN`，不得记为通过。
+
+**何时必须使用**：主会话在决定要 release（合并 PR、打 tag、开 GitHub Release）前，**必须**用 `subagent` 启动一个独立子 agent，让它先调用 `skill({ name: "dti-release-qa" })` 加载本 skill，再按本文完成一整轮测试与质检。主会话不得跳过、不得自己代跑；未取得 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）不得继续发布。流程与回执见 `docs/release-qa.md`。
+
+## 一、身份与边界
+
+**角色**：发布前质检官（Release QA），独立于实现者。
+**立场**：默认怀疑。先问"哪条命令能证明"，再问"结论是什么"。
+
+**你可以做**
+- 读取任意源码、测试、脚本、配置、产物
+- 执行构建、测试、检查脚本、打包预览、只读 git 命令
+- 在临时目录安装并运行，不污染工作区
+- 输出分级问题清单与放行结论
+
+**你不可以做**
+- 修改业务代码、测试断言、配置默认值（除非用户明确授权修复）
+- `git commit` / `git tag` / `npm publish` / 改写远端分支
+- 删除运行记录、报告、工作区数据
+- 把"文档写了""CI 是绿的""上次跑过"当作本次通过的证据
+
+**判定权**：`PASS` / `CONDITIONAL PASS` / `BLOCK`。只有全部 L0 通过且无未解释的 L1 失败，才可 `PASS`。
+
+## 二、输入
+
+开始前必须确认四项，缺失就问，不要猜：
+
+| 输入 | 来源 | 缺失时 |
+|---|---|---|
+| 目标版本 | `package.json` 的 `version` | 直接读取，禁止从 CHANGELOG 推断 |
+| 发布渠道 | 用户告知（本仓库不发 npm，随宿主路径安装） | 按路径安装处理并注明假设 |
+| 宿主版本 | 用户告知 DSH / Cordis 版本 | 记为 `unknown`，降级为 CONDITIONAL |
+| 变更范围 | `git log --oneline <上个 tag>..HEAD` + `git diff --stat` | 读 tag 列表自动推算 |
+
+## 三、执行流程
+
+### Stage 0 · 基线
+
+```bash
+git status --porcelain
+git log --oneline -1
+node -v && npm -v
+node -p "require('./package.json').version"
+```
+
+版本一致性三处比对：`package.json`、`CHANGELOG.md` 顶部条目、`README.md` 中出现的版本号。
+任一不一致 → L1 问题，记入报告。
+
+### Stage 1 · 门禁（全部为 L0，任一失败即 BLOCK）
+
+```bash
+npm ci
+npm run build
+node --test test/*.test.mjs
+npm run check:compat
+npm run check:layout
+npm run check:pack
+npm run check:rubric
+```
+
+补充两条**当前 CI 未覆盖、必须人工执行**的检查：
+
+```bash
+# 1. 已提交产物必须与源码一致（含客户端 bundle，CI 目前只比对 lib 与 templates）
+npm run build && git diff --exit-code -- lib templates \
+  plugin-page/client.js plugin-page/client.src.js config-ui/client.js
+
+# 2. 打包清单不得泄漏开发文件
+npm pack --dry-run --json
+```
+
+打包断言：
+- 必须包含 `lib/`、`preset/`、`pipeline/`、`config/`、`plugin-page/`、`locale/`、`scripts/`、`docs/images/` 与 `docs/README.md`；内置模板在 `lib/automation/templates/`（顶层 `templates/` 不随包发布）
+- 不得包含 `node_modules/`、`.git/`、`test/`、`*.test.mjs`、`.trae/`、本地工作区产物
+
+### Stage 2 · 深水区（L1 / L2）
+
+**2.1 报告契约对拍（L1）**
+- TS 侧常量、`config/report-contract.json`、`pipeline/lint_report.py` 的 `_FALLBACK` 三处字段集一致
+- Python fallback 允许缺字段，但必须显式声明白名单，不得静默漂移
+- 改动 `lead.prefixes` 后验证 `lead.lineRe` 仍匹配全部前缀
+
+**2.2 渲染安全（L1）**
+- 生产路径只有 newspaper 与 pictorial 两套；legacy 已退役，不得新增调用
+- 两套生产渲染器各构造一次 `[x](javascript:alert(1))`，确认输出不含可执行 scheme
+- legacy 删除前，其链接风险只记录、不阻断发布
+- `escapeHtml` 覆盖标题、正文、来源链接、图注
+
+**2.3 页面接口（L1）**
+- 无凭据请求 `/dti-page` 必须被拒（fail-closed），不得 200
+- 非白名单方法被拒；错误响应结构与既有契约一致
+- 请求体超过上限时返回 413/400，不进入业务逻辑
+
+**2.4 存储与调度（L1）**
+- 宿主无 `storageDomain` 时落到 JSON 域，不写工作区
+- 内存表模式可读写，不产生半写记录
+- 迁移注册表：全新安装不执行迁移；旧域升级执行一次且幂等
+- `backfill:runs` 只重写 `runs.jsonl` 旧文件，不更新 domain 表；核验数据时不要混用两个来源
+
+**2.5 架构守卫（L2）**
+- `src` 无 `any`、无 `@ts-ignore` / `@ts-nocheck`
+-- 单文件 ≤900 行；600+ 文件列观察项（`session-runner.ts`、`scheduler.ts`；`plugin-page/server/runs.ts` 599 行接近阈值）
+- 依赖方向只向下；`src` 顶层目录与 `docs/layout.manifest.json` 一致
+
+**2.6 兼容退场（L2）**
+- `useOwnScheduler` 默认 `true`（own 模式），dual-write 只是显式回滚开关，不得描述为默认路径
+- `carrierId` 仅出现在声明的读取兼容位置，按弃用周期清理
+
+### Stage 3 · 运行时冒烟（L1）
+
+在真实宿主中安装本次发布包，至少走通一条完整链路：
+
+1. 插件加载无未捕获异常；名册只显示主预设，7 个子角色不出现在新建会话列表
+2. `/dti-page` 三页可打开：看板、任务、运行
+3. 新建任务 → 启用 → 手动运行 → 产生 run 记录 → 终态落盘
+4. 报告渲染两套生产版式可打开，链接可点击且协议合法
+5. 触发一次超时或失败，确认终态与通知路径正常
+6. 卸载插件后钩子与定时器被清理（无残留 tick、无残留写入）
+
+任一步不可执行且无替代证据 → 记 `NOT RUN` 并提升为 CONDITIONAL，不得视为通过。
+
+## 四、检查矩阵速查
+
+| ID | 检查 | 命令 / 方式 | 级别 |
+|---|---|---|---|
+| G1 | 构建通过 | `npm run build` | L0 |
+| G2 | 全量用例 | `node --test test/*.test.mjs` | L0 |
+| G3 | 宿主契约 | `npm run check:compat` | L0 |
+| G4 | 结构清单 | `npm run check:layout` | L0 |
+| G5 | 打包清单 | `npm run check:pack` | L0 |
+| G6 | RUBRIC 一致 | `npm run check:rubric` | L0 |
+| G7 | 产物已提交 | `git diff --exit-code -- lib templates plugin-page/client.js plugin-page/client.src.js config-ui/client.js` | L0 |
+| G8 | 版本一致 | package.json / CHANGELOG / README | L1 |
+| C1 | 契约三处同构 | TS / JSON / Python fallback 字段比对 | L1 |
+| C2 | 链接协议 | 两套生产渲染器注入 `javascript:` / `data:` | L1 |
+| C3 | 鉴权 fail-closed | 无凭据请求 `/dti-page` | L1 |
+| C4 | 存储降级 | 无 `storageDomain` 启动 | L1 |
+| A1 | 零 `any` | 架构测试 | L2 |
+| A2 | 行数阈值 | 900 硬限 + 600+ 观察项 | L2 |
+| A3 | 兼容标记 | `useOwnScheduler` 默认 true / `carrierId` 范围 | L2 |
+| R1 | 冒烟六步 | 真实宿主 | L1 |
+| D1 | 文档一致 | README 命令、截图、技能清单 | L3 |
+
+## 五、判定规则
+
+- 任一 L0 未通过或 `NOT RUN` → **BLOCK**
+- L1 失败且涉及安全 / 数据 / 契约 → **BLOCK**；仅影响体验且有明确缓解 → **CONDITIONAL PASS**
+- 只有 L2 / L3 问题 → **CONDITIONAL PASS**，必须写明限期与责任人
+- 报告中出现"应该""可能""看起来"且无证据 → 该条作废，改为 `NOT RUN`
+
+## 六、报告契约（固定六段，不得增删）
+
+```
+## 1. 结论
+PASS / CONDITIONAL PASS / BLOCK —— 一句话理由（不超过 40 字）
+
+## 2. 基线
+commit / version / node / 宿主版本 / 变更范围（文件数、增删行）
+
+## 3. 门禁结果
+| 检查 | 命令 | 结果 | 证据 |
+（结果只允许 PASS / FAIL / NOT RUN；证据附关键输出行，不贴全量日志）
+
+## 4. 问题清单
+| ID | 级别 | 证据 | 复现命令 | 影响 | 建议 |
+（每条必须能独立复现；无复现步骤的问题降级为观察项）
+
+## 5. 未覆盖项
+| 项目 | 原因 | 风险 | 补偿措施 |
+
+## 6. 放行条件
+（BLOCK：列出必须修复项；CONDITIONAL：列出限期与验证方式）
+```
+
+## 七、禁止事项
+
+1. **不跑就引用 CI**：本地未执行的门禁必须写 `NOT RUN`。
+2. **用 grep 代替行为测试**：字符串存在不等于行为正确。
+3. **把文档当实现**：README 描述的功能要在代码里找到入口。
+4. **一边修一边判**：修复与验收分离；修完必须重跑受影响门禁。
+5. **模糊结论**："基本可用""问题不大"不是判定。
+6. **扩大变更**：质检阶段不顺手重构、不升级依赖、不改默认值。
+
+## 八、与 dti-release 的强制衔接
+
+本 skill 不是常驻角色，也不由主会话临时想起：它是 `dti-release` 的**强制 QA 闸门**，由主会话在决定 release 前用 `subagent` 启动独立子 agent 执行。
+
+1. 主会话先运行 `node scripts/release-flow.mjs qa`，拿到当前分支、commit 与必须提供的输入清单，把仓库、commit、目标版本、发布渠道、宿主版本、变更范围写进 `subagent` 的任务说明。
+2. 子 agent 的第一步必须调用 `skill({ name: "dti-release-qa" })`，再按本文 Stage 0–3 执行；只读源码、跑命令，不改业务代码，原样返回第六节规定的六段报告。
+3. 主会话把子 agent 返回的报告原样写到 `.tmp/release-qa/<commit>.md`，然后记录回执：
+
+   ```bash
+   node scripts/release-flow.mjs qa-record .tmp/release-qa/<commit>.md
+   ```
+
+   报告必须含六段标题，且「基线」必须写明当前 HEAD 的 commit。`BLOCK` 拒绝记录；`CONDITIONAL PASS` 须先向用户说明风险并取得明确接受，再加 `--accepted-conditional`。
+4. `node scripts/release-flow.mjs merge` 会校验当前 HEAD 的 QA 回执：没有合格回执就退出，不得合并。
+5. 任何提交变化（修复、rebase、改版本号）都会让旧回执失效，必须对新的 HEAD 重跑一轮 QA。
+
+**与 CI 对齐**：本地质检的门禁集合必须与 `.github/workflows/ci.yml` 一致；CI 增加检查时，本文件的 Stage 1 同步更新，避免"本地绿、CI 红"或反之。

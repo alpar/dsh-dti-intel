@@ -4,6 +4,14 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.6.2] - 2026-12-17
+
+发布前强制 QA 闸门落地，并把发布流程的术语与确认规则写清。
+
+**发布前强制 QA 闸门。** 新增 `dti-release-qa` 发布质检 skill：主会话在决定 release 前用 `subagent` 启动独立子 agent，按该 skill 跑完一轮测试与质检并返回六段报告。`scripts/release-flow.mjs` 新增 `qa` / `qa-record`，`merge` 会校验当前 HEAD 的 QA 回执；`BLOCK` 与未获用户接受的 `CONDITIONAL PASS` 被拒绝。同步补齐 `docs/release-qa.md`、CONTRIBUTING 第 11 节与 AGENTS.md 的发布约定。
+
+**发布术语与确认。** 明确「推送、打 tag」只打 Git tag，「发布、发版本」才是 tag + GitHub Release；发 Release 前先判断再向用户确认。报告版式文档同步为 newspaper / pictorial 两套生产版式。
+
 ## [1.6.1] - 2026-12-17
 
 修掉运行页热力图「今天明明跑了、日历却是空的」的统计缺陷，并让未来日期不再看着像空白。

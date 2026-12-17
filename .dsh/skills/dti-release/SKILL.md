@@ -1,6 +1,6 @@
 ---
 name: dti-release
-description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支开 PR、等 CI 后合并，并按需打 Git 标签。「推送」「打 tag」只打 git tag；「发布」「发版本」= git tag + GitHub Release，且发 Release 前要先自主判断是否该发、再与用户确认。当需要提交并发布该插件的改动、或为改动开 PR、或要合并已绿的 PR 时使用。触发词：发版、发布、发版本、打 tag、提 PR、合并、release。
+description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支开 PR、等 CI、强制启动 dti-release-qa 子 agent 质检后合并，并按需打 Git 标签。「推送」「打 tag」只打 git tag；「发布」「发版本」= git tag + GitHub Release，且发 Release 前要先自主判断是否该发、再与用户确认。当需要提交并发布该插件的改动、或为改动开 PR、或要合并已绿的 PR 时使用。触发词：发版、发布、发版本、打 tag、提 PR、合并、release。
 ---
 
 # DTi 发布流程
@@ -8,6 +8,8 @@ description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支�
 用本 skill 自带的脚本，**不要手打 gh 命令序列**。
 
 脚本把五个易错点写进了逻辑：推分支不触发 CI（必须有 PR）、等待要用阻塞而非 sleep 轮询、合并前必查 mergeable、合并后要验 main、`npm test` 已含 build 不要重复跑。
+
+**发布前必须过 QA 闸门。** 在决定要 release（合并 PR、打 tag、开 GitHub Release）前，主会话必须用 `subagent` 启动一个独立子 agent，先让它调用 `skill({ name: "dti-release-qa" })` 加载质检流程并跑完一轮；只有 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）才能继续。完整说明见 `docs/release-qa.md`。
 
 ## 在哪运行
 
@@ -17,7 +19,7 @@ description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支�
 cd <克隆出来的 dsh-dti-intel>
 ```
 
-## 三步
+## 四步
 
 脚本在仓库的 `scripts/` 下和本 skill 的 `scripts/` 下各有一份，**字节一致**，有守卫盯着。用仓库那份最短：
 
@@ -32,11 +34,28 @@ node "$S" start <branch-name>
 git commit -F <msg-file>
 node "$S" publish
 
-# 3. 等 CI 通过后合并，并自动复验 main
+# 3. 强制 QA 子 agent（不能跳过）
+node "$S" qa
+# 用 subagent 启动独立子 agent：先 skill({ name: "dti-release-qa" })，再按它跑完整一轮
+# 把它原样返回的六段报告写到 .tmp/release-qa/<commit>.md，然后：
+node "$S" qa-record .tmp/release-qa/<commit>.md
+
+# 4. 等 CI 通过后合并，并自动复验 main
 node "$S" merge
 ```
 
-也可以用 `npm run verify` / `npm run release:start` / `npm run release:publish` / `npm run release:merge`，等价。
+也可以用 `npm run verify` / `npm run release:start` / `npm run release:publish` / `npm run release:qa` / `npm run release:merge`，等价。
+
+## 强制 QA 子 agent（第 3 步，不能跳过）
+
+`merge` 会校验当前 HEAD 的 QA 回执，没有回执不会合并。流程：
+
+1. 主会话用 `subagent` 工具启动一个**独立**子 agent（不复用实现者上下文），在任务说明里写明：仓库路径、分支与 commit SHA、目标版本（`package.json` 的 `version`）、发布渠道、宿主版本、变更范围（上一个 tag..HEAD）。要求它第一步调用 `skill({ name: "dti-release-qa" })`，按该 skill 的 Stage 0–3 跑完一轮并原样返回六段报告；不得修改业务代码。
+2. 子 agent 返回后，主会话把报告原样写到 `.tmp/release-qa/<commit>.md`，执行 `node scripts/release-flow.mjs qa-record <文件>`。记录前脚本会检查六段标题、基线 commit 是否为当前 HEAD 和结论。
+3. 结论处理：`PASS` 才可继续；`BLOCK` 必须停下修复并重跑整轮（verify → commit → CI → QA）；`CONDITIONAL PASS` 必须把未覆盖项与风险讲给用户，取得明确接受后加 `--accepted-conditional` 记录。
+4. 任何新提交（修复、rebase、改版本号）都会让旧回执失效，必须对新 HEAD 重跑 QA。
+
+主会话不得跳过、不得自己代跑，也不得把「CI 是绿的」「上次跑过」当作本轮质检通过。
 
 ## 脚本不做的事
 
@@ -54,6 +73,9 @@ node "$S" merge
 | `uncommitted change(s)` | 工作区不干净 | 先提交 |
 | `pull request is not mergeable` | 有冲突或检查没过 | 解冲突或修 CI |
 | `no CI run found` | PR 存在但没有 CI 运行 | 查 `.github/workflows/ci.yml` 的 `pull_request` 触发器 |
+| `no QA receipt for commit ...` | 当前 commit 还没过 QA 闸门 | 用 subagent 跑 `dti-release-qa`，再 `qa-record` |
+| `QA verdict is BLOCK` | 质检判定阻断 | 按报告修复，重跑 verify / CI / QA |
+| `QA report ...` | 报告不合格（缺段、基线不是当前 HEAD 等） | 让子 agent 按六段契约重出，或重跑 QA |
 
 ## pre-push hook（仓库自己的事）
 
@@ -73,6 +95,8 @@ cd <repo> && npm run hooks:install
 
 **顺序**：CI 首次验证通过后再定版。CI 已经稳定之后可以版本号先行，省一轮等待。
 
+**改了版本号就是新的 commit，旧 QA 回执立即失效，必须重跑 QA。**
+
 ## 发布到哪
 
 这个仓库**不发 npm**（`npm view` 是 404）。两个词指的是两件事，别混：
@@ -91,5 +115,7 @@ cd <repo> && npm run hooks:install
 4. 用户直接说「发版本」「发 Release」时，这本身就是确认，可跳过第 2 步。
 
 用户说「推送」「打 tag」时只打标签，连判断都不用做。
+
+无论走哪条，目标 commit 都必须已有合格的 `dti-release-qa` 回执（`merge` 已自动校验）；没有回执就先补一轮 QA。
 
 手动做是四步：确认版本一致、`git tag -a`、`git push origin vX.Y.Z`、（判断且经用户确认后）`gh release create`。
