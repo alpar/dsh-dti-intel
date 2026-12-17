@@ -1,6 +1,6 @@
 ---
 name: dti-release
-description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支开 PR、等 CI 后合并，并按需打 Git 标签。「推送」「打 tag」只打 git tag；「发布」「发版本」「发补丁版」= git tag + GitHub Release。当需要提交并发布该插件的改动、或为改动开 PR、或要合并已绿的 PR 时使用。触发词：发版、发布、发版本、打 tag、提 PR、合并、release。
+description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支开 PR、等 CI 后合并，并按需打 Git 标签。「推送」「打 tag」只打 git tag；「发布」「发版本」= git tag + GitHub Release，且发 Release 前要先自主判断是否该发、再与用户确认。当需要提交并发布该插件的改动、或为改动开 PR、或要合并已绿的 PR 时使用。触发词：发版、发布、发版本、打 tag、提 PR、合并、release。
 ---
 
 # DTi 发布流程
@@ -80,6 +80,16 @@ cd <repo> && npm run hooks:install
 - **推送、打 tag = 只打 git tag**：确认版本一致 → `git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z`。到此为止，不建 Release 页。
 - **发布、发版本 = git tag + GitHub Release**：在打标签之上再加 `gh release create vX.Y.Z --notes-file <notes>`，对外开一个 Release 页。
 
-用户说「推送」「打 tag」时只打标签就停；说「发布」「发版本」「发补丁版」「发 Release」时才建 Release 页。标签是仓库内的版本标记，Release 是对外可见的页面。
+**发 Release 前必须先判断、再确认。** 走完 tag 之后不要直接 `gh release create`：
 
-手动做是四步：确认版本一致、`git tag -a`、`git push origin vX.Y.Z`、`gh release create`（仅「发布 / 发版本」）。
+1. **先自主判断这次该不该开 Release 页**，依据是改动对外的分量，不是惯例：
+   - 该发：有用户可感知的功能、行为变更或修复；版本号是 minor 及以上；上一个 Release 与之相隔较久、值得对外留一条记录。
+   - 可不发：纯内部重构、注释与文档、测试补充、以 `fix` 打头的补丁且只影响边角、用户明确说过这次不发。
+   - 拿不准就按「该发」处理，判断理由写出来给用户。
+2. **把判断和理由讲给用户，等他确认**。Release 是对外可见的页面，一经发布外部可见，不能替用户决定。
+3. 用户确认要发，才执行 `gh release create`；用户说不发或没有明确回应，就停在 tag。
+4. 用户直接说「发版本」「发 Release」时，这本身就是确认，可跳过第 2 步。
+
+用户说「推送」「打 tag」时只打标签，连判断都不用做。
+
+手动做是四步：确认版本一致、`git tag -a`、`git push origin vX.Y.Z`、（判断且经用户确认后）`gh release create`。
