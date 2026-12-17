@@ -54,7 +54,15 @@ jobs:
       # stale-artifact gate: it catches "src edited, lib not rebuilt/committed"
       # without relying on filesystem timestamps, which a checkout flattens.
       - name: Committed build output is up to date
-        run: git diff --exit-code -- lib templates
+        run: |
+          set -euo pipefail
+          outputs=(lib templates plugin-page/client.js plugin-page/client.src.js config-ui/client.js)
+          git diff --exit-code -- "${outputs[@]}"
+          if [ -n "$(git status --porcelain -- "${outputs[@]}")" ]; then
+            git status --short -- "${outputs[@]}"
+            echo "::error::Committed build output differs or has untracked files"
+            exit 1
+          fi
 
       # Run the test runner directly: `npm test` would rebuild lib, undoing the
       # comparison above and hiding a committed-lib drift.

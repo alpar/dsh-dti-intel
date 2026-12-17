@@ -5,7 +5,7 @@
  * the acceptance gate both act on them. They live here, injected per run, so a
  * task template only has to say what to write — not how the file must be
  * shaped. Keeping them in templates meant the same paragraph was copied into
- * fourteen files and drifted.
+ * fifteen files and drifted.
  */
 export declare const REPORT_FORM_RULES: readonly string[];
 /** Output requirements per task class. Generic guidance, never overrides the order. */

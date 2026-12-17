@@ -6,7 +6,8 @@
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { guardUpstream, invalidInput, notConfigured } from '../errors.js'
-import { isObjectLike, renderJson } from './types.js'
+import { isObjectLike } from '../../shared/guards.js'
+import { renderJson } from './types.js'
 import type { PluginContext, ToolDeps } from './types.js'
 
 export function registerSecretTools(ctx: PluginContext, deps: ToolDeps): void {

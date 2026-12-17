@@ -25,7 +25,7 @@ _FALLBACK = {
         "researchMetaRe": r"^> .* \| 共 (\d+) 个主题 \| 数据源：.+",
     },
     "items": {"dailyMin": 15, "dailyMax": 25, "researchMin": 3, "researchMax": 5},
-    "lead": {"lineRe": r"^\s*>?\s*(?:今日判断|核心判断|结论先行|一句话结论)\s*[:：]"},
+    "lead": {"prefixes": ["今日判断", "核心判断", "结论先行", "一句话结论"]},
     "sections": {"researchRequired": ["事件链", "影响判断", "反例与不确定性", "下周观察指标"]},
     "source": {
         "linkRe": r"\[[^\]]+\]\(https?://[^)]+\)",
@@ -46,7 +46,6 @@ _FALLBACK_ABSENT = {
     "version": "schema version, not a lint rule",
     "title.emoji": "rendered by the report pipeline, not linted here",
     "title.allowedLeadingEmoji": "writer guidance, enforced by the report gate",
-    "lead.prefixes": "source list for lead.lineRe, which IS embedded",
     "sections.labels": "writer guidance for section naming",
     "secondary.影响": "writer guidance, not a lint rule",
     "secondary.旁注": "writer guidance, not a lint rule",
@@ -86,9 +85,29 @@ DAILY_META_RE = CONTRACT["title"]["dailyMetaRe"]
 RESEARCH_META_RE = CONTRACT["title"]["researchMetaRe"]
 EMOJI_RE = CONTRACT["emoji"]["classRe"]
 LINK_RE = CONTRACT["source"]["linkRe"]
-LEAD_PREFIX_RE = CONTRACT["lead"]["lineRe"]
+LEAD_PREFIX_RE = (
+    r"^\s*>?\s*(?:"
+    + "|".join(re.escape(str(prefix)) for prefix in CONTRACT["lead"]["prefixes"])
+    + r")\s*[:：]"
+)
 STANDALONE_SOURCE_RE = CONTRACT["source"]["standaloneRe"]
 RESEARCH_SECTIONS = ["#### " + label for label in CONTRACT["sections"]["researchRequired"]]
+
+
+def effective_contract():
+    """Rules this linter actually uses, for parity probes and fallback audits."""
+    return {
+        "title": {
+            "lineRe": TITLE_RE,
+            "dailyMetaRe": DAILY_META_RE,
+            "researchMetaRe": RESEARCH_META_RE,
+        },
+        "items": CONTRACT["items"],
+        "lead": {"prefixes": CONTRACT["lead"]["prefixes"], "lineRe": LEAD_PREFIX_RE},
+        "sections": {"researchRequired": CONTRACT["sections"]["researchRequired"]},
+        "source": CONTRACT["source"],
+        "emoji": CONTRACT["emoji"],
+    }
 
 
 def numbered_headings(lines, errors):
@@ -189,12 +208,19 @@ def lint_research(lines, bounds=False):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--report", required=True)
+    ap.add_argument("--report")
     ap.add_argument("--kind", choices=["auto", "daily", "research"], default="auto")
     ap.add_argument("--bounds", action="store_true",
                     help="also enforce the shared item-count policy (daily 15-25, research 3-5)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--dump-contract", action="store_true",
+                    help="print the effective rules after contract/fallback loading and exit")
     args = ap.parse_args()
+    if args.dump_contract:
+        print(json.dumps(effective_contract(), ensure_ascii=False, sort_keys=True))
+        return 0
+    if not args.report:
+        ap.error("--report is required unless --dump-contract is used")
 
     text = open(args.report, encoding="utf-8").read()
     lines = text.splitlines()

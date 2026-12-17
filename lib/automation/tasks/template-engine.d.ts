@@ -56,14 +56,7 @@ export interface TemplateDefaults {
     workspaceRoot: string;
     reportRoot: string;
 }
-interface ParsedFrontmatter {
-    meta: Record<string, unknown>;
-    body: string;
-}
-export declare function parseScalar(value: string): string | string[];
-export declare function parseFrontmatter(text: string): ParsedFrontmatter;
 export declare function loadTemplates(dir: string): Promise<Template[]>;
 export declare function renderTemplate(template: Template, vars: Record<string, string>): string;
 export declare function unresolvedVars(text: string): string[];
 export declare function defaultVars(_template: Template, args: TemplateArgs, config: TemplateConfig): TemplateDefaults;
-export {};

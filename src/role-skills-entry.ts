@@ -7,7 +7,7 @@
  * listener and cannot race the first prompt.
  */
 
-import { createRoleSkillProvider, loadShippedSkills, ROLE_SKILLS, shippedSkillsRoot, type ShippedSkill } from './automation/roles/role-skills.js'
+import { createRoleSkillProvider, isRoleSkillKey, loadShippedSkills, shippedSkillsRoot, type ShippedSkill } from './automation/roles/role-skills.js'
 
 export const name = 'dti-role-skills'
 
@@ -60,7 +60,7 @@ export function apply(ctx: EntryContext, config: RoleSkillsConfig = {}): void {
 
 function applyRoleSkills(ctx: EntryContext, config: RoleSkillsConfig): void {
   const role = typeof config.role === 'string' ? config.role : ''
-  if (role === '' || ROLE_SKILLS[role as keyof typeof ROLE_SKILLS] === undefined) {
+  if (!isRoleSkillKey(role)) {
     ctx.logger?.warn?.(`dti-role-skills: 未知角色 "${role}"，不注册任何 skill`)
     return
   }

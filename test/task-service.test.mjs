@@ -8,8 +8,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTaskStore } from '../lib/automation/tasks/task-store.js'
 import { memoryTaskTable } from './helpers/memory-task-table.mjs'
-import { createTaskService, TASK_PREFIX, displayTitle } from '../lib/automation/tasks/task-service.js'
+import { createTaskService, displayTitle } from '../lib/automation/tasks/task-service.js'
 import { LIMIT_DEFAULTS } from '../lib/automation/tasks/task-model.js'
+import { TASK_PREFIX } from '../lib/automation/tasks/task-model.js'
 import { apply } from '../lib/config/index.js'
 
 const BUILTIN = {
@@ -22,7 +23,8 @@ const BUILTIN = {
 
 async function harness(options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'dti-service-'))
-  const store = createTaskStore({ table: () => memoryTaskTable() })
+  const table = memoryTaskTable()
+  const store = createTaskStore({ table: () => table })
   const runCalls = []
   const svc = createTaskService({
     store,
@@ -262,7 +264,8 @@ test('sync and hibernate keep the workspace choice', async () => {
 
 test('a copy carries the background scaffolding and the deliverable path', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dti-copy-'))
-  const store = createTaskStore({ table: () => memoryTaskTable() })
+  const table = memoryTaskTable()
+  const store = createTaskStore({ table: () => table })
   const svc = createTaskService({
     store,
     definitions: new Map([['with-body', {

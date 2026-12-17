@@ -1,4 +1,12 @@
 import type { PageContext, PageHandlers } from './context.js';
+/** Derive the stable report series from a template's authored output path. */
+export declare function familyOfTemplateOutput(output: unknown): string | undefined;
+/**
+ * Stable task id -> report family mapping, read from the shipped templates'
+ * `output` paths. A template-backed task therefore keeps working without its
+ * hand-maintained entry in REPORT_MARKERS.
+ */
+export declare function templateFamilyForTask(taskId: string): string | undefined;
 /**
  * Pick the report a task's test push should send: the newest one of its family.
  *

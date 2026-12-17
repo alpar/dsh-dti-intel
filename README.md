@@ -1,6 +1,6 @@
 # DTi 新闻情报站（DTi Intelligence）
 
-DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编排六个子 Agent，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
+DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编排七个子 Agent，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
 
 ## 界面
 
@@ -19,9 +19,9 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
 ## 架构
 
 - 主 preset：dsh-dti-intel，显示名「情报专家」（Intelligence Expert）
-- 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer
-- 主 preset 挂六个专用 spawn 工具：subagent_dti_collector_cn 等
-- 六个角色都是子 Agent（子节点，maxDepth 1），不允许再创建下游子 Agent
+- 角色 preset：dti-collector-cn、dti-collector-en、dti-verifier、dti-analyst、dti-daily-writer、dti-research-writer、dti-painter
+- 主 preset 挂七个专用 spawn 工具：subagent_dti_collector_cn 等
+- 七个角色都是子 Agent（子节点，maxDepth 1），不允许再创建下游子 Agent
 - 自动任务模板：`templates/` 下按领域分组，每个领域一套日/周/月：
   - 数字孪生：`dti-daily-news.md`、`dti-weekly-research.md`、`dti-monthly-deepdive.md`
   - 政策：`dti-policy-daily.md`、`dti-policy-weekly.md`、`dti-policy-monthly.md`
@@ -153,12 +153,7 @@ dsh-dti-intel/
 格式规则的唯一来源是 `src/automation/reports/report-contract.ts`；改规则时三处（契约、
 渲染器、写作技能）必须同步。
 
-历史运行的工具失败可从会话日志回溯：
-
-~~~bash
-npm run backfill:runs -- --dry   # 预览
-npm run backfill:runs            # 写入
-~~~
+运行记录与错误明细保存在宿主的 storageDomain `runs` 表。旧 `runs.jsonl` 回填入口已退役，不再提供 npm 命令或文档推荐。
 
 ## 测试
 
@@ -192,7 +187,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 836 项测试
+npm test           # 全量测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
@@ -204,7 +199,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.6.3。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.7.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

@@ -20,8 +20,10 @@ import { join } from 'node:path'
 
 import { deliveryArgs } from '../../automation/reports/feishu-card.js'
 import type { CardSchedule } from '../../automation/reports/feishu-card.js'
+import { reportSeries } from '../../automation/reports/report-contract.js'
 import { getRuntimeConfig } from '../../config/index.js'
-import { sendScriptPath } from '../../paths.js'
+import { bundledTemplateDir, sendScriptPath } from '../../paths.js'
+import { listMarkdownTemplates } from '../server/templates.js'
 import type { PageTaskRow } from './context.js'
 import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
@@ -54,12 +56,14 @@ function scheduleOf(row: PageTaskRow | undefined): CardSchedule | undefined {
 }
 
 /**
- * Filename marker per builtin task family.
+ * Legacy filename markers for builtin task families that predate template
+ * output paths, or whose template has since been retired (for example
+ * `builtin_ai-news-push`). New template-backed tasks use the derived family
+ * first; these markers remain the fallback for old task ids.
  *
  * A report file carries its domain in its name (`…-policy-news.md`,
  * `2026-12-10-digital-twin-intel.md`), and the task table carries nothing that
- * links a task to the file its run wrote. The marker is therefore the only
- * stable join; a task with no marker falls back to the newest report overall.
+ * links a task to the file its run wrote.
  */
 const REPORT_MARKERS: Readonly<Record<string, readonly string[]>> = {
   'builtin_dti-daily-news': ['digital-twin'],
@@ -77,6 +81,32 @@ const REPORT_MARKERS: Readonly<Record<string, readonly string[]>> = {
   'builtin_dti-health-monthly': ['health'],
 }
 
+/** Derive the stable report series from a template's authored output path. */
+export function familyOfTemplateOutput(output: unknown): string | undefined {
+  const raw = String(output ?? '').trim()
+  if (raw.length === 0) return undefined
+  const sample = raw.replace(/\{\{[^{}]+\}\}/g, '2000-01-01')
+  return reportSeries(sample)
+}
+
+let familiesByTask: Map<string, string> | undefined
+
+/**
+ * Stable task id -> report family mapping, read from the shipped templates'
+ * `output` paths. A template-backed task therefore keeps working without its
+ * hand-maintained entry in REPORT_MARKERS.
+ */
+export function templateFamilyForTask(taskId: string): string | undefined {
+  if (familiesByTask === undefined) {
+    familiesByTask = new Map()
+    for (const row of listMarkdownTemplates(bundledTemplateDir())) {
+      const family = familyOfTemplateOutput(row.output)
+      if (family !== undefined) familiesByTask.set('builtin_' + row.id, family)
+    }
+  }
+  return familiesByTask.get(taskId)
+}
+
 /**
  * Pick the report a task's test push should send: the newest one of its family.
  *
@@ -92,6 +122,11 @@ export function reportForTask<T extends { file?: string }>(
   taskId: string,
 ): { row: T | undefined; matched: boolean } {
   const newest = rows[0]
+  const family = templateFamilyForTask(taskId)
+  if (family !== undefined) {
+    const derived = rows.find(row => reportSeries(row.file) === family)
+    if (derived !== undefined) return { row: derived, matched: true }
+  }
   const markers = REPORT_MARKERS[taskId]
   if (markers === undefined || newest === undefined) return { row: newest, matched: false }
   const found = rows.find(row => {

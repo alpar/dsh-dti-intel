@@ -11,13 +11,15 @@
  * DTi has no community-skill pool, so the split is by duty: a collector never
  * needs the report templates, a writer never needs the collection protocol.
  * The host's global skill providers stay untouched — this provider only serves
- * the ten skills shipped in `preset/dsh-dti-intel/skills`.
+ * the eleven skills shipped in `preset/dsh-dti-intel/skills`.
  *
  * Fail-open: if an agent has no skills registry, or the skill directory cannot
  * be read, the plugin logs and leaves the host catalog as it was.
  */
 import { type DtiRolePresetId } from './role-guard.js';
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
+/** Every preset with a scoped skill list, including the user-facing main preset. */
+export type RoleSkillKey = 'dsh-dti-intel' | DtiRolePresetId;
 /**
  * Which shipped skills each role may see.
  *
@@ -28,12 +30,14 @@ export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
 /**
  * The main preset's allow-list.
  *
- * Held in its own constant because `DtiRolePresetId` names only the six
- * delegated roles: the run line quotes this set verbatim, so it has to be
- * addressable without indexing a record whose key type excludes it.
+ * Held in its own constant because `DtiRolePresetId` names the seven delegated
+ * roles while the main preset has its own allow-list; the run line quotes both
+ * from the same record without a cast.
  */
 export declare const MAIN_PRESET_SKILLS: readonly string[];
-export declare const ROLE_SKILLS: Readonly<Record<DtiRolePresetId, readonly string[]>>;
+export declare const ROLE_SKILLS: Readonly<Record<RoleSkillKey, readonly string[]>>;
+/** Narrow an arbitrary role/config value to a key that has a skill list. */
+export declare function isRoleSkillKey(value: unknown): value is RoleSkillKey;
 export interface ShippedSkill {
     readonly name: string;
     readonly description: string;

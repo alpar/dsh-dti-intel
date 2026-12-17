@@ -41,6 +41,34 @@ test('the gate rejects a missing category', () => {
   assert.deepEqual(categoriesPresent(text), ['digital-twin'])
 })
 
+test('category mentions in prose do not count as real coverage', () => {
+  const text = [
+    '## 🏭 数字孪生栏目',
+    '',
+    '- 🏭 唯一真实条目 [来源](https://example.com/1)',
+    '正文提到 🤖 物理 AI、🌍 世界模型与 🔗 跨主题，但它们只是说明。',
+    '- 这里也提到 🤖 和 世界模型，但不在行首。',
+    '## 关于数字孪生日报的说明',
+  ].join('\n')
+  assert.deepEqual(categoriesPresent(text), ['digital-twin'])
+  const daily = Array.from({ length: 16 }, (_, i) => entry('🏭', i)).join('\n')
+    + '\n正文提到 🤖 物理 AI、🌍 世界模型、🔗 跨主题。'
+  const verdict = checkDailyReport(daily)
+  assert.ok(verdict.failures.some(failure => failure.code === 'missing_category'),
+    'mentions outside a structural line start must not satisfy coverage')
+})
+
+test('heading, numbered-heading and bullet category markers all count once', () => {
+  const text = [
+    '## 🏭 栏目',
+    '### 1. 🤖 标题',
+    '- 🌍 条目',
+    '- 🔗 另一条',
+    '## 跨主题：正文标签',
+  ].join('\n')
+  assert.deepEqual(categoriesPresent(text), ['digital-twin', 'physical-ai', 'world-model', 'cross'])
+})
+
 test('the gate rejects markdown tables and rules', () => {
   const withTable = goodReport() + '\n| a | b |\n|---|---|\n| 1 | 2 |'
   assert.ok(checkDailyReport(withTable).failures.some(f => f.code === 'forbidden_markup'))

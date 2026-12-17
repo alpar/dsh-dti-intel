@@ -41,7 +41,6 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 | `npm run check:compat` | 校验依赖的 DSH 宿主契约 |
 | `npm run check:pack` | 校验发布包含的文件清单 |
 | `npm run rubric` | 评分自检（`--check` 只校验阈值） |
-| `npm run backfill:runs` | 从会话日志回填历史运行错误 |
 | `npm run repair:session` | 诊断会话工具配对失衡（只读） |
 
 提交前至少跑：`npm run build && npm test && npm run check:compat && npm run check:pack && npm run rubric`。
@@ -147,7 +146,7 @@ test/                    node:test 用例
 
 1. 按 [docs/layout.md](docs/layout.md) 的「模块归属决策」选职责域，文件放进 `src/automation/<domain>/`。
 2. 相对导入写 `.js` 后缀；测试引用 `../lib/automation/<domain>/<name>.js`，或直接读 `src/` 文本。
-3. 现有六个域都放不下时才新建域：同步 `docs/layout.md`、`test/architecture.test.mjs` 的顶层目录白名单与本文的落点速查。
+3. 现有七个域都放不下时才新建域：同步 `docs/layout.md`、`test/architecture.test.mjs` 的顶层目录白名单与本文的落点速查。
 4. 不要建 `src/automation/lib/`、`utils/`、`common/` 之类的桶；架构测试会拦。
 
 ### 加一个顶层目录或资源目录

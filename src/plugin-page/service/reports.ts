@@ -4,7 +4,7 @@
  * plumbing moved out of the monolith.
  */
 import { readFileSync, writeFileSync, statSync, realpathSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { checkDailyReport } from '../../automation/reports/report-gate.js'
 import { categoriesForDomain, domainOfReportFile } from '../../automation/reports/report-contract.js'
 import { ERROR_CODES } from '../contract.js'
@@ -52,7 +52,8 @@ function inlineReportImages(markdown: string, reportFile: string): string {
       let real = ''
       try {
         real = realpathSync(join(base, raw))
-        if (!real.startsWith(rootReal)) continue
+        const rel = relative(rootReal, real)
+        if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) continue
         if (statSync(real).size > INLINE_IMAGE_MAX_BYTES) return whole
         const data = readFileSync(real).toString('base64')
         return '![' + alt + '](data:' + mime + ';base64,' + data + ')'

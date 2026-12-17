@@ -1,6 +1,6 @@
 {
   "name": "@alpar/dsh-dti-intel",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "description": "DTi 新闻情报站（DTi）：通用情报站插件，多角色编排，产出日报与周期性研究报告",
   "type": "module",
   "engines": {
@@ -65,7 +65,6 @@
     }
   },
   "scripts": {
-    "backfill:runs": "node scripts/backfill-run-errors.mjs",
     "build": "npm run clean && node scripts/build-server.mjs && npm run build:client && npm run build:config-client",
     "build:client": "node scripts/build-client.mjs",
     "build:config-client": "node scripts/build-config-client.mjs",

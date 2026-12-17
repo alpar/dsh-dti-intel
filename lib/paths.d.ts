@@ -90,6 +90,11 @@ export declare function displayPath(path: unknown, home?: string): string;
  */
 export declare function sendScriptPath(): string;
 /**
+ * Markdown templates shipped inside this package (`lib/automation/templates`
+ * after build). Same location derivation wherever a consumer runs.
+ */
+export declare function bundledTemplateDir(): string;
+/**
  * Absolute path of the pictorial footer whale SVG this package ships.
  *
  * The detailed vector is ~220 KB of path data, far too large to keep as a

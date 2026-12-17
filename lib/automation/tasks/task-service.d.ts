@@ -1,6 +1,5 @@
 import type { ResolvedTask } from './task-model.js';
 import type { TaskStore } from './task-store.js';
-export declare const TASK_PREFIX = "[DTI] ";
 /** Options accepted by the task service; the store is the only hard dependency. */
 export interface TaskServiceOptions {
     store: TaskStore;

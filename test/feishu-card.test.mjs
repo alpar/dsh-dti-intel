@@ -204,6 +204,48 @@ test('a task test push sends its own report, not the newest one', async () => {
   assert.deepEqual(reportForTask([], 'builtin_dti-daily-news'), { row: undefined, matched: false })
 })
 
+test('every bundled template derives a unique report family from its output path', async () => {
+  const { reportForTask, familyOfTemplateOutput, templateFamilyForTask } = await import('../lib/plugin-page/service/feishu.js')
+  const { listMarkdownTemplates } = await import('../lib/plugin-page/server/templates.js')
+  const { bundledTemplateDir } = await import('../lib/paths.js')
+  const rows = listMarkdownTemplates(bundledTemplateDir())
+  assert.equal(rows.length, 15)
+  const families = []
+  for (const row of rows) {
+    const family = familyOfTemplateOutput(row.output)
+    assert.ok(family, row.id + ' must derive a family from output ' + row.output)
+    assert.equal(templateFamilyForTask('builtin_' + row.id), family)
+    families.push(family)
+  }
+  assert.equal(new Set(families).size, 15, 'families must not collide across templates')
+
+  for (const row of rows) {
+    const family = familyOfTemplateOutput(row.output)
+    const other = families.find(candidate => candidate !== family)
+    const latestOther = { file: '2026-12-18-' + other + '.md' }
+    const ownOlder = { file: '2026-12-17-' + family + '.md' }
+    assert.deepEqual(
+      reportForTask([latestOther, ownOlder], 'builtin_' + row.id),
+      { row: ownOlder, matched: true },
+      row.id + ' must pick its older own-family report instead of the newest report overall',
+    )
+  }
+})
+
+test('the three formerly markerless template tasks send their own family, never global newest', async () => {
+  const { reportForTask } = await import('../lib/plugin-page/service/feishu.js')
+  for (const [taskId, ownFile] of [
+    ['builtin_dti-ai-news', '2026-12-17-ai-news.md'],
+    ['builtin_dti-newspaper-daily', '2026-12-17-newspaper.md'],
+    ['builtin_dti-story-daily', '2026-12-17-pictorial-bedtime-story.md'],
+  ]) {
+    const latestOther = { file: '2026-12-18-policy-news.md' }
+    const own = { file: ownFile }
+    assert.deepEqual(reportForTask([latestOther, own], taskId), { row: own, matched: true },
+      taskId + ' must not fall back to the global newest report')
+  }
+})
+
 test('the push gate states its verdict instead of asking the agent to check', async () => {
   const { PUSH_GATE_LINE } = await import('../lib/automation/roles/prompt-builder.js')
   const both = PUSH_GATE_LINE(true, true)

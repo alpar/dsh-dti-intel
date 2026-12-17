@@ -322,13 +322,16 @@ test('the settings card hides the host rows it replaces', async () => {
 
 test('report HTML is escaped on the server, never injected by the client', async () => {
   const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
-  const server = await readFile(join(ROOT, 'src/plugin-page/server/reports.ts'), 'utf8')
+  const newspaper = await readFile(join(ROOT, 'src/plugin-page/server/report-newspaper.ts'), 'utf8')
+  const pictorial = await readFile(join(ROOT, 'src/plugin-page/server/report-pictorial.ts'), 'utf8')
   // The client only places server-rendered HTML in an isolated iframe; escaping
   // belongs to the server renderer, not a dead in-browser markdown parser.
   assert.equal(page.includes('dangerouslySetInnerHTML'), false, 'raw HTML injection point')
   assert.ok(page.includes('srcDoc: html'), 'client renders server html via srcDoc')
-  assert.ok(server.includes('function escapeHtml'), 'server escapes report text')
-  assert.ok(server.includes('rel="noreferrer"'), 'external links must not leak the opener')
+  for (const [name, server] of [['newspaper', newspaper], ['pictorial', pictorial]]) {
+    assert.ok(server.includes('function escapeHtml'), name + ' renderer escapes report text')
+  }
+  assert.ok(newspaper.includes('rel="noreferrer"'), 'external links must not leak the opener')
 })
 
 test('run timestamps are formatted, not raw ISO', async () => {

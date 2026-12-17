@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { memoryRunTable } from './helpers/memory-run-table.mjs'
 import { runTaskInNewSession, taskRunState, isTaskRunning } from '../lib/automation/runs/session-runner.js'
+import { dispatchPhaseOf } from '../lib/automation/errors.js'
 
 /**
  * Batch-2 structure guards for `session-runner.ts`.
@@ -109,11 +110,20 @@ test('a failed prepareRun releases the single-flight claim instead of pinning th
   }
   const task = { id: 'claim-release-probe', title: 'probe', status: 'active' }
 
+  let rejected
   await assert.rejects(
-    () => runTaskInNewSession(ctx, task, { fallbackCwd: process.cwd() }),
+    async () => {
+      try {
+        await runTaskInNewSession(ctx, task, { fallbackCwd: process.cwd() })
+      } catch (error) {
+        rejected = error
+        throw error
+      }
+    },
     /runRoot/,
     'a missing runRoot must still be reported',
   )
+  assert.equal(dispatchPhaseOf(rejected), 'prepare', 'only the pre-Session failure is marked retryable')
   assert.equal(isTaskRunning(task.id), false, 'the claim must be released after the failure')
 
   // And the task must be runnable again: the second attempt fails for the same

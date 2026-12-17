@@ -19,6 +19,9 @@ export const DEFAULT_CATEGORY = 'research'
 export const ORIGINS: readonly string[] = ['builtin', 'custom']
 export const STATES: readonly string[] = ['dormant', 'active', 'paused']
 
+/** Every DTI-owned title carries this prefix; it is the plugin's only title marker. */
+export const TASK_PREFIX = '[DTI] '
+
 /** One numeric limits block; every field is required after normalization. */
 export interface TaskLimits {
   runTimeoutMinutes: number

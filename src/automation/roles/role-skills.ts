@@ -11,7 +11,7 @@
  * DTi has no community-skill pool, so the split is by duty: a collector never
  * needs the report templates, a writer never needs the collection protocol.
  * The host's global skill providers stay untouched — this provider only serves
- * the ten skills shipped in `preset/dsh-dti-intel/skills`.
+ * the eleven skills shipped in `preset/dsh-dti-intel/skills`.
  *
  * Fail-open: if an agent has no skills registry, or the skill directory cannot
  * be read, the plugin logs and leaves the host catalog as it was.
@@ -24,6 +24,9 @@ import { type DtiRolePresetId } from './role-guard.js'
 
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js'
 
+/** Every preset with a scoped skill list, including the user-facing main preset. */
+export type RoleSkillKey = 'dsh-dti-intel' | DtiRolePresetId
+
 /**
  * Which shipped skills each role may see.
  *
@@ -34,9 +37,9 @@ export { DTI_ROLE_PRESET_IDS } from './role-guard.js'
 /**
  * The main preset's allow-list.
  *
- * Held in its own constant because `DtiRolePresetId` names only the six
- * delegated roles: the run line quotes this set verbatim, so it has to be
- * addressable without indexing a record whose key type excludes it.
+ * Held in its own constant because `DtiRolePresetId` names the seven delegated
+ * roles while the main preset has its own allow-list; the run line quotes both
+ * from the same record without a cast.
  */
 export const MAIN_PRESET_SKILLS: readonly string[] = Object.freeze([
   'dti-orchestration',
@@ -46,7 +49,7 @@ export const MAIN_PRESET_SKILLS: readonly string[] = Object.freeze([
   'dti-feishu-delivery',
 ])
 
-export const ROLE_SKILLS: Readonly<Record<DtiRolePresetId, readonly string[]>> = Object.freeze({
+export const ROLE_SKILLS: Readonly<Record<RoleSkillKey, readonly string[]>> = Object.freeze({
   'dsh-dti-intel': MAIN_PRESET_SKILLS,
   'dti-collector-cn': Object.freeze(['dti-news-protocol', 'dti-pipeline-roots']),
   'dti-collector-en': Object.freeze(['dti-news-protocol', 'dti-pipeline-roots']),
@@ -78,6 +81,11 @@ export const ROLE_SKILLS: Readonly<Record<DtiRolePresetId, readonly string[]>> =
     'dti-pipeline-roots',
   ]),
 })
+
+/** Narrow an arbitrary role/config value to a key that has a skill list. */
+export function isRoleSkillKey(value: unknown): value is RoleSkillKey {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ROLE_SKILLS, value)
+}
 
 export interface ShippedSkill {
   readonly name: string
@@ -170,7 +178,7 @@ export function createRoleSkillProvider(
   all: readonly ShippedSkill[],
   log?: { warn?: (message: string) => void },
 ): SkillProviderLike {
-  const allowed = new Set(ROLE_SKILLS[role as DtiRolePresetId] ?? [])
+  const allowed = new Set(isRoleSkillKey(role) ? ROLE_SKILLS[role] : [])
   const visible = all.filter(skill => allowed.has(skill.name))
   const byName = new Map(visible.map(skill => [skill.name, skill]))
   if (visible.length !== allowed.size) {

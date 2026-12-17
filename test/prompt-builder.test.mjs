@@ -132,7 +132,7 @@ test('template preview and task creation produce the same contract', async () =>
 // Acceptance signal 2: DTI's own roles, not CapGen's leaked role names.
 test('run rules name DTI roles and bind the three bundled skills', () => {
   const prompt = buildRunPrompt({ instruction: 'x' })
-  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
     assert.ok(prompt.includes(role), 'missing DTI role ' + role)
   }
   for (const skill of ['dti-news-protocol', 'dti-orchestration', 'dti-report-templates']) {
@@ -158,7 +158,7 @@ test('the run line offers only skills the main preset can actually load', () => 
   for (const name of lead) assert.ok(ROLE_LINE.includes(name), 'missing own skill ' + name)
   // Names the line hands to the subagents must stay outside the allow-list:
   // if one becomes loadable, the sentence is telling the lead to skip its own skill.
-  for (const name of ['dti-news-protocol', 'dti-toolchain', 'dti-report-daily', 'dti-report-research', 'dti-deslop']) {
+  for (const name of ['dti-news-protocol', 'dti-toolchain', 'dti-report-daily', 'dti-report-research', 'dti-report-pictorial', 'dti-deslop']) {
     assert.ok(ROLE_LINE.includes(name), 'the delegated clause must still name ' + name)
     assert.equal(lead.includes(name), false, name + ' became loadable; rewrite the delegated clause')
   }

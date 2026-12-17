@@ -28,6 +28,31 @@ export class DtiError extends Error {
   }
 }
 
+/** A dispatch failure before a Session exists is safe for the scheduler to retry. */
+export type DispatchPhase = 'prepare'
+
+const DISPATCH_PHASE = Symbol.for('dti.dispatchPhase')
+
+/**
+ * Mark where a run failed. The scheduler must never guess retryability from an
+ * error message: only a `prepare` failure happened before a Session existed.
+ */
+export function markDispatchPhase<T>(error: T, phase: DispatchPhase): T {
+  if ((typeof error === 'object' && error !== null) || typeof error === 'function') {
+    try { Object.defineProperty(error, DISPATCH_PHASE, { value: phase, configurable: true }) } catch { /* frozen object */ }
+    return error
+  }
+  const wrapped = new DtiError(ErrorCode.UPSTREAM, messageOf(error))
+  Object.defineProperty(wrapped, DISPATCH_PHASE, { value: phase })
+  return wrapped as T
+}
+
+export function dispatchPhaseOf(error: unknown): DispatchPhase | undefined {
+  if (error === null || (typeof error !== 'object' && typeof error !== 'function')) return undefined
+  const phase = (error as Record<symbol, unknown>)[DISPATCH_PHASE]
+  return phase === 'prepare' ? phase : undefined
+}
+
 export function invalidInput(message: string, detail?: unknown): DtiError {
   return new DtiError(ErrorCode.INVALID_INPUT, message, detail)
 }

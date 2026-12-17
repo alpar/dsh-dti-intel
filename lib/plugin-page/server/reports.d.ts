@@ -77,8 +77,6 @@ export declare function reportPeriod(key: unknown): string;
  */
 export declare function resolveReportPath(reportRoot: string, date: unknown): string | undefined;
 export declare function readReport(reportRoot: string, date: unknown): string | undefined;
-/** Minimal markdown → HTML for the report subset (headings, quote, list, links). */
-export declare function markdownToHtml(markdown: unknown): string;
 /**
  * The report HTML generator. A pictorial report (the picture-card family, e.g.
  * the bedtime story) opens as the long three-band card; every other report
@@ -86,11 +84,5 @@ export declare function markdownToHtml(markdown: unknown): string;
  * keep compiling; it no longer changes the output.
  */
 export declare function renderReportHtml(input?: ReportHtmlInput): string;
-/**
- * The retired single-column reading view. Kept solely so the markdown-to-HTML
- * detail tests can keep checking their parsing rules; no production path calls
- * it. New report HTML must go through renderReportHtml.
- */
-export declare function renderLegacyReportHtml({ title, markdown, date }?: ReportHtmlInput): string;
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */
 export declare function reportDigest(text: unknown): ReportDigest;

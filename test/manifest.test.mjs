@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, access, readdir } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -69,10 +70,10 @@ test('the release-flow script has one implementation, not two drifting copies', 
   const inRepo = await readFile(join(ROOT, 'scripts/release-flow.mjs'), 'utf8')
   const skillPath = join(ROOT, '.dsh', 'skills', 'dti-release', 'scripts', 'release-flow.mjs')
   const skill = await readFile(skillPath, 'utf8')
+  const digest = text => createHash('sha256').update(text).digest('hex')
   assert.equal(
-    skill,
-    inRepo,
-    'the skill copy of release-flow.mjs has drifted from scripts/release-flow.mjs; '
-    + 'copy the repo version over the skill one',
+    digest(skill),
+    digest(inRepo),
+    'SHA-256 of the skill copy has drifted from scripts/release-flow.mjs; copy the repo version over the skill one',
   )
 })

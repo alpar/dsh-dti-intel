@@ -1,8 +1,3 @@
-/**
- * Task-row projection for the Tasks tab: the host schedule entry is far wider
- * than the list needs, so these pure helpers pick the fields the page renders
- * and turn a trigger rule into one readable line.
- */
 export interface ScheduleEntry {
     id?: unknown;
     title?: unknown;
@@ -55,8 +50,6 @@ export interface TaskRowDetailed extends TaskRow {
 }
 /** Map a host schedule entry to the row shape the page renders. */
 export declare function toTaskRow(entry: ScheduleEntry | null | undefined): TaskRow;
-/** Keep only tasks this plugin created; the title prefix is the only marker we own. */
-export declare const TASK_PREFIX = "[DTI] ";
 export declare function filterDtiTasks(items: unknown): TaskRow[];
 /**
  * Say a weekday set the way CapGen's picker summarizes it.

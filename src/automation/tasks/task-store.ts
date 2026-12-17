@@ -157,27 +157,24 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   const legacyFile = options.legacyFile === undefined ? '' : String(options.legacyFile)
   const now = typeof options?.now === 'function' ? options.now : () => Date.now()
   let chain: Promise<unknown> = Promise.resolve()
-  let cache: Map<string, TaskRow> | undefined
-  let loaded = false
 
   /**
-   * Load the table from the host, importing an older build's file once.
+   * Read the table from the host. Nothing is cached: the page and the scheduler
+   * each hold a store over the same host table, and an instance-local snapshot
+   * made one miss the other's writes. Awaiting `ready()` per read also lets a
+   * failed open be retried instead of poisoning the store forever.
    *
-   * The import is a repair pass over rows the host never validated, so it runs
-   * through the same `repairTask` as a live read; a row that cannot be keyed is
+   * Repair is applied to a fresh clone, so a row that cannot be keyed is
    * dropped rather than failing the whole table.
    */
-  async function load(): Promise<Map<string, TaskRow>> {
-    if (loaded) return cache as Map<string, TaskRow>
-    loaded = true
+  async function readRows(): Promise<Map<string, TaskRow>> {
     if (typeof ready === 'function') await ready()
     const rows = new Map<string, TaskRow>()
     for (const [, value] of tableOf().entries()) {
       const task = repairTask(value)
       if (task.id) rows.set(String(task.id), task)
     }
-    cache = rows
-    return cache
+    return rows
   }
 
   /** Write one row through the host; the domain owns durability. */
@@ -193,7 +190,7 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   }
 
   async function list(): Promise<TaskRow[]> {
-    const rows = await load()
+    const rows = await readRows()
     return [...rows.values()].sort((a, b) => {
       const at = String(a.createdAt ?? '')
       const bt = String(b.createdAt ?? '')
@@ -202,18 +199,17 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
   }
 
   async function get(id: unknown): Promise<TaskRow | undefined> {
-    const rows = await load()
+    const rows = await readRows()
     return rows.get(String(id))
   }
 
   async function put(input: unknown): Promise<TaskRow> {
     return serialize(async () => {
-      const rows = await load()
+      if (typeof ready === 'function') await ready()
       const task = repairTask(input)
       if (!task.id) throw invalidInput('task id is required')
       if (!task.createdAt) task.createdAt = new Date(now()).toISOString()
       task.updatedAt = new Date(now()).toISOString()
-      rows.set(String(task.id), task)
       await flushRow(task)
       return clone(task)
     })
@@ -221,17 +217,15 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
 
   async function patch(id: unknown, patcher: (row: TaskRow) => TaskRow): Promise<TaskRow | undefined> {
     return serialize(async () => {
-      const rows = await load()
-      // Read the live row, not the cached one. The page and the scheduler each
-      // hold a store over the same host table; basing the write on a stale
-      // cached row silently rolled back whatever the other instance wrote.
+      const rows = await readRows()
+      // Base the write on the live host row: the page and the scheduler each
+      // hold a store over the same table.
       const live = tableOf().get(String(id))
       const current = live !== undefined ? repairTask(live) : rows.get(String(id))
       if (current === undefined) return undefined
       const next = repairTask(patcher(clone(current)))
       next.id = String(id)
       next.updatedAt = new Date(now()).toISOString()
-      rows.set(String(id), next)
       await flushRow(next)
       return clone(next)
     })
@@ -239,7 +233,7 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
 
   async function remove(id: unknown): Promise<boolean> {
     return serialize(async () => {
-      const rows = await load()
+      const rows = await readRows()
       const existed = rows.delete(String(id))
       if (existed) await tableOf().delete(String(id))
       return existed
@@ -265,7 +259,7 @@ export function createTaskStore(options: TaskStoreOptions): TaskStore {
       throw error
     }
     const imported = isRecord(parsed) && Array.isArray(parsed.tasks) ? parsed.tasks : []
-    const rows = await load()
+    const rows = await readRows()
     let written = 0
     for (const raw of imported) {
       const task = repairTask(raw)

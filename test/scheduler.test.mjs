@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScheduler, MODE_DUAL_WRITE, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
+import { markDispatchPhase } from '../lib/automation/errors.js'
 import { nextFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
@@ -38,6 +39,7 @@ function deferred() {
 }
 
 const baseCarrier = (scheduledAt) => [{ id: 'car1', scheduledAt }]
+const flush = () => new Promise(resolve => setImmediate(resolve))
 
 /* ── tick surface + defaults ─────────────────────────────────────────────── */
 
@@ -543,4 +545,128 @@ test('an occurrence is not claimed while the host is not ready', async () => {
   ready = true
   await scheduler.tick()
   assert.equal(fired, 1, 'the same occurrence fires once the host is up')
+})
+
+test('a prepare failure releases the claim once and the same occurrence retries', async () => {
+  const state = { lastFiredAt: {}, leases: {}, lastHandled: {} }
+  let calls = 0
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't-retry', title: 'retry', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    mode: MODE_OWN,
+    state,
+    runTask: async (_task, context) => {
+      calls += 1
+      if (calls === 1) throw markDispatchPhase(new Error('workspace unavailable'), 'prepare')
+      return { runId: context.runId }
+    },
+  })
+
+  const first = await scheduler.tick()
+  await flush()
+  assert.equal(first.fired, 1, 'fired counts dispatch attempts, not successes')
+  assert.equal(calls, 1)
+  assert.equal(state.lastHandled['t-retry'], undefined, 'a retryable prepare failure releases the claim')
+  const failed = state.dispatchFailures['t-retry']
+  assert.equal(failed.attempts, 1)
+  assert.ok(failed.occurrenceKey)
+  assert.match(failed.lastError, /workspace unavailable/)
+  assert.deepEqual(scheduler.status().runningTaskIds, [])
+  assert.equal(scheduler.status().counters.dispatchFailed, 0)
+
+  const second = await scheduler.tick()
+  await flush()
+  assert.equal(second.fired, 1)
+  assert.equal(calls, 2, 'the next tick retries the same occurrence exactly once')
+  assert.equal(state.dispatchFailures['t-retry'], undefined, 'success clears the pending failure')
+  assert.ok(state.lastFiredAt['t-retry'], 'success advances the watermark')
+  assert.ok(Object.values(state.lastHandled).some(key => key.includes('t-retry')))
+  assert.equal(scheduler.status().counters.dispatchFailed, 0)
+})
+
+test('three prepare failures stop retries, keep the claim, and expose a failed dispatch', async () => {
+  const { entries, log } = captureLog()
+  const state = { lastFiredAt: {}, leases: {}, lastHandled: {} }
+  let calls = 0
+  const contexts = []
+  const failedCallbacks = []
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't-exhaust', title: 'exhaust', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    mode: MODE_OWN,
+    state,
+    runTask: async (_task, context) => {
+      calls += 1
+      contexts.push(context)
+      throw markDispatchPhase(new Error('prepare ' + calls), 'prepare')
+    },
+    onDispatchFailed: async (_task, info) => { failedCallbacks.push(info) },
+  })
+
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const summary = await scheduler.tick()
+    await flush()
+    assert.equal(summary.fired, 1)
+    assert.equal(summary.dispatchFailed, attempt === 3 ? 1 : 0)
+    assert.equal(calls, attempt)
+    assert.equal(state.dispatchFailures['t-exhaust'].attempts, attempt)
+    if (attempt < 3) {
+      assert.equal(state.lastHandled['t-exhaust'], undefined, 'only attempts before the limit release the claim')
+    } else {
+      assert.equal(state.lastHandled['t-exhaust'], state.dispatchFailures['t-exhaust'].occurrenceKey)
+    }
+    assert.deepEqual(scheduler.status().runningTaskIds, [])
+  }
+  assert.equal(failedCallbacks.length, 1)
+  assert.equal(failedCallbacks[0].attempts, 3)
+  assert.equal(failedCallbacks[0].runId, contexts[2].runId, 'the reported runId is the third lease id')
+  assert.equal(failedCallbacks[0].occurrenceKey, state.dispatchFailures['t-exhaust'].occurrenceKey)
+  assert.equal('sessionId' in failedCallbacks[0], false, 'a prepare failure never invents a Session')
+  assert.equal(scheduler.status().counters.dispatchFailed, 1)
+  assert.ok(entries.some(entry => entry.message === 'task_dispatch_retry'))
+  assert.ok(entries.some(entry => entry.message === 'task_dispatch_exhausted'))
+
+  const afterLimit = await scheduler.tick()
+  await flush()
+  assert.equal(afterLimit.fired, 0)
+  assert.equal(calls, 3, 'the retained claim prevents a fourth dispatch')
+  assert.equal(failedCallbacks.length, 1)
+})
+
+test('an unmarked failure after prepare keeps the claim and is never retried', async () => {
+  const state = { lastFiredAt: {}, leases: {}, lastHandled: {} }
+  let calls = 0
+  let failedCallbacks = 0
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't-session', title: 'session', trigger, createdAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    mode: MODE_OWN,
+    state,
+    runTask: async () => {
+      calls += 1
+      throw new Error('prompt failed after the Session was created')
+    },
+    onDispatchFailed: () => { failedCallbacks += 1 },
+  })
+
+  await scheduler.tick()
+  await flush()
+  assert.equal(calls, 1)
+  assert.ok(state.lastHandled['t-session'], 'a post-prepare failure must not release the claim')
+  assert.deepEqual(state.dispatchFailures, {})
+  await scheduler.tick()
+  await flush()
+  assert.equal(calls, 1, 'the same occurrence is never dispatched again')
+  assert.equal(failedCallbacks, 0)
+  assert.equal(state.lastFiredAt['t-session'], undefined)
 })

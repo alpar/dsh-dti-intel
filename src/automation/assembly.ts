@@ -306,6 +306,8 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     // Occurrence keys already claimed. Persisted, or a restart would re-fire an
     // instant that was already handled.
     lastHandled: {} as Record<string, string>,
+    // Prepare failures that still have retry budget, keyed by task id.
+    dispatchFailures: {} as Record<string, { occurrenceKey: string; attempts: number; lastError: string }>,
   }
   bindSchedulerState(schedulerState)
   let schedulerHydrated = false
@@ -356,6 +358,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
       if (isObjectLike(state.lastFiredAt)) Object.assign(schedulerState.lastFiredAt, state.lastFiredAt)
       if (isObjectLike(state.leases)) Object.assign(schedulerState.leases, state.leases)
       if (isObjectLike(state.lastHandled)) Object.assign(schedulerState.lastHandled, state.lastHandled)
+      if (isObjectLike(state.dispatchFailures)) Object.assign(schedulerState.dispatchFailures, state.dispatchFailures)
     }
     // Watermarks are NOT auto-imported from the retired file. A missing
     // watermark makes `isDue` treat the task as never fired and catch it up,
@@ -412,6 +415,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
         lastFiredAt: schedulerState.lastFiredAt,
         leases: schedulerState.leases,
         lastHandled: schedulerState.lastHandled,
+        dispatchFailures: schedulerState.dispatchFailures,
       })
     } catch (error) {
       log('warn', 'scheduler_state_persist_failed', { message: messageOf(error) })
@@ -505,6 +509,35 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
           }],
         })
       } catch { /* recording a skip must never break the tick */ }
+    },
+    onDispatchFailed: async (task, info) => {
+      try {
+        const finishedAt = new Date().toISOString()
+        await writeRun(await runRootFor(task), {
+          runId: info.runId,
+          taskId: String(task.id || ''),
+          title: String(task.title || task.id || ''),
+          status: 'failed',
+          trigger: '定时触发',
+          startedAt: info.scheduledFor || finishedAt,
+          finishedAt,
+          durationMs: 0,
+          errorCount: 1,
+          sessionId: '',
+          workspace: String(task.workspace || ''),
+          workspaceTitle: String(task.workspaceTitle || ''),
+          workspacePath: '',
+          roles: [],
+          waves: [],
+          errors: [{
+            phase: 'schedule',
+            severity: 'error',
+            code: 'DISPATCH_FAILED',
+            message: `调度派发连续失败（${info.attempts} 次）：${info.lastError}`,
+            at: finishedAt,
+          }],
+        })
+      } catch { /* failure reporting must never break the scheduler */ }
     },
   })
   try { ctx.dtiScheduler = scheduler } catch { /* host ctx may be read-only */ }

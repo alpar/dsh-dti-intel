@@ -1,9 +1,10 @@
 /**
- * A string that changes whenever a row is added, removed, or updated.
+ * A string that changes whenever a row is added, removed, or any field in its
+ * content changes.
  *
- * `status` and `finishedAt` are the fields the live→terminal overwrite changes,
- * so they are what makes an overwrite visible. `runId` identifies the row; the
- * iteration key is not used because the domain's key is the caller's, not ours.
+ * The whole row is serialized rather than a hand-picked field list so the key
+ * cannot drift behind `normalizeRun` (taskId, title, sessionId, message, errors,
+ * waves, roleMetrics, runtime/delivery and any future field all participate).
  */
 export declare function fingerprintOf(table: {
     entries(): IterableIterator<[string, unknown]>;
