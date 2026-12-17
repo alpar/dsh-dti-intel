@@ -7,7 +7,7 @@
 | [layout.md](layout.md) | 目录地图、模块归属、依赖方向与新增目录门槛（现行规范） |
 | [deprecations.md](deprecations.md) | 兼容代码的弃用时间表：每条移除项的可测量前置条件与安全删除时机 |
 | [report-format-and-error-pipeline.md](report-format-and-error-pipeline.md) | 报告格式契约与运行错误管线（现行规范） |
-| [release-qa.md](release-qa.md) | merge 前强制 QA 子 agent 闸门：触发条件、六段报告、回执与 merge 校验 |
+| [release-qa.md](release-qa.md) | GitHub Release 前 QA 闸门：三种动作边界、六段报告与回执记录 |
 | [engineering-lessons-2026-12-09.md](engineering-lessons-2026-12-09.md) | 界面验证、宿主组件、多语言、游标分页、缓存与重启恢复 |
 | [engineering-lessons-2026-12-14.md](engineering-lessons-2026-12-14.md) | 配置卡环境检测与插件设置入口 |
 | [engineering-lessons-2026-12-15.md](engineering-lessons-2026-12-15.md) | 空闲看门狗把阻塞等待误判为挂死、运行角色记录截断与回归测试的证伪力 |

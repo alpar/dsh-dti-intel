@@ -36,7 +36,7 @@ npm run rubric         # 质量评分
 
 发布前四件套：`build && test && check:compat && check:pack && rubric`。
 
-merge 前还必须过 QA 闸门：主会话用 `subagent` 启动独立子 agent，先加载 `dti-release-qa` skill 跑完一轮测试与质检，`PASS` 才能继续；QA 只在 merge 前触发，打 tag、推送、GitHub Release 页不触发。细节见 `docs/release-qa.md`。
+只有**发 GitHub Release** 才需要 QA 闸门：主会话用 `subagent` 启动独立子 agent，先加载 `dti-release-qa` skill 跑完一轮，`PASS` 才能开 Release 页。合并 PR、打 tag、升小版本都不需要 QA，CI 通过即可。细节见 `docs/release-qa.md`。
 
 ## 目录速查
 
@@ -73,6 +73,6 @@ merge 前还必须过 QA 闸门：主会话用 `subagent` 启动独立子 agent�
 
 见 `CONTRIBUTING.md` 第 11 节。改版本走 `package.json` + `package-lock.json` + `README` 当前版本 + `CHANGELOG` 定版，四处一起改。
 
-发布需要调用仓库自带的 skill：`dti-release`（`verify` → 提交/开 PR → 强制 QA 子 agent → `merge`），本项目授权推送分支或对外开 PR。
+发布需要调用仓库自带的 skill：`dti-release`（`verify` → 提交/开 PR → CI 通过 → `merge`；需要开 Release 页时才加 QA），本项目授权推送分支或对外开 PR。
 
-合并 PR（`merge`）前必须用 `subagent` 启动独立子 agent：让它先调用 `skill({ name: "dti-release-qa" })` 按该 skill 跑完一轮测试与质检并返回六段报告；只有 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）才能继续，`BLOCK` 停下修复重跑。主会话不得跳过或自己代跑。`merge` 会校验当前 HEAD 的 QA 回执，详见 `docs/release-qa.md`。
+**只有发 GitHub Release 前**才必须用 `subagent` 启动独立子 agent：让它先调用 `skill({ name: "dti-release-qa" })` 跑完一轮并返回六段报告；只有 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）才能开 Release 页，`BLOCK` 停下修复重跑。合并 PR 与打 tag 不需要 QA，CI 通过即可。详见 `docs/release-qa.md`。
