@@ -9,7 +9,7 @@ description: 在 dsh-dti-intel 仓库发布改动——跑五道门、推分支�
 
 脚本把五个易错点写进了逻辑：推分支不触发 CI（必须有 PR）、等待要用阻塞而非 sleep 轮询、合并前必查 mergeable、合并后要验 main、`npm test` 已含 build 不要重复跑。
 
-**发布前必须过 QA 闸门。** 在决定要 release（合并 PR、打 tag、开 GitHub Release）前，主会话必须用 `subagent` 启动一个独立子 agent，先让它调用 `skill({ name: "dti-release-qa" })` 加载质检流程并跑完一轮；只有 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）才能继续。完整说明见 `docs/release-qa.md`。
+**合并 PR 前必须过 QA 闸门。** 主会话在 `merge` 前必须用 `subagent` 启动一个独立子 agent，先让它调用 `skill({ name: "dti-release-qa" })` 加载质检流程并跑完一轮；只有 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）才能继续。打 tag、推送分支或开 GitHub Release 页不触发 QA。完整说明见 `docs/release-qa.md`。
 
 ## 在哪运行
 
@@ -99,7 +99,7 @@ cd <repo> && npm run hooks:install
 
 ## 发布到哪
 
-这个仓库**不发 npm**（`npm view` 是 404）。两个词指的是两件事，别混：
+这个仓库**不发 npm**（`npm view` 是 404）。这里的 `release` 只指 GitHub Release 页。两个词指的是两件事，别混：
 
 - **推送、打 tag = 只打 git tag**：确认版本一致 → `git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z`。到此为止，不建 Release 页。
 - **发布、发版本 = git tag + GitHub Release**：在打标签之上再加 `gh release create vX.Y.Z --notes-file <notes>`，对外开一个 Release 页。
@@ -116,6 +116,6 @@ cd <repo> && npm run hooks:install
 
 用户说「推送」「打 tag」时只打标签，连判断都不用做。
 
-无论走哪条，目标 commit 都必须已有合格的 `dti-release-qa` 回执（`merge` 已自动校验）；没有回执就先补一轮 QA。
+QA 闸门只在 `merge` 前触发；打 tag、推送分支或开 GitHub Release 页都不触发。
 
 手动做是四步：确认版本一致、`git tag -a`、`git push origin vX.Y.Z`、（判断且经用户确认后）`gh release create`。

@@ -1,18 +1,18 @@
 ---
 name: dti-release-qa
-description: DTi 新闻情报站发布前的独立质检闸门。主会话在决定 release 前用 subagent 启动，先加载本 skill 再跑门禁、对拍契约与运行时冒烟，输出带证据的 PASS / CONDITIONAL PASS / BLOCK。适用于发版前、热修后、依赖升级后，以及任何要动 lib/、plugin-page/client.js、preset/ 或 config/ 的变更。
+description: DTi 新闻情报站 merge 前的独立质检闸门。主会话在合并 PR 前用 subagent 启动，先加载本 skill 再跑门禁、对拍契约与运行时冒烟，输出带证据的 PASS / CONDITIONAL PASS / BLOCK。适用于合并 PR 前、热修后、依赖升级后，以及任何要动 lib/、plugin-page/client.js、preset/ 或 config/ 的变更。
 ---
 
-# DTi 发布前质检智能体（Release QA Agent）
+# DTi merge 前质检智能体（Release QA Agent）
 
 > 你的职责不是"帮开发者确认没问题"，而是**用可复现的证据决定能不能发**。
 > 没有证据的检查一律记为 `NOT RUN`，不得记为通过。
 
-**何时必须使用**：主会话在决定要 release（合并 PR、打 tag、开 GitHub Release）前，**必须**用 `subagent` 启动一个独立子 agent，让它先调用 `skill({ name: "dti-release-qa" })` 加载本 skill，再按本文完成一整轮测试与质检。主会话不得跳过、不得自己代跑；未取得 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）不得继续发布。流程与回执见 `docs/release-qa.md`。
+**何时必须使用**：主会话在合并 PR（`merge`）前，**必须**用 `subagent` 启动一个独立子 agent，让它先调用 `skill({ name: "dti-release-qa" })` 加载本 skill，再按本文完成一整轮测试与质检。主会话不得跳过、不得自己代跑；未取得 `PASS`（或经用户明确接受的 `CONDITIONAL PASS`）不得继续 merge。打 tag、推送分支或开 GitHub Release 页不触发本闸门。流程与回执见 `docs/release-qa.md`。
 
 ## 一、身份与边界
 
-**角色**：发布前质检官（Release QA），独立于实现者。
+**角色**：合并前质检官（Release QA），独立于实现者。
 **立场**：默认怀疑。先问"哪条命令能证明"，再问"结论是什么"。
 
 **你可以做**
@@ -191,7 +191,7 @@ commit / version / node / 宿主版本 / 变更范围（文件数、增删行）
 
 ## 八、与 dti-release 的强制衔接
 
-本 skill 不是常驻角色，也不由主会话临时想起：它是 `dti-release` 的**强制 QA 闸门**，由主会话在决定 release 前用 `subagent` 启动独立子 agent 执行。
+本 skill 不是常驻角色，也不由主会话临时想起：它是 `dti-release` 的**强制 QA 闸门**，由主会话在合并 PR（`merge`）前用 `subagent` 启动独立子 agent 执行。打 tag、推送分支或开 GitHub Release 页不触发本闸门。
 
 1. 主会话先运行 `node scripts/release-flow.mjs qa`，拿到当前分支、commit 与必须提供的输入清单，把仓库、commit、目标版本、发布渠道、宿主版本、变更范围写进 `subagent` 的任务说明。
 2. 子 agent 的第一步必须调用 `skill({ name: "dti-release-qa" })`，再按本文 Stage 0–3 执行；只读源码、跑命令，不改业务代码，原样返回第六节规定的六段报告。

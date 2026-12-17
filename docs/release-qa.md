@@ -1,8 +1,10 @@
-# 发布前质检闸门（dti-release-qa）
+# merge 前质检闸门（dti-release-qa）
 
-在决定要 release（合并 PR、打 tag、开 GitHub Release）前，主会话**必须**用 `subagent` 启动一个独立子 agent，先让它调用 `skill({ name: "dti-release-qa" })` 加载 `.dsh/skills/dti-release-qa/SKILL.md`，再按该 skill 完成一轮测试与质检。
+在合并 PR（`merge`）前，主会话**必须**用 `subagent` 启动一个独立子 agent，先让它调用 `skill({ name: "dti-release-qa" })` 加载 `.dsh/skills/dti-release-qa/SKILL.md`，再按该 skill 完成一轮测试与质检。
 
 这是 `dti-release` 流程的强制步骤：不能跳过，不能由实现者或主会话自己代跑。
+
+**触发边界**：QA 只在 `merge` 前触发。打 tag、推送分支、开 GitHub Release 页都不触发本闸门（`release` 只指 GitHub Release 页）。
 
 ## 流程中的位置
 

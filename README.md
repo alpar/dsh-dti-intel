@@ -198,7 +198,7 @@ npm run check:pack     # 发布包完整性
 `check:compat` 覆盖配置 `.volatile()` 标记、卡片槽位名、包名对齐、密钥不回显等宿主契约。
 `check:pack` 断言发布包含 16 项必需文件、0 项违禁内容。
 
-发布前按 [CONTRIBUTING.md](CONTRIBUTING.md) 第 11 节走 `dti-release`：`verify` 之后必须用 `subagent` 启动独立子 agent，按 `dti-release-qa` skill 完成一轮质检并拿到 `PASS`，才能 `merge`。
+合并 PR 前按 [CONTRIBUTING.md](CONTRIBUTING.md) 第 11 节走 `dti-release`：`verify` 之后必须用 `subagent` 启动独立子 agent，按 `dti-release-qa` skill 完成一轮质检并拿到 `PASS`，才能 `merge`；打 tag、推送与 GitHub Release 页不触发 QA。
 
 ## 版本
 
