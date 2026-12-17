@@ -294,27 +294,34 @@ test('buildHeatmap ignores rows without a usable date', () => {
 })
 
 test('buildHeatmap buckets a UTC stamp by the reader\'s local day', () => {
-  // Records store startedAt as toISOString(): a 06:00 Beijing run is
-  // 2026-12-16T22:00Z. Slicing the string put it on 12-16 and "today" read zero
-  // even though the run existed. The first collection below is that case.
+  // Records store startedAt as toISOString() (UTC). Slicing the string put an
+  // early-morning local run under the previous day, so "today" read zero while
+  // the record existed. Built from local midnight so the case holds in any
+  // time zone — a UTC runner's 00:30 is not the previous UTC day, but its
+  // expectation is derived the same way and stays true.
+  const localDay = new Date(2026, 11, 17)
+  const early = new Date(2026, 11, 17, 0, 30) // local 12-17 00:30
+  const mid = new Date(2026, 11, 17, 6, 0)   // local 12-17 06:00
   const cells = buildHeatmap([
-    { startedAt: '2026-12-16T22:00:29.704Z', status: 'succeeded', errorCount: 0 },
-    { startedAt: '2026-12-16T21:00:29.671Z', status: 'succeeded', errorCount: 0 },
-    { startedAt: '2026-12-16T16:12:07.467Z', status: 'succeeded', errorCount: 0 },
-  ], { days: 2, today: new Date('2026-12-17T08:20:00+08:00') })
-  assert.deepEqual(cells.map(c => c.date), ['2026-12-16', '2026-12-17'])
-  assert.equal(cells[0].total, 0, 'nothing ran before midnight Beijing time')
-  assert.equal(cells[1].total, 3, 'all three early-morning runs belong to today')
+    { startedAt: early.toISOString(), status: 'succeeded', errorCount: 0 },
+    { startedAt: mid.toISOString(), status: 'succeeded', errorCount: 0 },
+  ], { days: 1, today: new Date(2026, 11, 17, 12, 0) })
+  const pad = n => String(n).padStart(2, '0')
+  const want = localDay.getFullYear() + '-' + pad(localDay.getMonth() + 1) + '-' + pad(localDay.getDate())
+  assert.equal(cells.length, 1)
+  assert.equal(cells[0].date, want, 'the cell is keyed on the local day, not the UTC slice')
+  assert.equal(cells[0].total, 2, 'both local-day runs land in that cell')
 })
 
 test('buildHeatmap leaves skipped_overlap accounting rows out of the calendar', () => {
   // A skipped occurrence never ran; the runs list and its chips exclude it, so
   // the calendar must too or the two pages disagree on the same day.
+  const at = h => new Date(2026, 11, 17, h, 0).toISOString()
   const cells = buildHeatmap([
-    { startedAt: '2026-12-17T06:00:29.000Z', status: 'succeeded', errorCount: 0 },
-    { startedAt: '2026-12-17T06:00:00.000Z', status: 'skipped_overlap', errorCount: 0 },
-    { startedAt: '2026-12-17T06:05:00.000Z', status: 'skipped_overlap', errorCount: 0 },
-  ], { days: 1, today: new Date('2026-12-17T08:20:00+08:00') })
+    { startedAt: at(6), status: 'succeeded', errorCount: 0 },
+    { startedAt: at(5), status: 'skipped_overlap', errorCount: 0 },
+    { startedAt: at(7), status: 'skipped_overlap', errorCount: 0 },
+  ], { days: 1, today: new Date(2026, 11, 17, 12, 0) })
   assert.equal(cells[0].total, 1)
   assert.equal(cells[0].success, 1)
 })
