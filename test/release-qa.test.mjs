@@ -105,19 +105,21 @@ test('QA prompts carry the reading list, environment boundary and real previous-
   assert.ok(releaseSkill.includes('docs/release-qa.md'))
   assert.equal(releaseSkill.includes('QA 闸门只在 `merge` 前触发'), false, 'QA only guards GitHub Release')
 
-  const described = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: ROOT, encoding: 'utf8' }).trim()
-  let expectedBase = described
-  const exact = spawnSync('git', ['describe', '--tags', '--exact-match', 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
-  if (exact.status === 0) {
-    expectedBase = execFileSync('git', ['describe', '--tags', '--abbrev=0', 'HEAD^'], { cwd: ROOT, encoding: 'utf8' }).trim()
-  }
-
   const output = execFileSync(process.execPath, [SCRIPT, 'qa'], { cwd: ROOT, encoding: 'utf8' })
-  for (const token of ['AGENTS.md', 'docs/release-qa.md', '临时 DSH_HOME', '不打印 secret', expectedBase + '..HEAD']) {
+  for (const token of ['AGENTS.md', 'docs/release-qa.md', '临时 DSH_HOME', '不打印 secret']) {
     assert.ok(output.includes(token), 'release-flow qa output missing: ' + token)
   }
-  if (exact.status === 0) {
-    assert.equal(output.includes('变更范围：' + described + '..HEAD'), false, 'tagged HEAD must not produce an empty scope')
+  const described = spawnSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: ROOT, encoding: 'utf8' })
+  if (described.status === 0) {
+    const tag = described.stdout.trim()
+    const exact = spawnSync('git', ['describe', '--tags', '--exact-match', 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
+    const base = exact.status === 0
+      ? execFileSync('git', ['describe', '--tags', '--abbrev=0', 'HEAD^'], { cwd: ROOT, encoding: 'utf8' }).trim()
+      : tag
+    assert.ok(output.includes(base + '..HEAD'), 'change scope should use ' + base)
+    if (exact.status === 0) assert.equal(output.includes('变更范围：' + tag + '..HEAD'), false, 'tagged HEAD must not be an empty scope')
+  } else {
+    assert.ok(output.includes('no tag found'), 'shallow checkout without tags must fall back without crashing')
   }
 })
 
