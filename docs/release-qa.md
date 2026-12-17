@@ -1,55 +1,41 @@
-# merge 前质检闸门（dti-release-qa）
+# GitHub Release 前质检闸门（dti-release-qa）
 
-在合并 PR（`merge`）前，主会话**必须**用 `subagent` 启动一个独立子 agent，先让它调用 `skill({ name: "dti-release-qa" })` 加载 `.dsh/skills/dti-release-qa/SKILL.md`，再按该 skill 完成一轮测试与质检。
+**只有准备开 GitHub Release 页时，才需要这道闸门。** 打 tag、升小版本、合并 PR 都不需要：这些走到 CI 通过就结束。
 
-这是 `dti-release` 流程的强制步骤：不能跳过，不能由实现者或主会话自己代跑。
+理由：Release 页是唯一对外可见、且要长期留档的动作；tag 与版本号是仓库内部记账，CI 已经覆盖。
 
-**触发边界**：QA 只在 `merge` 前触发。打 tag、推送分支、开 GitHub Release 页都不触发本闸门（`release` 只指 GitHub Release 页）。
+## 三种动作的边界
 
-## 流程中的位置
+| 动作 | 需要 QA | 结束条件 |
+| :-- | :-- | :-- |
+| 日常提交 / 合并 PR | 不需要 | CI 通过即可 `merge` |
+| 打 tag、升小版本 | 不需要 | CI 通过 → 打 tag → 推送 |
+| **发 GitHub Release** | **必须** | 独立子 agent 质检 → `PASS`（或用户接受 `CONDITIONAL PASS`）→ 才可 `gh release create` |
 
-`dti-release` 的四步是 `verify` → `start` / commit / `publish` → **强制 QA 子 agent** → `merge`。QA 在提交定稿后、`merge` 之前执行，`merge` 会校验当前 HEAD 的 QA 回执。
+## 发 Release 前怎么跑
 
-1. `node scripts/release-flow.mjs verify`
-2. `node scripts/release-flow.mjs start <branch>` → 自己写提交信息 → `node scripts/release-flow.mjs publish`
-3. 跑 QA 闸门（见下），记录回执
-4. `node scripts/release-flow.mjs merge`
-
-## 启动 QA 子 agent
-
-`node scripts/release-flow.mjs qa` 会打印当前分支、commit、版本和输入清单。主会话把下面几项写进 `subagent` 的任务说明：
-
-- 仓库路径
-- 分支与 commit SHA
-- 目标版本（`package.json` 的 `version`）
-- 发布渠道
-- 宿主版本
-- 变更范围（上一个 tag..HEAD）
-
-并要求子 agent：**第一步必须调用 `skill({ name: "dti-release-qa" })`**，按该 skill 的 Stage 0–3 跑完整一轮，原样返回它规定的六段报告。子 agent 不得修改业务代码、不得 commit / tag / publish。
-
-主会话不得自己代跑，也不得把「CI 是绿的」「上次跑过」当作本轮通过。
-
-## 判定与回执
-
-| 结论 | 处理 |
-| :-- | :-- |
-| `PASS` | 记录回执，可继续 `merge` |
-| `CONDITIONAL PASS` | 先把未覆盖项与风险告知用户，取得明确接受后才可继续，并加 `--accepted-conditional` |
-| `BLOCK` | 停下修复；重跑 `verify` → commit → CI → 新一轮 QA |
-
-1. 把子 agent 返回的六段报告**原样**写到 `.tmp/release-qa/<commit>.md`（`.tmp/` 已 gitignore）。
-2. 记录回执：
+1. `node scripts/release-flow.mjs qa` 会打印当前分支、commit、版本和输入清单。
+2. 用 `subagent` 启动一个独立子 agent，在任务说明里写明：仓库路径、分支与 commit SHA、目标版本、发布渠道、宿主版本、变更范围（上一个 tag..HEAD）。
+3. 要求子 agent：**第一步调用 `skill({ name: "dti-release-qa" })`**，按该 skill 的 Stage 0–3 跑完整一轮，原样返回六段报告。它不得修改业务代码，也不得 commit / tag / push。
+4. 主会话把报告原样写到 `.tmp/release-qa/<commit>.md`，然后记录：
 
    ```bash
    node scripts/release-flow.mjs qa-record .tmp/release-qa/<commit>.md
-   # CONDITIONAL PASS 经用户明确接受后：
+   # 结论是 CONDITIONAL PASS 且用户明确接受时：
    node scripts/release-flow.mjs qa-record .tmp/release-qa/<commit>.md --accepted-conditional
    ```
 
    `qa-record` 会检查六段标题、基线是否包含当前 HEAD、结论是否可放行；`BLOCK` 与未经用户接受的 `CONDITIONAL PASS` 会被拒绝。
-3. `node scripts/release-flow.mjs merge` 会读 `.tmp/release-qa/<sha>.json` 的回执：没有合格回执就退出，不得合并。
-4. 任何提交变化（修复、rebase、改版本号）都会让旧回执失效，必须对新 HEAD 重跑一轮 QA。
+
+## 判定
+
+| 结论 | 处理 |
+| :-- | :-- |
+| `PASS` | 可以 `gh release create` |
+| `CONDITIONAL PASS` | 先把未覆盖项与风险告知用户，取得明确接受后才可继续 |
+| `BLOCK` | 停下修复；重跑 `verify` → commit → CI → 新一轮 QA |
+
+主会话不得自己代跑质检，也不得把「CI 是绿的」「上次跑过」当作本轮通过。任何新提交都会让旧报告失效，须对新 HEAD 重跑。
 
 ## 相关
 

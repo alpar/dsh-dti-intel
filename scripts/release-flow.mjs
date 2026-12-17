@@ -26,7 +26,8 @@
  *   node scripts/release-flow.mjs start <branch>      # branch + commit (needs a message)
  *   node scripts/release-flow.mjs publish             # push + open PR (idempotent)
  *   node scripts/release-flow.mjs qa                  # mandatory QA subagent gate
- *   node scripts/release-flow.mjs qa-record <file>    # record the QA report for HEAD
+ *   node scripts/release-flow.mjs qa                  # QA for a GitHub Release only
+ *   node scripts/release-flow.mjs qa-record <file>    # record that QA report for HEAD
  *   node scripts/release-flow.mjs merge               # wait for CI, merge, verify main
  *
  * Each command is independently runnable, so a failure resumes from that step
@@ -109,15 +110,6 @@ function qaReceiptPath(commit) {
   return join(QA_DIR, commit + '.json')
 }
 
-function readQaReceipt(commit) {
-  const path = qaReceiptPath(commit)
-  if (!existsSync(path)) return undefined
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'))
-  } catch {
-    return undefined
-  }
-}
 
 /**
  * Parse the six-section report the QA subagent returns.
@@ -200,7 +192,7 @@ function commandVerify() {
     }
   }
   step('all gates passed')
-  process.stdout.write('ready to commit and publish (the QA subagent gate is mandatory before merge: node scripts/release-flow.mjs qa)\n')
+  process.stdout.write('ready to commit and publish; CI passing is enough to merge (QA is only needed before a GitHub Release)\n')
 }
 
 function commandStart(branch) {
@@ -274,7 +266,8 @@ function commandPublish() {
   // CI settles here, before anyone decides to merge. A separate `merge` keeps the
   // decision explicit, and its own wait covers a run re-triggered by a new push.
   waitForCi(branch)
-  process.stdout.write('\nCI passed. Next: mandatory release-QA gate: node scripts/release-flow.mjs qa\n')
+  process.stdout.write('\nCI passed. Merge with: node scripts/release-flow.mjs merge\n')
+  process.stdout.write('(A GitHub Release page additionally needs the QA gate: node scripts/release-flow.mjs qa)\n')
 }
 
 /**
@@ -319,8 +312,10 @@ function commandQa() {
     lastTag = capture('git', ['describe', '--tags', '--abbrev=0'])
   } catch {}
 
-  step('mandatory release-QA subagent gate')
+  step('GitHub Release QA gate (tag/push do NOT need this)')
   process.stdout.write([
+    'Only a GitHub Release page needs this review. Tags, version bumps and merges stop at CI.',
+    '',
     'Start a separate subagent (subagent tool); the main session must not run the QA itself.',
     '',
     'Inputs to put in the subagent task:',
@@ -365,7 +360,7 @@ function commandQaRecord(file, acceptedConditional) {
       'the report is for another commit; re-run the QA subagent on HEAD')
   }
   if (parsed.verdict === 'BLOCK') {
-    fail('QA verdict is BLOCK; merge stays blocked',
+    fail('QA verdict is BLOCK; the GitHub Release stays blocked',
       'fix the findings, then re-run verify -> commit -> CI -> QA')
   }
   if (parsed.verdict === 'CONDITIONAL PASS' && !acceptedConditional) {
@@ -384,22 +379,9 @@ function commandQaRecord(file, acceptedConditional) {
   }
   writeFileSync(qaReceiptPath(commit), JSON.stringify(receipt, null, 2) + '\n')
   step('QA receipt recorded: ' + receipt.verdict + ' @ ' + short)
-  process.stdout.write('next: node scripts/release-flow.mjs merge\n')
+  process.stdout.write('next: gh release create <tag> --notes-file <notes> (after the user confirms)\n')
 }
 
-function requireQaReceipt() {
-  const commit = headCommit()
-  const receipt = readQaReceipt(commit)
-  if (!qaReceiptAllowsMerge(receipt)) {
-    if (receipt === undefined) {
-      fail('no QA receipt for commit ' + commit.slice(0, 7),
-        'run the mandatory dti-release-qa subagent, then: node scripts/release-flow.mjs qa-record <report>')
-    }
-    fail('QA receipt for ' + commit.slice(0, 7) + ' is ' + receipt.verdict + ', not a usable PASS',
-      'fix and re-run the QA subagent, then record the new report')
-  }
-  step('QA gate: ' + receipt.verdict + ' @ ' + commit.slice(0, 7))
-}
 
 function commandMerge() {
   requireGh()
@@ -418,7 +400,8 @@ function commandMerge() {
 
   step(`waiting for CI on #${info.number}`)
   waitForCi(branch)
-  requireQaReceipt()
+  // No QA gate here: CI is the bar for a merge. A GitHub Release is the only
+  // event that needs the independent dti-release-qa review (see `release`).
 
   step(`merging #${info.number} into ${base}`)
   // A merge commit, not a squash: this branch has semantically distinct commits
@@ -453,8 +436,9 @@ function main() {
       '  verify           run every gate (test, compat, layout, pack, rubric)',
       '  start <branch>   create or switch to a branch, then show what would be committed',
       '  publish          push the branch and open (or reuse) its pull request',
-      '  qa               show the mandatory release-QA subagent gate instructions',
+      '  qa               QA instructions for a GitHub Release (not needed for tags)',
       '  qa-record <file> record the six-section QA report for the current commit',
+      '                   (only needed before a GitHub Release; tags need CI alone)',
       '                   (--accepted-conditional only after the user accepts it)',
       '  merge            wait for CI to pass, merge, then verify the base branch',
       '',

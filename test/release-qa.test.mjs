@@ -56,7 +56,7 @@ test('dti-release-qa skill is discoverable at <name>/SKILL.md', async () => {
   await assert.rejects(access(join(ROOT, '.dsh', 'skills', 'dti-release-qa', 'dti-release-qa.md')))
 })
 
-test('release docs require the dti-release-qa subagent gate', async () => {
+test('release docs scope the QA gate to a GitHub Release only', async () => {
   const release = await readFile(RELEASE_SKILL, 'utf8')
   for (const doc of ['CONTRIBUTING.md', 'AGENTS.md', 'docs/release-qa.md']) {
     const text = await readFile(join(ROOT, doc), 'utf8')
@@ -66,6 +66,12 @@ test('release docs require the dti-release-qa subagent gate', async () => {
   assert.ok(release.includes('dti-release-qa'))
   assert.ok(release.includes('qa-record'))
   assert.ok(release.includes('--accepted-conditional'))
+  // The gate is Release-only: a merge must not wait on a QA receipt.
+  assert.equal(
+    release.includes('只等 CI'),
+    true,
+    'the skill must say merge waits on CI alone',
+  )
   const index = await readFile(join(ROOT, 'docs', 'README.md'), 'utf8')
   assert.ok(index.includes('release-qa.md'))
 })
@@ -80,7 +86,7 @@ test('parseQaReport accepts the six-section contract and rejects missing section
   assert.match(bad.error, /missing section/)
 })
 
-test('only PASS or an accepted CONDITIONAL PASS unlocks merge', () => {
+test('only PASS or an accepted CONDITIONAL PASS unlocks a GitHub Release', () => {
   assert.equal(qaReceiptAllowsMerge(undefined), false)
   assert.equal(qaReceiptAllowsMerge({ verdict: 'BLOCK' }), false)
   assert.equal(qaReceiptAllowsMerge({ verdict: 'PASS' }), true)

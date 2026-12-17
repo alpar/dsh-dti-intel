@@ -10,11 +10,13 @@
 
 **任务行不再被 57px 撑住。** `.dti-task-row` 原写死 `min-height: 57px`，标题单行、无描述的任务也会占满这一高度，列表看上去疏密不齐。现改为 `min-height: 0`，行高由内容与 `padding: 11px 16px` 决定。
 
+**QA 闸门只管 GitHub Release。** 此前把 QA 挂在 `merge` 前，导致打 tag、合并 PR 都要跑一轮完整质检。现改为：只有开 GitHub Release 页前才启动 `dti-release-qa` 子 agent；合并 PR 与打 tag 只等 CI，`merge` 不再校验 QA 回执。
+
 ## [1.6.2] - 2026-12-17
 
-merge 前强制 QA 闸门落地，并把发布流程的术语与确认规则写清。
+强制 QA 闸门落地，并把发布流程的术语与确认规则写清。
 
-**merge 前强制 QA 闸门。** 新增 `dti-release-qa` 质检 skill：主会话在合并 PR 前用 `subagent` 启动独立子 agent，按该 skill 跑完一轮测试与质检并返回六段报告。`scripts/release-flow.mjs` 新增 `qa` / `qa-record`，`merge` 会校验当前 HEAD 的 QA 回执；`BLOCK` 与未获用户接受的 `CONDITIONAL PASS` 被拒绝。QA 只在 merge 前触发，打 tag、推送、GitHub Release 页不触发。同步补齐 `docs/release-qa.md`、CONTRIBUTING 第 11 节与 AGENTS.md 的发布约定。
+**GitHub Release 前强制 QA 闸门。** 新增 `dti-release-qa` 质检 skill：主会话在**开 Release 页前**用 `subagent` 启动独立子 agent，按该 skill 跑完一轮测试与质检并返回六段报告。`scripts/release-flow.mjs` 新增 `qa` / `qa-record`；`BLOCK` 与未获用户接受的 `CONDITIONAL PASS` 被拒绝。合并 PR、打 tag、升小版本都不需要 QA，CI 通过即可。同步补齐 `docs/release-qa.md`、CONTRIBUTING 第 11 节与 AGENTS.md 的发布约定。
 
 **发布术语与确认。** 明确「推送、打 tag」只打 Git tag，「发布、发版本」才是 tag + GitHub Release；发 Release 前先判断再向用户确认。报告版式文档同步为 newspaper / pictorial 两套生产版式。
 
