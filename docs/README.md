@@ -8,9 +8,12 @@
 | [deprecations.md](deprecations.md) | 兼容代码的弃用时间表：每条移除项的可测量前置条件与安全删除时机 |
 | [report-format-and-error-pipeline.md](report-format-and-error-pipeline.md) | 报告格式契约与运行错误管线（现行规范） |
 | [release-qa.md](release-qa.md) | GitHub Release 前 QA 闸门：三种动作边界、六段报告与回执记录 |
+| [RELEASE_EXPERIENCE.md](RELEASE_EXPERIENCE.md) | 发布经验备忘：本仓踩过的坑与 AI 助手代跑注意项 |
 | [engineering-lessons-2026-12-09.md](engineering-lessons-2026-12-09.md) | 界面验证、宿主组件、多语言、游标分页、缓存与重启恢复 |
 | [engineering-lessons-2026-12-14.md](engineering-lessons-2026-12-14.md) | 配置卡环境检测与插件设置入口 |
 | [engineering-lessons-2026-12-15.md](engineering-lessons-2026-12-15.md) | 空闲看门狗把阻塞等待误判为挂死、运行角色记录截断与回归测试的证伪力 |
+| [../RELEASING.md](../RELEASING.md) | 发布流程：合并、打 tag、发 GitHub Release 与三件事的边界 |
+| [../SECURITY.md](../SECURITY.md) | 隐私与凭据安全：什么不能进入仓库与发布物 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 分层、命令、硬性约束与已知的坑 |
 | [../AGENTS.md](../AGENTS.md) | 新会话必读约定与目录速查 |
 
