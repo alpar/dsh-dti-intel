@@ -56,6 +56,18 @@ test('the three phases exist with the contract the split promised', async () => 
   }
 })
 
+test('observability responsibilities live in their own module, not in the orchestrator', async () => {
+  const runner = readFileSync(SOURCE, 'utf8')
+  assert.match(runner, /from '\.\/run-observability\.js'/)
+  for (const owned of ['function subscribeRunEvents(', 'interface RoleSessionAccumulator', 'function callSummaryOf(']) {
+    assert.equal(runner.includes(owned), false, 'session-runner must not regain ' + owned)
+  }
+  const observability = readFileSync(join(ROOT, 'src/automation/runs/run-observability.ts'), 'utf8')
+  for (const exported of ['subscribeRunEvents', 'roleMetricsOf', 'normalizeSessionId', 'warnTerminalWriteFailed']) {
+    assert.ok(observability.includes('export function ' + exported), 'run-observability must own ' + exported)
+  }
+})
+
 /**
  * The contract that makes the split safe: `superviseRun` records a run-level
  * failure instead of throwing, so `finalizeRun` still produces a terminal

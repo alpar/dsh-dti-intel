@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createScheduler, MODE_DUAL_WRITE, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
+import { createScheduler, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
 import { markDispatchPhase } from '../lib/automation/errors.js'
 import { nextFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
  * C7: the S6 scheduler. The suite exercises the behaviours the dev plan §6-C7
- * and risk register name — tick, re-entrancy guard, dual-write comparison, and
- * a trigger_mismatch that can actually be triggered — against the REAL
+ * and risk register name — tick, re-entrancy guard and own-mode dispatch —
+ * against the REAL
  * schedule-calc functions, so the expected instants are not hand-faked.
  *
  * Timeline anchors used throughout (Asia/Shanghai is a fixed +08:00, no DST):
@@ -43,14 +43,14 @@ const flush = () => new Promise(resolve => setImmediate(resolve))
 
 /* ── tick surface + defaults ─────────────────────────────────────────────── */
 
-test('defaults to dual-write and exposes { tick, status, start, stop }', () => {
+test('uses own mode and exposes { tick, status, start, stop }', () => {
   const scheduler = createScheduler({
     listTasks: async () => [],
     listCarriers: async () => [],
     nextFireAt,
     isDue,
   })
-  assert.equal(scheduler.mode, MODE_DUAL_WRITE)
+  assert.equal(scheduler.mode, MODE_OWN)
   assert.equal(typeof scheduler.tick, 'function')
   assert.equal(typeof scheduler.status, 'function')
   assert.equal(typeof scheduler.start, 'function')
@@ -77,74 +77,10 @@ test('tick scans the task table and reports a summary', async () => {
   const summary = await scheduler.tick()
   assert.equal(summary.skipped, false)
   assert.equal(summary.scanned, 2)
-  assert.equal(summary.compared, 2)
-  assert.equal(summary.matched, 2)
-  assert.equal(summary.mismatched, 0)
   assert.equal(typeof summary.durationMs, 'number')
 })
 
 /* ── dual-write comparison ───────────────────────────────────────────────── */
-
-test('dual-write: an identical next-fire produces no trigger_mismatch', async () => {
-  const { entries, log } = captureLog()
-  const scheduler = createScheduler({
-    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
-    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
-    isDue,
-    log,
-    now: fixedNow,
-  })
-  const summary = await scheduler.tick()
-  assert.equal(summary.matched, 1)
-  assert.equal(summary.mismatched, 0)
-  assert.equal(entries.filter((e) => e.message === 'trigger_mismatch').length, 0)
-  assert.equal(scheduler.status().counters.mismatches, 0)
-})
-
-test('dual-write: a diverging scheduledAt is logged as trigger_mismatch', async () => {
-  const { entries, log } = captureLog()
-  const wrongNext = '2026-12-06T00:00:00.000Z' // one day off the true next fire
-  const scheduler = createScheduler({
-    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
-    listCarriers: async () => baseCarrier(wrongNext),
-    nextFireAt,
-    isDue,
-    log,
-    now: fixedNow,
-  })
-  const summary = await scheduler.tick()
-  assert.equal(summary.mismatched, 1)
-  assert.equal(summary.matched, 0)
-  const mismatch = entries.find((e) => e.message === 'trigger_mismatch')
-  assert.ok(mismatch, 'expected a trigger_mismatch log line')
-  assert.equal(mismatch.level, 'warn')
-  assert.equal(mismatch.detail.taskId, 't1')
-  assert.equal(mismatch.detail.carrierId, 'car1')
-  assert.equal(mismatch.detail.mine, EXPECTED_NEXT)
-  assert.equal(mismatch.detail.theirs, wrongNext)
-  assert.equal(scheduler.status().counters.mismatches, 1)
-})
-
-test('dual-write never fires, even when a task is due', async () => {
-  const { entries, log } = captureLog()
-  let runCalls = 0
-  const scheduler = createScheduler({
-    mode: MODE_DUAL_WRITE,
-    listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
-    listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
-    isDue,
-    log,
-    now: fixedNow,
-    runTask: async () => { runCalls += 1; return { runId: 'r' } },
-  })
-  const summary = await scheduler.tick()
-  assert.equal(summary.due, 1)
-  assert.equal(summary.fired, 0)
-  assert.equal(runCalls, 0, 'dual-write must not run the task itself')
-  assert.equal(entries.filter((e) => e.message === 'trigger_due_observed').length, 1)
-})
 
 /* ── re-entrancy guard 1: a concurrent tick is skipped ───────────────────── */
 
@@ -284,7 +220,7 @@ test('own mode reclaims a stale lease and fires the task', async () => {
 
 /* ── isolation / robustness ──────────────────────────────────────────────── */
 
-test('paused tasks and tasks without a trigger are not compared', async () => {
+test('paused tasks and tasks without a trigger are not due', async () => {
   const { log } = captureLog()
   const scheduler = createScheduler({
     listTasks: async () => [
@@ -299,8 +235,6 @@ test('paused tasks and tasks without a trigger are not compared', async () => {
   })
   const summary = await scheduler.tick()
   assert.equal(summary.scanned, 2)
-  assert.equal(summary.compared, 0)
-  assert.equal(summary.uncomparable, 1)
 })
 
 test('a bad trigger is isolated: tick records the error and keeps going', async () => {
@@ -322,11 +256,10 @@ test('a bad trigger is isolated: tick records the error and keeps going', async 
   const summary = await scheduler.tick()
   assert.equal(summary.scanned, 2)
   assert.equal(summary.errors, 1)
-  assert.equal(summary.matched, 1, 'the healthy task is still compared')
   assert.equal(entries.filter((e) => e.message === 'trigger_calc_failed').length, 1)
 })
 
-test('status reflects mode, counters and the last tick', async () => {
+test('status reflects own mode, counters and the last tick', async () => {
   const { log } = captureLog()
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
@@ -338,7 +271,6 @@ test('status reflects mode, counters and the last tick', async () => {
   })
   await scheduler.tick()
   const status = scheduler.status()
-  assert.equal(status.mode, MODE_DUAL_WRITE)
   assert.equal(status.ticking, false)
   assert.equal(status.counters.ticks, 1)
   assert.ok(status.lastTick && status.lastTick.scanned === 1)

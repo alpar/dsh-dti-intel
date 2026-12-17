@@ -146,3 +146,14 @@ test('the toolbar ships the pinyin toggle and the moon progress meter', () => {
   assert.match(html, /id="spLitRect"/, 'the moon progress meter rides the toolbar')
   assert.match(html, /aria-label="DSH 大肥鱼/, 'the footer carries the shipped mascot vector')
 })
+
+test('an unmatched picture is rendered once, not once in order and once as leftover', () => {
+  const art = 'data:image/svg+xml;base64,ONCE-TEST'
+  const html = renderPictorialHtml({
+    title: 'T',
+    markdown: ['### 今晚的故事', '与画面无关的正文。', `![远处的鲸鱼](${art})`].join('\n'),
+    date: '2026-12-16',
+  })
+  assert.equal((html.match(/src="data:image\/svg\+xml;base64,ONCE-TEST"/g) || []).length, 1,
+    'one markdown reference must produce exactly one img element')
+})

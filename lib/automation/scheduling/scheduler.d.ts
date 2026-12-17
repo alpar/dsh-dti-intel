@@ -1,10 +1,8 @@
-export declare const MODE_DUAL_WRITE = "dual-write";
 export declare const MODE_OWN = "own";
-export type SchedulerMode = typeof MODE_DUAL_WRITE | typeof MODE_OWN;
+export type SchedulerMode = typeof MODE_OWN;
 export interface SchedulerCounters {
     ticks: number;
     skipped: number;
-    mismatches: number;
     fired: number;
     due: number;
     errors: number;
@@ -54,11 +52,6 @@ export interface SchedulerStateInput {
     ticking?: boolean;
     counters?: SchedulerCounters;
 }
-export interface SchedulerCarrier {
-    [key: string]: unknown;
-    id?: unknown;
-    scheduledAt?: unknown;
-}
 /** One tick's summary; the skipped early-return carries only the first fields. */
 export interface TickSummary {
     tickId: string | null;
@@ -66,14 +59,10 @@ export interface TickSummary {
     skipped: boolean;
     reason?: string;
     scanned?: number;
-    compared?: number;
-    matched?: number;
-    mismatched?: number;
     due?: number;
     fired?: number;
     dispatchFailed?: number;
     skippedRunning?: number;
-    uncomparable?: number;
     errors?: number;
     startedAt?: string;
     finishedAt?: string;
@@ -110,14 +99,12 @@ export interface RunTaskContext {
 /** Everything the scheduler consumes from its caller; all services are injected. */
 export interface SchedulerOptions {
     listTasks: () => unknown;
-    listCarriers: () => unknown;
     nextFireAt: (trigger: unknown, from: Date) => unknown;
     isDue: (trigger: unknown, lastFiredAt: Date | null, now: Date) => unknown;
     log?: (level: string, message: string, detail?: unknown) => void;
     now?: () => Date;
     runTask?: (task: unknown, context: RunTaskContext) => unknown;
     isTaskBlocked?: (task: unknown) => unknown;
-    mode?: unknown;
     state?: SchedulerStateInput;
     onStateChange?: (state: SchedulerState) => unknown;
     intervalMs?: unknown;
@@ -154,7 +141,7 @@ export interface Scheduler {
     readonly mode: SchedulerMode;
 }
 /**
- * Build a scheduler bound to the injected task/carrier/clock surface.
+ * Build a scheduler bound to the injected task/clock surface.
  * Returns { tick, status, start, stop, mode }.
  */
 export declare function createScheduler(options?: SchedulerOptions): Scheduler;

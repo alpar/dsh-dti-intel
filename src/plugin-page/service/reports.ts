@@ -22,7 +22,15 @@ import type { PageContext, PageHandlers, PageRequest } from './context.js'
 
 const INLINE_IMAGE = /!\[([^\]]*)\]\(([^)]+)\)/g
 /** An art file larger than this stays a file reference; the card must not balloon. */
-const INLINE_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+export const INLINE_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+/**
+ * Total size of all emitted data URIs in one report. Measured on the pictorial
+ * renderer after the duplicate-art fix: 0/1/2/3/5 two-MiB images produce
+ * 0.23/2.89/5.56/8.23/13.56 MiB of HTML. A 6 MiB encoded-image budget keeps two
+ * full-size illustrations inline (5.56 MiB with CSS) and forces later ones to
+ * stay file references, so the page stays bounded.
+ */
+export const INLINE_IMAGE_TOTAL_ENCODED_MAX_BYTES = 6 * 1024 * 1024
 const IMAGE_MIME: Readonly<Record<string, string>> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
@@ -37,11 +45,12 @@ const IMAGE_MIME: Readonly<Record<string, string>> = {
  * `../` escape is refused) and under the size cap; anything else keeps its
  * original text rather than breaking the report.
  */
-function inlineReportImages(markdown: string, reportFile: string): string {
+export function inlineReportImages(markdown: string, reportFile: string): string {
   const reportsDir = dirname(reportFile)
   const wsRoot = dirname(reportsDir)
   let rootReal = ''
   try { rootReal = realpathSync(wsRoot) } catch { return markdown }
+  let encodedTotal = 0
   return markdown.replace(INLINE_IMAGE, (whole: string, alt: string, ref: string) => {
     const raw = ref.trim()
     if (/^(https?:)?\/\//.test(raw) || raw.startsWith('data:')) return whole
@@ -56,7 +65,10 @@ function inlineReportImages(markdown: string, reportFile: string): string {
         if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) continue
         if (statSync(real).size > INLINE_IMAGE_MAX_BYTES) return whole
         const data = readFileSync(real).toString('base64')
-        return '![' + alt + '](data:' + mime + ';base64,' + data + ')'
+        const encoded = 'data:' + mime + ';base64,' + data
+        if (encodedTotal + encoded.length > INLINE_IMAGE_TOTAL_ENCODED_MAX_BYTES) return whole
+        encodedTotal += encoded.length
+        return '![' + alt + '](' + encoded + ')'
       } catch { /* try the next base, then keep the original */ }
     }
     return whole

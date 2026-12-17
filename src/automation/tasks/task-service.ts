@@ -11,8 +11,8 @@
  *   - `run(id)` delegates to an injected `runTask(task)` callback, so the
  *     service stays free of DSH imports and testable with plain functions.
  *
- * Legacy `carrierId` values remain readable on old rows, but are never written
- * or dereferenced by this module anymore.
+ * Task rows no longer carry a host-carrier pointer; the local trigger is the
+ * only schedule fact this module reads or writes.
  */
 import { buildRunPrompt } from '../roles/prompt-builder.js'
 import { publishedReports } from '../runs/session-runner-support.js'

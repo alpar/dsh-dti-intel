@@ -177,22 +177,21 @@ test('runMigrations never throws, even if the directory is unusable', () => {
   assert.deepEqual(outcome, { ran: [], failed: [], skipped: [] })
 })
 
-test('carrierId is never written with a non-empty value', async () => {
-  // Precondition for removing `carrierId` in a later release: the registry makes
-  // the removal safe, but only once nothing writes a real value. This guards the
-  // fact rather than the plan.
-  const source = readFileSync(new URL('../src/automation/tasks/task-model.ts', import.meta.url), 'utf8')
-  // Object-literal writes only: `carrierId: <expr>` inside a `{` block. A bare
-  // `carrierId: string` is a type declaration and says nothing about values.
-  const writes = [...source.matchAll(/\{\s*[\s\S]{0,400}?carrierId\s*:\s*([^,\n}]+)/g)].map(match => match[1].trim())
-  assert.ok(writes.length > 0, 'expected to find the carrierId write sites at all')
-  for (const value of writes) {
-    // An interface member is followed by a newline and no expression punctuation;
-    // skip those rather than asserting on a declaration.
-    if (/^(string|number|boolean|unknown)$/.test(value)) continue
-    assert.ok(
-      value === "''" || value.startsWith('String('),
-      'carrierId must only be written empty or preserved, never invented: ' + value,
-    )
+test('the retired carrier pointer has no production reader or writer', () => {
+  // The real-install audit found zero non-empty carrierId rows in the active
+  // domain (16 tasks) and the legacy domain plus backup (13 each), and every
+  // profile uses the repository link with no explicit rollback config. Removing
+  // the read/write path is therefore safe; this guard keeps it gone.
+  const files = [
+    'src/automation/tasks/task-model.ts',
+    'src/automation/tasks/task-service.ts',
+    'src/automation/tasks/task-store.ts',
+    'src/automation/scheduling/scheduler.ts',
+    'src/automation/assembly.ts',
+    'src/automation/runs/session-runner-support.ts',
+  ]
+  for (const relative of files) {
+    const source = readFileSync(new URL('../' + relative, import.meta.url), 'utf8')
+    assert.equal(source.includes('carrierId'), false, relative + ' must not read or write carrierId')
   }
 })
