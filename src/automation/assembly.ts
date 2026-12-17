@@ -471,7 +471,9 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     // but does not dispose a preset fiber, so the interval started here would
     // tick forever and keep renewing the owner lease. Probe the profile's
     // bundle list each tick and stand down as soon as it no longer lists us.
-    shouldStop: createBundleEnabledProbe({}),
+    // The probe answers "is it enabled", so only an explicit `false` stops;
+    // `undefined` (unknown profile layout) keeps scheduling.
+    shouldStop: () => createBundleEnabledProbe({})() === false,
     // A skipped occurrence is recorded, so a gap on the board has an explanation
     // instead of looking like nothing ever happened.
     onSkipped: async (task, info) => {

@@ -119,9 +119,11 @@ export interface SchedulerOptions {
     isReady?: () => unknown;
     /**
      * Whether this scheduler should stand down for good (for example, because
-     * the plugin was disabled in the profile). `true` stops the timer and
-     * releases the owner lease on the next tick; `undefined` means "cannot
-     * tell" and keeps running, so an unknown host never stops scheduling.
+     * the plugin was disabled in the profile).
+     *
+     * Contract: `true` means STOP (caller negates an "is enabled" probe).
+     * `false` and `undefined` both keep running, so an unknown host never stops
+     * scheduling on a guess.
      */
     shouldStop?: () => unknown;
 }
