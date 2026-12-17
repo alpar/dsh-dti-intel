@@ -64,11 +64,12 @@ Release 页是对外可见、长期留档的东西，所以只有它需要独立
 
    ~~~bash
    node "$S" qa
-   # 用 subagent 启动独立子 agent，第一步调用 skill({ name: "dti-release-qa" })
+   # 用 subagent 启动独立子 agent；任务说明照抄 docs/release-qa.md 的《委派提示词模板》
+   # 第一步调用 skill({ name: "dti-release-qa" })
    node "$S" qa-record .tmp/release-qa/<commit>.md
    ~~~
 
-   只有 `PASS`（或用户明确接受的 `CONDITIONAL PASS`）才能继续；`BLOCK` 停下修复后重跑。
+   模板含必读入口材料与临时 DSH_HOME/凭据边界，不能只给六项输入。只有 `PASS`（或用户明确接受的 `CONDITIONAL PASS`）才能继续；`BLOCK` 停下修复后重跑。
 4. **确认要发，才建页**：
 
    ~~~bash

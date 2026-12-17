@@ -361,7 +361,7 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 | 打 tag、升小版本 | 不需要 | CI 通过 → 打 tag → 推送 |
 | 发 GitHub Release | **必须** | 独立子 agent 质检 → `PASS` → 才可 `gh release create` |
 
-发 Release 前，主会话用 `subagent` 启动独立子 agent：先让它调用 `skill({ name: "dti-release-qa" })` 加载 `.dsh/skills/dti-release-qa/SKILL.md`，按该 skill 跑完一轮并返回六段报告。只有 `PASS` 才能继续；`CONDITIONAL PASS` 须经用户明确接受；`BLOCK` 必须修完重跑。主会话不得跳过或自己代跑。
+发 Release 前，主会话用 `subagent` 启动独立子 agent：任务说明必须照抄 [docs/release-qa.md](docs/release-qa.md) 的《委派提示词模板》，含必读入口材料与临时 DSH_HOME/凭据边界，不能只给六项输入；先让它调用 `skill({ name: "dti-release-qa" })`，按该 skill 跑完一轮并返回六段报告。只有 `PASS` 才能继续；`CONDITIONAL PASS` 须经用户明确接受；`BLOCK` 必须修完重跑。主会话不得跳过或自己代跑。
 
 - 准备输入：`node scripts/release-flow.mjs qa`。
 - 回执：把报告原样写到 `.tmp/release-qa/<commit>.md`，跑 `node scripts/release-flow.mjs qa-record <报告>`。
