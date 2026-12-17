@@ -134,6 +134,26 @@ test('every automation tool has a render function', () => {
   }
 })
 
+test('own scheduler is registered through ctx.effect and stops when disposed', () => {
+  const ctx = fakeCtx()
+  const logs = []
+  ctx.logger = {
+    info: line => logs.push(String(line)),
+    warn: line => logs.push(String(line)),
+    error: line => logs.push(String(line)),
+    debug: line => logs.push(String(line)),
+  }
+  const effects = []
+  ctx.effect = (fn, label) => { effects.push({ label, cleanup: fn() }) }
+  apply(ctx, { ...config, useOwnScheduler: true })
+  const schedulerEffect = effects.find(entry => entry.label === 'dti-scheduler')
+  assert.ok(schedulerEffect, 'scheduler.start must be registered through ctx.effect')
+  assert.ok(logs.some(line => line.includes('scheduler_started')))
+  assert.equal(typeof schedulerEffect.cleanup, 'function')
+  schedulerEffect.cleanup()
+  assert.ok(logs.some(line => line.includes('scheduler_stopped')))
+})
+
 test('storagesDir reads the legacy DDI_ name, not the same DTI_ name twice', async () => {
   const { storagesDir } = await import('../lib/automation/storage/json-domain.js')
   // The bug this guards: `env.DTI_STORAGE_DIR || env.DTI_STORAGE_DIR` — the same

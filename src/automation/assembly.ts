@@ -500,7 +500,14 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     },
   })
   try { ctx.dtiScheduler = scheduler } catch { /* host ctx may be read-only */ }
-  if (resolved.useOwnScheduler === true) scheduler.start({ intervalMs: resolved.schedulerIntervalMs })
+  if (resolved.useOwnScheduler === true) {
+    const startScheduler = (): (() => void) => {
+      scheduler.start({ intervalMs: resolved.schedulerIntervalMs })
+      return () => { scheduler.stop() }
+    }
+    if (typeof ctx.effect === 'function') ctx.effect(startScheduler, 'dti-scheduler')
+    else startScheduler()
+  }
 
   return {
     importLegacyTasks: () => store.importLegacy(),

@@ -53,6 +53,25 @@ test('escapes markup instead of emitting it into the newspaper', () => {
   assert.equal(html.includes('<script>'), false)
 })
 
+test('escapes HTML in the masthead title and edition line', () => {
+  const markdown = [
+    '## 📰 行业情报 <img src=x onerror=alert(1)> 2026-12-17',
+    '> 2026-12-17 · <script>alert(1)</script>',
+    '',
+    '### 1. 🏭 条目',
+    '正文',
+  ].join('\n')
+  const html = renderNewspaperHtml({ markdown })
+  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'))
+  assert.equal(html.includes('<img'), false)
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
+  assert.equal(html.includes('<script>'), false)
+
+  const counted = renderNewspaperHtml({ markdown, issue: '012' })
+  assert.equal(counted.includes('<script>'), false)
+  assert.ok(counted.includes('&lt;script&gt;'))
+})
+
 test('a flat daily list is grouped into front-page columns by category emoji', () => {
   const flat = [
     '## 📰 数字孪生日报 2026-12-12',

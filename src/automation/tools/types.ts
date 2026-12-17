@@ -32,6 +32,8 @@ export interface PluginContext {
   logger?: PluginLoggerLike
   get?: (name: string) => unknown
   on?: (event: string, handler: (payload: unknown) => void) => unknown
+  /** Register a cleanup callback; called when the plugin scope is disposed. */
+  effect?: (fn: () => unknown, label?: string) => unknown
   dtiScheduler?: unknown
 }
 
@@ -92,4 +94,3 @@ export interface ToolDeps {
 export const renderJson = (_args: unknown, value: unknown): Array<{ type: string; text: string }> => [
   { type: 'text', text: JSON.stringify(value, null, 2) as string },
 ]
-
