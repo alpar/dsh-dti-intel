@@ -389,7 +389,7 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 
 用户说「推送」「打 tag」时就停在打标签，连判断都不用做。
 
-本插件未发布到 npm，靠路径安装。
+**本插件不发布到 npm**，靠路径安装（`dsh plugin --profile <name> add <绝对路径>`）。所有发布动作都围绕 git tag 与 GitHub Release，见 [RELEASING.md](RELEASING.md)。
 
 ---
 
