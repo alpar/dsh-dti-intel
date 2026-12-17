@@ -1,8 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { createBundleEnabledProbe, enabledBundlesOf, ownPackageName, profileDirOf } from '../lib/automation/scheduling/bundle-probe.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const manifest = bundles => JSON.stringify({ name: 'profile', dsh: { profile: { bundles } } })
 
@@ -67,4 +71,26 @@ test('an explicit DSH_PROFILE_DIR wins over every guess', () => {
 
 test('this package reads its own name, so the probe cannot check a stale literal', () => {
   assert.equal(ownPackageName(), '@alpar/dsh-dti-intel')
+})
+
+// The seam that shipped broken: each half was unit-tested against a
+// hand-written boolean, so a probe whose `true` meant ENABLED could be wired to
+// a gate whose `true` meant STOP and every test stayed green. These two read the
+// real wiring and the real probe contract, so that inversion now fails.
+test('assembly wires the probe with the polarity the probe documents', () => {
+  const source = readFileSync(join(ROOT, 'src', 'automation', 'assembly.ts'), 'utf8')
+  const wiring = /shouldStop:\s*\(\)\s*=>\s*createBundleEnabledProbe\([^)]*\)\(\)\s*===\s*(true|false)/.exec(source)
+  assert.ok(wiring !== null, 'assembly must wire createBundleEnabledProbe into shouldStop')
+  assert.equal(wiring[1], 'false', 'stop only when the probe reports NOT enabled')
+})
+
+test('the probe answers true for an enabled bundle and false for a disabled one', () => {
+  const withBundles = bundles => createBundleEnabledProbe({
+    packageName: '@alpar/dsh-dti-intel',
+    profileDir: '/p',
+    exists: () => true,
+    readFile: () => manifest(bundles),
+  })
+  assert.equal(withBundles(['@alpar/dsh-dti-intel'])(), true, 'listed means enabled')
+  assert.equal(withBundles([])(), false, 'unlisted means disabled')
 })
