@@ -263,11 +263,52 @@ function commandPublish() {
     run('gh', ['pr', 'create', '--fill', '--base', base])
   }
 
-  // CI settles here, before anyone decides to merge. A separate `merge` keeps the
-  // decision explicit, and its own wait covers a run re-triggered by a new push.
-  waitForCi(branch)
-  process.stdout.write('\nCI passed. Merge with: node scripts/release-flow.mjs merge\n')
+  // Hand the wait to GitHub instead of blocking this session on CI. The PR is
+  // queued for auto-merge, GitHub merges it when the required checks pass, and
+  // nothing here has to stay alive while that happens.
+  enableAutoMerge(branch)
+}
+
+/**
+ * Queue the pull request for GitHub's auto-merge.
+ *
+ * The alternative — `waitForCi` here — pinned the agent to a blocking call for
+ * the whole CI duration. Auto-merge moves that wait to GitHub: the PR merges
+ * itself the moment the required checks turn green, and a failed check simply
+ * leaves it open for a follow-up push.
+ */
+function enableAutoMerge(branch) {
+  const pr = readPr(branch)
+  if (pr.autoMergeRequest !== undefined && pr.autoMergeRequest !== null) {
+    step(`auto-merge already enabled on #${pr.number}`)
+    return
+  }
+  step(`enabling auto-merge on #${pr.number}`)
+  // `--merge` keeps a merge commit: this branch carries semantically distinct
+  // commits and flattening them loses the order that explains the version bump.
+  // Branch deletion is a repository setting (`delete_branch_on_merge`), not this
+  // command's job: GitHub removes the head branch the moment it merges.
+  const code = tryRun('gh', ['pr', 'merge', String(pr.number), '--merge', '--auto'])
+  if (code !== 0) {
+    fail('could not enable auto-merge on #' + pr.number,
+      'check that the repository allows auto-merge, or merge manually: node scripts/release-flow.mjs merge')
+  }
+  process.stdout.write('\nAuto-merge queued: GitHub will merge this PR when the required checks pass.\n')
+  process.stdout.write('Nothing to wait for here. Check later with: node scripts/release-flow.mjs merge\n')
   process.stdout.write('(A GitHub Release page additionally needs the QA gate: node scripts/release-flow.mjs qa)\n')
+}
+
+/** The open pull request's merge-related state, or a failure naming the branch. */
+function readPr(branch) {
+  let raw
+  try {
+    raw = capture('gh', ['pr', 'view', branch, '--json', 'number,title,state,mergeable,mergeStateStatus,autoMergeRequest'])
+  } catch {
+    fail('no pull request for ' + branch, 'run: node scripts/release-flow.mjs publish')
+  }
+  const info = JSON.parse(raw)
+  if (info.state !== 'OPEN') fail(`pull request is ${info.state}, not OPEN`, 'nothing to wait for')
+  return info
 }
 
 /**
@@ -383,39 +424,99 @@ function commandQaRecord(file, acceptedConditional) {
 }
 
 
+/**
+ * Report where this branch's pull request stands, without blocking on CI.
+ *
+ * `publish` hands the wait to GitHub's auto-merge, so there is nothing to hold
+ * here: this command answers "merged yet?", and when the answer is no it says
+ * why (queued, checks failing, conflict) instead of sleeping in a loop.
+ */
 function commandMerge() {
   requireGh()
   const branch = currentBranch()
   const base = baseBranch()
   if (branch === base) fail(`already on ${base}`, 'checkout the feature branch first')
 
-  step('checking mergeability')
-  const raw = capture('gh', ['pr', 'view', branch, '--json', 'number,mergeable,mergeStateStatus,state'])
-  const info = JSON.parse(raw)
-  if (info.state !== 'OPEN') fail(`pull request is ${info.state}, not OPEN`, 'nothing to merge')
-  if (info.mergeable !== 'MERGEABLE') {
-    fail(`pull request is not mergeable (${info.mergeable} / ${info.mergeStateStatus})`,
-      'resolve the conflict or fix the failing check, then re-run')
+  let info
+  try {
+    info = JSON.parse(capture('gh', ['pr', 'view', branch, '--json', 'number,state,mergeable,mergeStateStatus,autoMergeRequest,statusCheckRollup']))
+  } catch {
+    fail('no pull request for ' + branch, 'run: node scripts/release-flow.mjs publish')
   }
 
-  step(`waiting for CI on #${info.number}`)
-  waitForCi(branch)
-  // No QA gate here: CI is the bar for a merge. A GitHub Release is the only
-  // event that needs the independent dti-release-qa review (see `release`).
+  if (info.state === 'MERGED') {
+    step(`#${info.number} is already merged`)
+    step(`verifying ${base} after the merge`)
+    run('git', ['checkout', base])
+    run('git', ['pull', '--ff-only'])
+    requireCleanTree(`verifying ${base}`)
+    return commandVerify()
+  }
+  if (info.state !== 'OPEN') fail(`pull request is ${info.state}, not OPEN`, 'nothing to merge')
 
-  step(`merging #${info.number} into ${base}`)
-  // A merge commit, not a squash: this branch has semantically distinct commits
-  // (the change, then the version bump) and flattening them loses the order that
-  // documents why the version came after the verification.
-  run('gh', ['pr', 'merge', String(info.number), '--merge', '--delete-branch=false'])
+  const checks = Array.isArray(info.statusCheckRollup) ? info.statusCheckRollup : []
+  const failing = checks.filter(check => check.conclusion !== null && !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(String(check.conclusion)))
+  if (failing.length > 0) {
+    fail('CI is not green on #' + info.number,
+      'run: gh pr checks ' + info.number)
+  }
 
-  step(`verifying ${base} after the merge`)
-  run('git', ['checkout', base])
-  run('git', ['pull', '--ff-only'])
-  requireCleanTree(`verifying ${base}`)
-  commandVerify()
+  if (info.autoMergeRequest !== undefined && info.autoMergeRequest !== null) {
+    step(`#${info.number} is queued for auto-merge; GitHub merges it when the checks pass`)
+    process.stdout.write('state: ' + (info.mergeStateStatus || 'unknown') + '\n')
+    process.stdout.write('nothing to wait for here; re-run this command later to confirm\n')
+    return
+  }
+
+  // No auto-merge queued: enable it rather than merging right now, so the same
+  // "GitHub owns the wait" rule holds even when publish ran an older build.
+  if (info.mergeable !== 'MERGEABLE') {
+    fail(`pull request is not mergeable (${info.mergeable} / ${info.mergeStateStatus})`,
+      'resolve the conflict, then re-run')
+  }
+  enableAutoMerge(branch)
 }
 
+/**
+ * Delete one merged branch locally and on the remote.
+ *
+ * Deliberately refuses when the branch still has commits `main` does not: a
+ * merged-looking branch is not the same as a contained one, and deleting the
+ * wrong side of that distinction loses work.
+ */
+function pruneBranch(branch) {
+  const base = baseBranch()
+  if (branch === base) return
+  let ahead = '0'
+  try { ahead = capture('git', ['rev-list', '--count', base + '..' + branch]) } catch { return }
+  if (ahead !== '0') {
+    process.stdout.write('skip ' + branch + ': ' + ahead + ' commit(s) not in ' + base + '\n')
+    return
+  }
+  tryRun('git', ['branch', '-D', branch])
+  tryRun('git', ['push', 'origin', '--delete', branch])
+}
+
+/** Sweep every branch already contained in the base branch. */
+function commandPrune() {
+  requireGh()
+  const base = baseBranch()
+  const current = currentBranch()
+  step(`pruning branches already in ${base}`)
+
+  const local = capture('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])
+    .split('\n').map(name => name.trim()).filter(name => name.length > 0 && name !== base && name !== current)
+  for (const branch of local) pruneBranch(branch)
+
+  const remote = capture('git', ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin'])
+    .split('\n').map(name => name.trim().replace(/^origin\//, ''))
+    .filter(name => name.length > 0 && name !== 'HEAD' && name !== base)
+  for (const branch of remote) {
+    if (!local.includes(branch)) pruneBranch(branch)
+  }
+
+  step('prune done')
+}
 /** The newest run id for a branch, or undefined when CI never triggered. */
 function latestRunId(branch) {
   try {
@@ -441,6 +542,7 @@ function main() {
       '                   (only needed before a GitHub Release; tags need CI alone)',
       '                   (--accepted-conditional only after the user accepts it)',
       '  merge            wait for CI to pass, merge, then verify the base branch',
+      '  prune            delete every branch already merged into the base branch',
       '',
       'Exit codes: 0 success, 1 a step failed (the "next:" line says what to do).',
       '',
@@ -453,6 +555,7 @@ function main() {
   if (command === 'qa') return commandQa()
   if (command === 'qa-record') return commandQaRecord(argument, process.argv.includes('--accepted-conditional'))
   if (command === 'merge') return commandMerge()
+  if (command === 'prune') return commandPrune()
   fail(`unknown command: ${command}`, 'run without arguments to see the usage')
 }
 
