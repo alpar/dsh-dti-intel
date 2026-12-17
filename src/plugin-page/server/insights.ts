@@ -2,7 +2,7 @@
  * Board insights: run heatmap, run health and alerts. Every number derives
  * from real run records; days with no record are zero, never interpolated.
  */
-import { canonRuns, type CanonRun } from './run-model.js'
+import { canonRuns, localDateKey, type CanonRun } from './run-model.js'
 import { runStateOf } from './runs.js'
 
 export interface HeatmapOptions {
@@ -20,14 +20,12 @@ export interface HeatmapCell {
   total: number
   success: number
   failed: number
-  errors: number
 }
 
 export interface HeatmapTotals {
   total: number
   success: number
   failed: number
-  errors: number
 }
 
 export interface HealthTask {
@@ -220,18 +218,24 @@ export function buildHeatmap(runs: unknown, options: HeatmapOptions = {}): Heatm
     // Filtering here (not in the caller) keeps the zero-fill window identical
     // whether or not a task is selected.
     if (taskId && String(run?.taskId || '') !== taskId) continue
-    const date = String(run?.startedAt || '').slice(0, 10)
+    // A skipped occurrence never ran: it is scheduling accounting (the previous
+    // run still held the task), not a run the calendar should count. Same rule
+    // as the runs list and its chips, so the two pages cannot disagree.
+    if (runStateOf(run).status === 'skipped_overlap') continue
+    const date = localDateKey(run?.startedAt)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
-    const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
+    const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0 }
     bucket.total += 1
     if (run.status === 'succeeded') bucket.success += 1
+    // A real failure only. A canceled or skipped run is not an error: painting
+    // those red would mark a day the reader stopped on purpose as a failure,
+    // and the list chip's wider "failed" bucket is a filter, not a verdict.
     else if (run.status === 'failed') bucket.failed += 1
-    bucket.errors += Number(run.errorCount) || 0
     byDate.set(date, bucket)
   }
   for (let day = new Date(start); day.getTime() <= stop.getTime(); day.setDate(day.getDate() + 1)) {
     const date = day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate())
-    const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0, errors: 0 }
+    const bucket = byDate.get(date) || { total: 0, success: 0, failed: 0 }
     cells.push({ date, weekday: day.getDay(), future: day.getTime() > end.getTime(), ...bucket })
   }
   return cells
@@ -244,9 +248,8 @@ export function summarizeHeatmap(cells: unknown): HeatmapTotals {
     acc.total += Number(cell.total) || 0
     acc.success += Number(cell.success) || 0
     acc.failed += Number(cell.failed) || 0
-    acc.errors += Number(cell.errors) || 0
     return acc
-  }, { total: 0, success: 0, failed: 0, errors: 0 })
+  }, { total: 0, success: 0, failed: 0 })
 }
 
 /**

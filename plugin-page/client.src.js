@@ -1374,8 +1374,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-heat-l3 { background: var(--dti-heat-3); }
     .dti-heat-l4 { background: var(--dti-heat-4); }
     .dti-heat-fail { box-shadow: inset 0 0 0 1.5px var(--dti-err); }
-    /* Days after today: keep the year's shape without pretending they are quiet. */
-    .dti-heat-future { background: transparent; box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 28%, transparent); }
+    /* Days after today: keep the year's shape without pretending they are quiet.
+       A 4% tint keeps the tail visible while staying clearly lighter than the
+       10% empty-day rung, which marks a day that passed with no runs — the two
+       must be tellable apart at a glance. */
+    .dti-heat-future { background: color-mix(in srgb, var(--dti-text) 4%, var(--dti-card)); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--dti-border) 22%, transparent); }
     /* Hovering a day draws a dark frame around the point (kept outside the cell
        so a failed day's red inset ring still shows). */
     .dti-heat-cell:hover { outline: 1.5px solid var(--dti-text); outline-offset: 1px; }

@@ -39,3 +39,19 @@ export function canonRuns(runs: unknown): CanonRun[] {
     status: normalizeRunStatus((run as RunLike | null | undefined)?.status),
   }))
 }
+
+/**
+ * Calendar day of a run in the reader's own zone.
+ *
+ * Run records store `startedAt` as `toISOString()` (UTC). Slicing the first ten
+ * characters therefore buckets a 06:00 Beijing run under the previous day, so
+ * every early-morning run fell out of "today" and the calendar looked empty
+ * while the records were there. Parse first, then read the local day.
+ */
+export function localDateKey(value: unknown): string {
+  const at = Date.parse(String(value ?? ''))
+  if (!Number.isFinite(at)) return ''
+  const day = new Date(at)
+  const pad2 = (n: number): string => (n < 10 ? '0' : '') + n
+  return day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate())
+}

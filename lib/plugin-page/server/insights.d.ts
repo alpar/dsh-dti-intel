@@ -12,13 +12,11 @@ export interface HeatmapCell {
     total: number;
     success: number;
     failed: number;
-    errors: number;
 }
 export interface HeatmapTotals {
     total: number;
     success: number;
     failed: number;
-    errors: number;
 }
 export interface HealthTask {
     id?: unknown;

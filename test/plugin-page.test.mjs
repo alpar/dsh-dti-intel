@@ -394,7 +394,10 @@ test('the heatmap endpoint aggregates real runs per day', async () => {
     assert.equal(today.total, 2)
     assert.equal(today.success, 1)
     assert.equal(today.failed, 1)
-    assert.equal(today.errors, 3)
+    // The endpoint serves run/success/failure per day only; tool error counts
+    // belong to the run rows, not the calendar.
+    assert.equal('errors' in today, false)
+    assert.equal('errors' in res.body.summary, false)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

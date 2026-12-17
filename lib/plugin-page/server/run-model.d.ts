@@ -32,3 +32,12 @@ export type CanonRun = RunLike & {
 };
 /** Canonicalize status on incoming run rows so aliases never split a bucket. */
 export declare function canonRuns(runs: unknown): CanonRun[];
+/**
+ * Calendar day of a run in the reader's own zone.
+ *
+ * Run records store `startedAt` as `toISOString()` (UTC). Slicing the first ten
+ * characters therefore buckets a 06:00 Beijing run under the previous day, so
+ * every early-morning run fell out of "today" and the calendar looked empty
+ * while the records were there. Parse first, then read the local day.
+ */
+export declare function localDateKey(value: unknown): string;
