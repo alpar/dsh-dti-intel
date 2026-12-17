@@ -28,6 +28,8 @@ export interface PluginContext {
     logger?: PluginLoggerLike;
     get?: (name: string) => unknown;
     on?: (event: string, handler: (payload: unknown) => void) => unknown;
+    /** Register a cleanup callback; called when the plugin scope is disposed. */
+    effect?: (fn: () => unknown, label?: string) => unknown;
     dtiScheduler?: unknown;
 }
 /** Resolved plugin config handed to `apply`; schema defaults fill the rest. */

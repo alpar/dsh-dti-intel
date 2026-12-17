@@ -262,13 +262,13 @@ function withIssue(line: string, issue: string): string {
 /** A self-contained newspaper front page for one report. */
 export function renderNewspaperHtml({ title, markdown, date, issue }: NewspaperInput = {}): string {
   const doc = parseNewspaper(markdown)
-  const masthead = doc.title || escapeHtml(title || date || '新闻报纸')
+  const masthead = escapeHtml(doc.title || title || date || '新闻报纸')
   // A caller that knows the issue count owns the number; the markdown only
   // supplies the rest of the line. Without a count the authored line stands.
   const counted = String(issue ?? '').trim()
   const edition = counted.length > 0
     ? escapeHtml(withIssue(doc.meta || String(date || ''), counted))
-    : (doc.meta || escapeHtml(date || ''))
+    : escapeHtml(doc.meta || date || '')
   const columns = doc.sections.map(section => {
     const intro = section.body.map(paragraph => '<p class="section-note">' + inline(paragraph) + '</p>').join('')
     const stories = section.articles.map(article => {

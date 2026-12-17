@@ -363,6 +363,59 @@ test('start is idempotent and stop clears the timer', () => {
   assert.equal(stopped.ticking, false)
 })
 
+test('shouldStop stands the scheduler down on the first tick after disable', async () => {
+  // A preset-scope fiber survives the plugin manager's enable switch, so the
+  // timer it started would otherwise renew the owner lease forever behind a
+  // removed UI row. The probe runs before anything is claimed.
+  let disabled = false
+  const released = []
+  const { entries, log } = captureLog()
+  const ownership = {
+    ownerId: 'owner-1',
+    acquire: async () => true,
+    renew: async () => true,
+    release: async () => { released.push(Date.now()) },
+  }
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [{ id: 't1', title: 'x', trigger, lastFiredAt: LAST_FIRED }],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    log,
+    now: fixedNow,
+    ownership,
+    runTask: async () => ({ runId: 'run-1' }),
+    shouldStop: () => disabled,
+  })
+  scheduler.start({ intervalMs: 1_000_000 })
+
+  const active = await scheduler.tick()
+  assert.equal(active.skipped, false, 'an enabled plugin keeps ticking')
+
+  disabled = true
+  const summary = await scheduler.tick()
+  assert.equal(summary.skipped, true)
+  assert.equal(summary.reason, 'disabled')
+  assert.equal(released.length, 1, 'standing down must release the owner lease')
+  assert.equal(entries.filter(entry => entry.message === 'scheduler_stopped_disabled').length, 1)
+  assert.equal(scheduler.status().ownerActive, false)
+})
+
+test('a probe that cannot tell keeps the scheduler running', async () => {
+  const scheduler = createScheduler({
+    mode: MODE_OWN,
+    listTasks: async () => [],
+    listCarriers: async () => [],
+    nextFireAt,
+    isDue,
+    now: fixedNow,
+    shouldStop: () => undefined,
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.skipped, false, 'unknown must not be read as disabled')
+})
+
 test('own mode skips a due task already owned by another execution surface', async () => {
   const { entries, log } = captureLog()
   let runCalls = 0

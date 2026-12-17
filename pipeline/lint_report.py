@@ -34,6 +34,23 @@ _FALLBACK = {
     "emoji": {"classRe": r"([🏭🤖🌍🔗])(?:\ufe0f)?"},
 }
 
+# Contract keys this linter deliberately does NOT embed, and why. Declared here
+# rather than left implicit: the fallback is a partial copy of the JSON by
+# design (it must run inside a task workspace where the package root is
+# unreachable), and an undeclared gap is indistinguishable from a field that
+# was added to the JSON and forgotten here. The guard test
+# `test/report-contract-parity.test.mjs` fails when a JSON key is in neither
+# `_FALLBACK` nor this list, so adding a contract field forces a decision.
+_FALLBACK_ABSENT = {
+    "$comment": "prose for humans reading the JSON",
+    "version": "schema version, not a lint rule",
+    "title.emoji": "rendered by the report pipeline, not linted here",
+    "title.allowedLeadingEmoji": "writer guidance, enforced by the report gate",
+    "lead.prefixes": "source list for lead.lineRe, which IS embedded",
+    "sections.labels": "writer guidance for section naming",
+    "secondary.影响": "writer guidance, not a lint rule",
+    "secondary.旁注": "writer guidance, not a lint rule",
+}
 
 def _contract_candidates():
     """Where the shared contract may live, most explicit first."""

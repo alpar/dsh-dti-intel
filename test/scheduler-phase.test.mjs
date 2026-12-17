@@ -38,7 +38,7 @@ test('tick() is a gate-and-sequence, with the phases named behind it', () => {
   const body = functionBody(text, 'tick')
   const lines = body.split('\n').length
   assert.ok(lines <= 40, `tick() is ${lines} lines; it must stay a thin sequence`)
-  for (const phase of ['enterOwnership(', 'makeTickSummary(', 'evaluateTask(', 'fireDueTask(', 'finishTick(']) {
+  for (const phase of ['enterDisabledGate(', 'enterOwnership(', 'makeTickSummary(', 'evaluateTask(', 'fireDueTask(', 'finishTick(']) {
     assert.ok(body.includes(phase), `tick() must call ${phase}`)
   }
   // The re-entrancy guard must be read before the ownership gate and before the
