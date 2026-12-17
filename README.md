@@ -82,6 +82,8 @@ npm run rubric
 dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 ~~~
 
+**本插件不发布到 npm**，只能按上面的路径方式安装。
+
 安装目标必须是含 dsh-web-app / agentPresets 服务的 profile（如 web、desktop）。只有 dsh-base 的空 profile 会让七颗 preset 停在 pending。
 
 重启 DSH 后，在预设选择器中选择「情报专家」（Intelligence Expert）。
@@ -190,13 +192,13 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ## 质量检查
 
 ~~~bash
-npm test           # 751 项测试
+npm test           # 836 项测试
 npm run check:compat   # 8 项宿主契约断言
 npm run check:pack     # 发布包完整性
 ~~~
 
 `check:compat` 覆盖配置 `.volatile()` 标记、卡片槽位名、包名对齐、密钥不回显等宿主契约。
-`check:pack` 断言发布包含 16 项必需文件、0 项违禁内容。
+`check:pack` 断言发布包含 19 项必需文件、0 项违禁内容。
 
 按 [CONTRIBUTING.md](CONTRIBUTING.md) 第 11 节走 `dti-release`：合并 PR 与打 tag 只需 CI 通过；只有**发 GitHub Release** 前才用 `subagent` 启动独立子 agent，按 `dti-release-qa` skill 完成一轮质检并拿到 `PASS`。
 
