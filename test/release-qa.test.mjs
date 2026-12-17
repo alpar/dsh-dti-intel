@@ -5,7 +5,7 @@ import { readFileSync, rmSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { parseQaReport, qaReceiptAllowsMerge } from '../scripts/release-flow.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -87,6 +87,38 @@ test('release docs keep the three-action QA boundary table stable', async () => 
   assert.match(releasing, /^\| 打 tag \/ 升小版本 \|.*\| 不需要 \| CI 通过 → tag 推送 \|$/m)
   assert.match(releasing, /^\| \*\*发 GitHub Release\*\* \|.*\| \*\*必须\*\* \| .*`gh release create` \|$/m)
   assert.ok(releasing.includes('`merge` 只等 CI，不校验任何 QA 回执'))
+})
+
+test('QA prompts carry the reading list, environment boundary and real previous-tag scope', async () => {
+  const qaSkill = await readFile(QA_SKILL, 'utf8')
+  for (const token of ['必读材料', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'docs/release-qa.md', 'docs/layout.md', '临时 DSH_HOME', '不打印 secret', 'Node 20']) {
+    assert.ok(qaSkill.includes(token), 'dti-release-qa skill missing: ' + token)
+  }
+  assert.equal(qaSkill.includes('默认 `true`（own 模式）'), false, 'stale v1.7 compatibility wording must go')
+  assert.equal(qaSkill.includes('只重写 `runs.jsonl` 旧文件'), false, 'retired backfill wording must go')
+
+  const docs = await readFile(join(ROOT, 'docs/release-qa.md'), 'utf8')
+  for (const token of ['委派提示词模板', '必读材料', '临时 DSH_HOME', 'NOT RUN']) {
+    assert.ok(docs.includes(token), 'docs/release-qa.md missing: ' + token)
+  }
+  const releaseSkill = await readFile(RELEASE_SKILL, 'utf8')
+  assert.ok(releaseSkill.includes('docs/release-qa.md'))
+  assert.equal(releaseSkill.includes('QA 闸门只在 `merge` 前触发'), false, 'QA only guards GitHub Release')
+
+  const described = execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: ROOT, encoding: 'utf8' }).trim()
+  let expectedBase = described
+  const exact = spawnSync('git', ['describe', '--tags', '--exact-match', 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
+  if (exact.status === 0) {
+    expectedBase = execFileSync('git', ['describe', '--tags', '--abbrev=0', 'HEAD^'], { cwd: ROOT, encoding: 'utf8' }).trim()
+  }
+
+  const output = execFileSync(process.execPath, [SCRIPT, 'qa'], { cwd: ROOT, encoding: 'utf8' })
+  for (const token of ['AGENTS.md', 'docs/release-qa.md', '临时 DSH_HOME', '不打印 secret', expectedBase + '..HEAD']) {
+    assert.ok(output.includes(token), 'release-flow qa output missing: ' + token)
+  }
+  if (exact.status === 0) {
+    assert.equal(output.includes('变更范围：' + described + '..HEAD'), false, 'tagged HEAD must not produce an empty scope')
+  }
 })
 
 test('parseQaReport accepts the six-section contract and rejects missing sections', () => {

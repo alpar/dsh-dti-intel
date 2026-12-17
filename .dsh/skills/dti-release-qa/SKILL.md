@@ -31,14 +31,33 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
 
 ## 二、输入
 
-开始前必须确认四项，缺失就问，不要猜：
+开始前必须确认下面这些输入；缺项先向主会话要，不要猜：
 
 | 输入 | 来源 | 缺失时 |
 |---|---|---|
+| 仓库 / 分支 / commit | 主会话任务说明；`git rev-parse HEAD` 核对 | 缺失就问，禁止自行换 commit |
 | 目标版本 | `package.json` 的 `version` | 直接读取，禁止从 CHANGELOG 推断 |
 | 发布渠道 | 用户告知（本仓库不发 npm，随宿主路径安装） | 按路径安装处理并注明假设 |
 | 宿主版本 | 用户告知 DSH / Cordis 版本 | 记为 `unknown`，降级为 CONDITIONAL |
 | 变更范围 | `git log --oneline <上个 tag>..HEAD` + `git diff --stat` | 读 tag 列表自动推算 |
+
+### 必读材料（先读后做，不能只 grep）
+
+1. `AGENTS.md`、`README.md`、`CONTRIBUTING.md` 第 4 / 8 / 9 / 10 节。
+2. `docs/release-qa.md`、`docs/layout.md`，以及相关 `docs/` 规范（例如 `docs/deprecations.md`）。
+3. 本文第 1–7 节、`package.json`、`CHANGELOG.md` 顶部和 `README.md` 当前版本。
+4. 用 `git log --oneline <上个 tag>..HEAD` 与 `git diff --stat <上个 tag>..HEAD` 确认实际变更范围。
+
+这些文件就是 DTI 插件的基本材料。先读它们再跑命令；不要凭记忆或只 grep 片段下结论，也不要另造项目入口。
+
+### 执行环境与凭据边界
+
+- 不得修改业务代码、测试断言、配置默认值、版本号或 lockfile；不得 commit / tag / push，不得创建 Release。
+- 运行时冒烟用**临时 DSH_HOME**（如 `/tmp/dti-release-qa-<id>/home`）和临时 cwd；不读写用户的真实 `~/.dsh` profile / storage。
+- 需要真实模型凭据时，只能把既有凭据只读复制到隔离副本（权限不放开，绝不打印 secret）；拿不到就记 `NOT RUN`，不得冒充通过。
+- 浏览器检查用既有 playwright-core 与系统 Chrome，截图放 `/tmp` 并在报告给路径。
+- 启动的隔离宿主、job 与端口结束时必须终止并验证无残留；清理临时目录前保留证据摘要。
+- 本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果，并注明这是 CI 证据而非本地执行。
 
 ## 三、执行流程
 
@@ -103,16 +122,16 @@ npm pack --dry-run --json
 - 宿主无 `storageDomain` 时落到 JSON 域，不写工作区
 - 内存表模式可读写，不产生半写记录
 - 迁移注册表：全新安装不执行迁移；旧域升级执行一次且幂等
-- `backfill:runs` 只重写 `runs.jsonl` 旧文件，不更新 domain 表；核验数据时不要混用两个来源
+- `backfill:runs` 已于 1.8.0 退役：旧脚本路径只以非零码提示，不得读写 `runs.jsonl`；当前运行历史只在 storageDomain 的 `runs` 表
 
 **2.5 架构守卫（L2）**
 - `src` 无 `any`、无 `@ts-ignore` / `@ts-nocheck`
--- 单文件 ≤900 行；600+ 文件列观察项（`session-runner.ts`、`scheduler.ts`；`plugin-page/server/runs.ts` 599 行接近阈值）
+- 单文件 ≤900 行；600+ 文件列观察项（`session-runner.ts`、`scheduler.ts`；`plugin-page/server/runs.ts` 599 行接近阈值）
 - 依赖方向只向下；`src` 顶层目录与 `docs/layout.manifest.json` 一致
 
 **2.6 兼容退场（L2）**
-- `useOwnScheduler` 默认 `true`（own 模式），dual-write 只是显式回滚开关，不得描述为默认路径
-- `carrierId` 仅出现在声明的读取兼容位置，按弃用周期清理
+- 1.8.0 已移除 `useOwnScheduler`、`carrierId` 与 dual-write 比较分支（见 `docs/deprecations.md` 的审计）；`src` / `lib` 应为 0 命中，调度器只剩 own 模式
+- 发现文档仍写旧开关时，记 L3 文档漂移，不要把旧口径当实现检查
 
 ### Stage 3 · 运行时冒烟（L1）
 
@@ -145,7 +164,7 @@ npm pack --dry-run --json
 | C4 | 存储降级 | 无 `storageDomain` 启动 | L1 |
 | A1 | 零 `any` | 架构测试 | L2 |
 | A2 | 行数阈值 | 900 硬限 + 600+ 观察项 | L2 |
-| A3 | 兼容标记 | `useOwnScheduler` 默认 true / `carrierId` 范围 | L2 |
+| A3 | 兼容退场 | `src/lib` 无 `useOwnScheduler` / `carrierId` / dual-write；见 docs/deprecations.md | L2 |
 | R1 | 冒烟六步 | 真实宿主 | L1 |
 | D1 | 文档一致 | README 命令、截图、技能清单 | L3 |
 

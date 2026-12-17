@@ -54,7 +54,7 @@ node "$S" qa                 # 打印输入清单
 node "$S" qa-record .tmp/release-qa/<commit>.md
 ```
 
-1. 主会话用 `subagent` 工具启动一个**独立**子 agent（不复用实现者上下文），在任务说明里写明：仓库路径、分支与 commit SHA、目标版本（`package.json` 的 `version`）、发布渠道、宿主版本、变更范围（上一个 tag..HEAD）。要求它第一步调用 `skill({ name: "dti-release-qa" })`，按该 skill 的 Stage 0–3 跑完一轮并原样返回六段报告；不得修改业务代码。
+1. 主会话用 `subagent` 工具启动一个**独立**子 agent（不复用实现者上下文）。**照抄 `docs/release-qa.md` 的《委派提示词模板》**，填入仓库/分支/commit/目标版本/发布渠道/宿主版本/上一个 tag..HEAD，并明确要求：第一步调用 `skill({ name: "dti-release-qa" })`；先读 `AGENTS.md`、`README.md`、`CONTRIBUTING.md` 第 4/8/9/10 节、`docs/release-qa.md`、`docs/layout.md`；用临时 DSH_HOME 与临时 cwd，不读写真实 `~/.dsh` profile/storage，凭据不打印，临时宿主结束时 kill 并清理；不得修改业务代码。它按 Stage 0–3 跑完并原样返回六段报告。
 2. 子 agent 返回后，主会话把报告原样写到 `.tmp/release-qa/<commit>.md`，执行 `node scripts/release-flow.mjs qa-record <文件>`。记录前脚本会检查六段标题、基线 commit 是否为当前 HEAD 和结论。
 3. 结论处理：`PASS` 才可 `gh release create`；`BLOCK` 必须停下修复并重跑整轮（verify → commit → CI → QA）；`CONDITIONAL PASS` 必须把未覆盖项与风险讲给用户，取得明确接受后加 `--accepted-conditional` 记录。
 4. 任何新提交（修复、rebase、改版本号）都会让旧报告失效，必须对新 HEAD 重跑 QA。
@@ -119,6 +119,6 @@ cd <repo> && npm run hooks:install
 
 用户说「推送」「打 tag」时只打标签，连判断都不用做。
 
-QA 闸门只在 `merge` 前触发；打 tag、推送分支或开 GitHub Release 页都不触发。
+QA 闸门只在创建 GitHub Release 页前触发；合并 PR、打 tag、推送分支都不触发。
 
 手动做是四步：确认版本一致、`git tag -a`、`git push origin vX.Y.Z`、（判断且经用户确认后）`gh release create`。

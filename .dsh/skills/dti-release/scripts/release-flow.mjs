@@ -352,6 +352,15 @@ function commandQa() {
   try {
     lastTag = capture('git', ['describe', '--tags', '--abbrev=0'])
   } catch {}
+  // On a tagged HEAD this returns the tag itself, which makes `vX.Y.Z..HEAD`
+  // an empty range. Use the previous tag so the QA change scope is real.
+  let rangeBase = lastTag
+  try {
+    if (capture('git', ['describe', '--tags', '--exact-match', 'HEAD']).trim().length > 0) {
+      rangeBase = capture('git', ['describe', '--tags', '--abbrev=0', 'HEAD^']).trim()
+    }
+  } catch { /* shallow clone or first release: keep the last tag */ }
+  const scope = rangeBase ? rangeBase + '..HEAD' : 'git log / git diff --stat (no tag found)'
 
   step('GitHub Release QA gate (tag/push do NOT need this)')
   process.stdout.write([
@@ -359,16 +368,25 @@ function commandQa() {
     '',
     'Start a separate subagent (subagent tool); the main session must not run the QA itself.',
     '',
-    'Inputs to put in the subagent task:',
-    '  repo: ' + ROOT,
-    '  branch / commit: ' + branch + ' / ' + commit,
-    '  target version: ' + version,
-    '  release channel: <fill in>',
-    '  host version: <fill in>',
-    '  change scope: ' + (lastTag ? lastTag + '..HEAD' : 'git log / git diff --stat (no tag found)'),
+    '--- copy this whole prompt into the subagent task ---',
+    '你是独立的 dti-release-qa 子 agent，对这次 GitHub Release 做完整质检。',
+    '仓库：' + ROOT,
+    '分支：' + branch,
+    'commit：' + commit,
+    '目标版本：' + version,
+    '发布渠道：<fill in：GitHub Release（本插件不发 npm，按路径安装）>',
+    '宿主版本：<fill in：dsh --version / 契约版本>',
+    '变更范围：' + scope,
     '',
-    'Tell the subagent: first call skill({ name: "dti-release-qa" }), then follow that',
-    'skill end to end and return its six-section report verbatim. It must not modify code.',
+    '第一步必须调用 skill({ name: "dti-release-qa" })，按 Stage 0–3 全流程执行，原样返回六段报告。',
+    '开始前先读：AGENTS.md、README.md、CONTRIBUTING.md 第 4/8/9/10 节、docs/release-qa.md、docs/layout.md、docs/deprecations.md；不要只 grep。',
+    '边界：不得修改业务代码/测试/版本，不得 commit/tag/push/创建 Release。',
+    '运行时冒烟用临时 DSH_HOME 与临时 cwd，不读写真实 ~/.dsh profile/storage；凭据只在隔离副本内只读使用，不打印 secret。',
+    '临时宿主/job/端口结束时必须 kill 并清理；没有凭据或某项不可执行记 NOT RUN，不得冒充通过。',
+    '本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果并注明是 CI 证据。',
+    '--- end copied prompt ---',
+    '',
+    '完整模板与说明：docs/release-qa.md《委派提示词模板》。',
     '',
     'After the report comes back:',
     '  1. write it verbatim to .tmp/release-qa/' + commit + '.md',

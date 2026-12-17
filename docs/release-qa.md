@@ -14,10 +14,9 @@
 
 ## 发 Release 前怎么跑
 
-1. `node scripts/release-flow.mjs qa` 会打印当前分支、commit、版本和输入清单。
-2. 用 `subagent` 启动一个独立子 agent，在任务说明里写明：仓库路径、分支与 commit SHA、目标版本、发布渠道、宿主版本、变更范围（上一个 tag..HEAD）。
-3. 要求子 agent：**第一步调用 `skill({ name: "dti-release-qa" })`**，按该 skill 的 Stage 0–3 跑完整一轮，原样返回六段报告。它不得修改业务代码，也不得 commit / tag / push。
-4. 主会话把报告原样写到 `.tmp/release-qa/<commit>.md`，然后记录：
+1. `node scripts/release-flow.mjs qa` 会打印当前分支、commit、版本、变更范围和完整委派清单。
+2. 用 `subagent` 启动一个独立子 agent。**不能只写输入字段**：必须把下面的提示词模板整段给它，尤其点名必读材料与隔离环境边界。
+3. 主会话把报告原样写到 `.tmp/release-qa/<commit>.md`，然后记录：
 
    ```bash
    node scripts/release-flow.mjs qa-record .tmp/release-qa/<commit>.md
@@ -26,6 +25,34 @@
    ```
 
    `qa-record` 会检查六段标题、基线是否包含当前 HEAD、结论是否可放行；`BLOCK` 与未经用户接受的 `CONDITIONAL PASS` 会被拒绝。
+
+## 委派提示词模板（照抄并填尖括号）
+
+```text
+你是独立的 dti-release-qa 子 agent，对这次 GitHub Release 做完整质检。
+
+仓库：<repo>
+分支：<branch>
+commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
+目标版本：<package.json version>
+发布渠道：GitHub Release（本插件不发 npm，按路径安装）
+宿主版本：<dsh --version / 契约版本>
+变更范围：<上一 tag>..HEAD（<N> files，+<a> / -<b>）
+
+第一步必须调用 skill({ name: "dti-release-qa" })，按它的 Stage 0–3 与六段报告契约全流程执行，不得跳过。
+开始前先读这些项目入口材料：AGENTS.md、README.md、CONTRIBUTING.md 第 4/8/9/10 节、docs/release-qa.md、docs/layout.md、以及相关的 docs/deprecations.md 等；不要只 grep。
+边界：不得修改业务代码/测试/版本，不得 commit/tag/push/创建 Release。
+运行时冒烟必须用临时 DSH_HOME（/tmp/dti-release-qa-<id>/home）和临时 cwd，不读写真实 ~/.dsh 的 profile/storage；需要凭据时只能在隔离副本内只读使用，不打印 secret；挂起的隔离宿主、job 与端口结束时要 kill/stop 并验证无残留；清理临时目录前保留证据摘要。没有凭据或某项不可执行就写 NOT RUN，不得冒充通过。
+本机只有 Node 22 时，可引用同 commit 的 GitHub CI node20 job 结果，并注明是 CI 证据而非本地执行。
+请原样返回 dti-release-qa 的六段报告（结论、基线、门禁结果、问题清单、未覆盖项、放行条件），带命令和证据。
+```
+
+常见委派失败（不要重犯）：
+
+- **只给六个输入就开跑**：子 agent 不知道 DTI 是什么，会到处找入口。必须把上框架里的“必读材料”一起给全。
+- **让子 agent 自建无凭据的 DSH_HOME 后把 MISSING_CREDENTIAL 当产品失败**：隔离宿主可以自建，但成功链路需要凭据隔离副本，或如实记 `NOT RUN`。
+- **子 agent 自起宿主后不清理**：必须要求它报告 pid/端口/job 并在结束 kill，清理临时 DSH_HOME。
+- **把旧 tag 当变更范围**：若 `HEAD == 目标 tag`，应取“上一 tag..HEAD”，不要写 空范围。
 
 ## 判定
 
