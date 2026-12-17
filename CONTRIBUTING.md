@@ -352,14 +352,21 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 
 **CHANGELOG**：可见变更写进 `CHANGELOG.md` 顶部当前版本段。每个版本一段话，1–2 句说清改了什么，需要时点名文件、组件或字段；不写「问题 / 根因 / 验证」小节，不复述测试与截图过程。细节留给 git 与 PR。
 
-**发布**（维护者）：
+**发布**（维护者）：两个词分开，别混。
+
+「**推送、打 tag**」= 只打 Git 标签，做到这里就停：
 
 1. 确认 `package.json` 与 `CHANGELOG.md` 版本一致
 2. `git tag -a vX.Y.Z -m "..."` 并推送
-3. `gh release create vX.Y.Z --notes-file <notes>` 建 Release
-4. 主分支与开发分支快进到同一提交
+3. 主分支与开发分支快进到同一提交
 
-本插件未发布到 npm，靠路径安装，因此「发布」= Git 标签 + Release。
+「**发布、发版本**」= 打标签 + GitHub Release，在标签之上再对外开一个 Release 页：
+
+4. `gh release create vX.Y.Z --notes-file <notes>`
+
+用户说「推送」「打 tag」时就停在打标签；说「发布」「发版本」「发补丁版」「发 Release」时才建 Release 页。标签是仓库内的版本标记，Release 是对外可见的页面。
+
+本插件未发布到 npm，靠路径安装。
 
 ---
 
