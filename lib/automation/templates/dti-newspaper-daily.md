@@ -1,11 +1,11 @@
 ---
 id: dti-newspaper-daily
-version: 1
+version: 2
 title: 每日新闻报纸
 description: 每天采集、分析并生成分栏报纸版式的中文新闻日报 HTML
 category: newspaper
 cadence: daily
-time: "08:00"
+time: "18:30"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-newspaper.md

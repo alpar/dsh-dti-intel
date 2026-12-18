@@ -345,6 +345,11 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
       schedule,
     }))
     lines.push('- 上一行把 reports/<报告文件名>.md 换成本轮写出的报告路径（与「报告落盘」一致），其余参数逐字保留，整轮只投一次。标题与副标题由该脚本取报告大标题与文件时间生成，禁止用 --title/--subtitle 覆盖；禁止把脚本复制进 runs/ 或改用 runs/*/_work 下的历史副本——旧副本会推出与报告不一致的卡片。')
+    // Delivery order matters as much as the switches. Feishu can edit a sent
+    // card in place (PATCH) and recall it (DELETE), so "the file changed after
+    // delivery" is an update, never a second send: a run that re-sent instead
+    // put two cards of one report in the group.
+    lines.push('- 投递是最后一步：报告落盘、格式与内容自检全部通过之后才执行上一行。投递后报告又改了，用 `--update <messageIds>` 原地更新那张卡片（id 见本轮 feishu_send_result.json），不要重发——飞书支持改已发卡片，重发只会让群里多出一张。发错了用 `--delete <messageIds>` 撤回。确实需要新卡片时，先产出新报告文件（新文件名/新期次）再投一次。')
     // The command carries an absolute path because the script must be run from
     // wherever the plugin is installed — that path is correct for THIS machine
     // and differs on every other one. It is execution input, not content: an

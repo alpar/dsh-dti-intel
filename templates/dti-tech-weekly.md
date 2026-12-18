@@ -1,12 +1,12 @@
 ---
 id: dti-tech-weekly
-version: 2
+version: 3
 title: 科技情报周报
 description: 每周生成 3-5 个科技领域深度主题研究
 domain: tech
 category: weekly
 cadence: weekly
-time: "17:15"
+time: "01:00"
 timezone: Asia/Shanghai
 weekdays: [1]
 output: reports/{{week}}-tech-research.md

@@ -27,17 +27,29 @@ function fail(code, message) {
   process.exit(code === 'NOT_CONFIGURED' ? 2 : 1)
 }
 
-const USAGE = '用法: node dsh_feishu_send.mjs --report <报告文件> [--schedule "每日 08:00"] [--time-zone Asia/Shanghai] [--chat <oc_…>] [--dry-run]'
+const USAGE = '用法: node dsh_feishu_send.mjs --report <报告文件> [--schedule "每日 08:00"] [--time-zone Asia/Shanghai] [--chat <oc_…>] [--dry-run]\n' +
+  '       node dsh_feishu_send.mjs --report <报告文件> --update <msgId[,msgId…]> [--schedule …] [--time-zone …]\n' +
+  '       node dsh_feishu_send.mjs --delete <msgId[,msgId…]>'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log(USAGE)
   process.exit(0)
 }
 
+/** Comma or space separated id list; order matters, it maps onto card parts. */
+function idList(name) {
+  const raw = arg(name, '')
+  return raw.split(/[,\s]+/).map(s => s.trim()).filter(Boolean)
+}
+
+const deleteIds = idList('--delete')
+const updateIds = idList('--update')
 const reportPath = arg('--report', '')
 // A missing --report used to fall back to /tmp/daily_report.md and really send
-// whatever stale file sat there. Refusing is the only safe default.
-if (!reportPath) fail('NO_REPORT', '缺少 --report。' + USAGE)
+// whatever stale file sat there. Refusing is the only safe default. Recall is
+// the one action that needs no report: it only addresses messages already sent.
+if (!reportPath && deleteIds.length === 0) fail('NO_REPORT', '缺少 --report。' + USAGE)
+if (updateIds.length > 0 && !reportPath) fail('NO_REPORT', '--update 需要 --report：更新后的卡片由报告重新组装。' + USAGE)
 
 const dryRun = process.argv.includes('--dry-run')
 const chatOverride = arg('--chat', '')
@@ -82,13 +94,58 @@ try {
 const { resolveProfilePackage } = await import(pathToFileURL(path.join(packageRoot, 'lib', 'paths.js')).href)
 const pluginRoot = resolveProfilePackage('dsh-plugin-feishu-im', { envKey: 'DSH_FEISHU_PLUGIN_DIR' })
 
-if (!fs.existsSync(reportPath)) fail('NO_REPORT', '报告不存在: ' + reportPath)
+if (reportPath && !fs.existsSync(reportPath)) fail('NO_REPORT', '报告不存在: ' + reportPath)
 if (!fs.existsSync(statePath)) fail('NOT_CONFIGURED', 'DSH 飞书状态不存在: ' + statePath)
 if (!pluginRoot) fail('NOT_CONFIGURED', '未找到 dsh-plugin-feishu-im；可设置 DSH_FEISHU_PLUGIN_DIR 指定安装目录')
 
 const state = JSON.parse(fs.readFileSync(statePath, 'utf8'))
 if (!state.appId || !state.appSecret || !state.homeChatId) {
   fail('NOT_CONFIGURED', 'DSH 飞书机器人未配置 appId/appSecret/homeChatId')
+}
+
+const { getTenantToken, sendCard, updateCard, listChats, openBase } = await import(pathToFileURL(path.join(pluginRoot, 'lib/feishu.js')).href)
+const { buildContentCards } = await import(pathToFileURL(path.join(pluginRoot, 'lib/markdown.js')).href)
+
+// The token is fetched only when a network action needs it. A dry run must stay
+// offline: it is run before every real send, and it is what the tests exercise
+// with placeholder credentials.
+let cachedToken = ''
+async function tenantToken() {
+  if (!cachedToken) cachedToken = await getTenantToken(state.appId, state.appSecret, state.domain)
+  return cachedToken
+}
+
+/**
+ * Recall one message this app sent (`DELETE /im/v1/messages/{id}`).
+ *
+ * The IM plugin only exports the card PATCH, so recall lives here. Same endpoint
+ * and same credential path; a second token lookup would start a second sender.
+ */
+async function recallMessage(messageId) {
+  try {
+    // `state.domain` is a domain KEY ('feishu' / 'lark'), not a URL prefix:
+    // interpolating it straight into the path produced 'feishu/open-apis/…'.
+    // openBase is the plugin's own mapping, so the two can never diverge.
+    const base = openBase(state.domain)
+    const token = await tenantToken()
+    const response = await fetch(`${base}/open-apis/im/v1/messages/${encodeURIComponent(messageId)}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${token}` },
+    })
+    const data = await response.json().catch(() => ({}))
+    return data.code === 0 ? { ok: true } : { ok: false, error: 'recall: ' + (data.msg || 'code=' + data.code) }
+  } catch (error) {
+    return { ok: false, error: 'recall: ' + ((error && error.message) || String(error)) }
+  }
+}
+
+// Recall only: no report is read and no card is rebuilt.
+if (deleteIds.length > 0 && !reportPath) {
+  const results = []
+  for (const id of deleteIds) results.push({ messageId: id, ...await recallMessage(id) })
+  const failed = results.filter(r => !r.ok)
+  console.log(JSON.stringify({ ok: failed.length === 0, action: 'delete', results }))
+  process.exit(failed.length > 0 ? 1 : 0)
 }
 
 const markdown = fs.readFileSync(reportPath, 'utf8')
@@ -102,9 +159,6 @@ const meta = card.cardMeta({
   titleOverride,
   subtitleOverride,
 })
-
-const { getTenantToken, sendCard, listChats } = await import(pathToFileURL(path.join(pluginRoot, 'lib/feishu.js')).href)
-const { buildContentCards } = await import(pathToFileURL(path.join(pluginRoot, 'lib/markdown.js')).href)
 
 const cards = buildContentCards({
   title: meta.title,
@@ -128,8 +182,42 @@ if (dryRun) {
   process.exit(0)
 }
 
-const token = await getTenantToken(state.appId, state.appSecret, state.domain)
-const chats = await listChats(token, state.domain).catch(() => [])
+// Update in place: the card keeps its position, reactions and thread, which is
+// the whole point over sending again. Ids map onto card parts by position, so an
+// update only rewrites what this same report already occupied. Extra parts are
+// recalled, missing parts are sent, so a report that grew or shrank still ends
+// up as exactly one card set.
+if (updateIds.length > 0) {
+  const results = []
+  for (let i = 0; i < Math.min(updateIds.length, cards.length); i += 1) {
+    const res = await updateCard(state, updateIds[i], cards[i])
+    results.push({ messageId: updateIds[i], part: i + 1, ...(res.ok ? { ok: true } : { ok: false, error: res.error }) })
+  }
+  for (let i = cards.length; i < updateIds.length; i += 1) {
+    const res = await recallMessage(updateIds[i])
+    results.push({ messageId: updateIds[i], part: i + 1, ...(res.ok ? { ok: true, recalled: true } : { ok: false, error: res.error }) })
+  }
+  const fallbackChat = chatOverride || state.homeChatId
+  const added = []
+  for (let i = updateIds.length; i < cards.length; i += 1) {
+    const res = await sendCard(state, { receiveId: fallbackChat, receiveIdType: 'chat_id' }, cards[i])
+    added.push(res.messageId)
+    results.push({ messageId: res.messageId, part: i + 1, ok: true, appended: true })
+  }
+  const failed = results.filter(r => !r.ok)
+  console.log(JSON.stringify({
+    ok: failed.length === 0,
+    action: 'update',
+    parts: cards.length,
+    messageIds: [...updateIds.slice(0, cards.length), ...added],
+    title: meta.title,
+    subtitle: meta.subtitle,
+    results,
+  }))
+  process.exit(failed.length > 0 ? 1 : 0)
+}
+
+const chats = await listChats(await tenantToken(), state.domain).catch(() => [])
 const preferred = chats.find((c) => c.name && c.name.includes('情报'))
 const targetChat = chatOverride || preferred?.chatId || state.homeChatId
 const sent = []
@@ -145,3 +233,4 @@ console.log(JSON.stringify({
   subtitle: meta.subtitle,
   target: targetChat.slice(0, 10) + '...',
 }))
+

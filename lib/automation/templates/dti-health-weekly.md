@@ -1,14 +1,14 @@
 ---
 id: dti-health-weekly
-version: 2
+version: 3
 title: 医疗健康周报
 description: 每周生成 3-5 个医疗健康领域深度主题研究
 domain: health
 category: weekly
 cadence: weekly
-time: "07:00"
+time: "17:00"
 timezone: Asia/Shanghai
-weekdays: [1]
+weekdays: [2]
 output: reports/{{week}}-health-research.md
 instruction: 只做本周的医疗健康领域深度研究，产出 3 到 5 个主题，每个主题独立成节。选主题的标准是本周有实质进展且下周仍会发酵，不做泛泛综述。每个主题写四层：本周发生了什么事实、与上月相比变了什么、这个变化对哪个治疗领域、企业或产业链最有利或最不利、如果判断错了会先看到什么信号。必须给反例：列出与主结论相反的证据，并说明为什么仍然维持判断，或据此下调结论强度。结尾产出可执行的观察清单：每个主题给两到三个下周可验证的观察点，写明具体药物、器械、指标或数据，不要写关注后续这类空话。引用来源要给链接与日期，区分一手披露与二手转述。证据不足时降低结论强度并写明缺什么，不要用推测填补。
 variables: [week]
