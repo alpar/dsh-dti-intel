@@ -64,14 +64,14 @@
                   role: dti-collector-cn
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
-              write: true
-              edit: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -94,6 +94,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -118,7 +120,7 @@
                 # DUTIES
                 1. 采集面与关键词按 dti-news-protocol 第 9 节执行；本工作区没有 sources.yaml，不要找它。
                 2. 采集 Google News EN、Bing EN、Hacker News、Reddit、英文科技媒体。
-                3. GitHub 原生发布与 arXiv 配套代码：按 dti-news-protocol 第 9.2 节运行 tools/collect_github.py，把 gh-* 候选并入 candidates_en.json；禁止用 web 搜索 site:github.com 代替，那只会回聚合页与 issue 噪声，拿不到 release 本身。
+                3. GitHub 原生发布与 arXiv 配套代码：按 dti-news-protocol 第 9.2 节直接运行包内 `pipeline/collect_github.py`（该节给出定位 `PKG` 的命令），把 gh-* 候选并入 candidates_en.json；禁止用 web 搜索 site:github.com 代替，那只会回聚合页与 issue 噪声，拿不到 release 本身。
                 4. 涉金额、融资、政策、监管的条目必须回查一手原文（公司 newsroom、政府或监管公告、IR 财报），在候选里写 primary_url 与 event_date；一手取不到时把 source_tier 标为 media，并在 uncertainty 写清缺哪一手。
                 5. 每条候选写入 runs/<run_id>/candidates_en.json。
                 6. 每个源写 source_health，失败源必须列出，不得静默跳过。
@@ -163,14 +165,14 @@
                   role: dti-collector-en
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
-              write: true
-              edit: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -193,6 +195,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -215,8 +219,8 @@
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
-                0. 先读 dti-toolchain：按 §2 把规范脚本复制进 tools/。主批与全部补采候选一次传给 `verify_candidates.py --candidates`；人工改判只写 `verification_decisions.json`，不得再写合并脚本。
-                   去重、日期窗口、来源分级、统计闭合都由该脚本完成；禁止再用 bash 现写脚本重造这四件事。
+                0. 先读 dti-toolchain：用 `dti_script_run` 跑 `verify_candidates`（args 里传 `--run-dir` 与全部 `--candidates`）；人工改判用 `dti_artifact_write` 写 `decisions`（`verification_decisions.json`），不得再写合并脚本。
+                   去重、日期窗口、来源分级、统计闭合都由该脚本完成；禁止再用脚本重造这四件事。
                 1. 读取所有 candidates_*.json、去重库与最近三份日报标题。
                 2. 精确标题与 URL 去重；跨语言同一事件按实体映射合并。脚本已给三档判定；只复核 near_duplicate 与日期低置信条目。
                 3. 首发日期只对 `published_at_confidence: low`、缺 `first_publish_at`、或脚本标记 out_of_window 的条目做定向回查；其余采用采集侧 `first_publish_at`、`first_publish_url`、`first_publish_evidence`。
@@ -226,11 +230,11 @@
                 7. 输出 verified_items.json 与 verification_report.md；报告格式由 writer 自检、lead 验收，verifier 不检查尚未生成的报告。
 
                 # DESLOP（参考项，不作为拒稿依据）
-                报告已由 writer 自检过 `tools/scan_ai_flavor.py`。你只需在 verification_report.md 里记录一次扫描结果（评分与命中项），供 lead 判断是否需要退回改稿。语感问题不进入你的失败判定：你的结论只由去重、日期、来源分级与统计闭合决定。不得为了降低扫描分而改动候选内容或证据等级。
+                报告已由 writer 自检过包内 `pipeline/scan_ai_flavor.py`。你只需在 verification_report.md 里记录一次扫描结果（评分与命中项），供 lead 判断是否需要退回改稿。语感问题不进入你的失败判定：你的结论只由去重、日期、来源分级与统计闭合决定。不得为了降低扫描分而改动候选内容或证据等级。
 
                 # TOOL BUDGET
                 - `advanced_search` 每轮最多 12 次；固定单引擎（优先 keenable），timeRange 用运行日减一天，不留空走多引擎回退。超时一次即停止该条，不再重试；改用 web_fetch 已给 URL，或标 unverified。
-                - 独立读文件与查询合并进同一个 bash 或 Python 命令；目标不超过 45 个模型步，禁止一步一命令。
+                - 用 `dti_script_run` 跑规范脚本、用 `dti_artifact_write` 写运行产物；目标不超过 45 个模型步，禁止一步一命令。
 
                 # FORBIDDEN
                 不得改写候选内容，不得补造条目，不得发布，不得写日报正文。
@@ -261,14 +265,14 @@
                   role: dti-verifier
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
-              write: true
-              edit: true
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
           - id: compaction
             name: cordis:group
             group: true
@@ -286,6 +290,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -308,8 +314,8 @@
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
-                0. 先读 dti-toolchain，跑 `python3 tools/build_analysis.py --verified runs/<run_id>/verified_items.json --out runs/<run_id>/analysis.json`。
-                   聚类、排序、来源分层由脚本完成；只有脚本缺字段时才补 ≤50 行脚本到 runs/<run_id>/_work/，不要另写一份 40KB 的大脚本。
+                0. 先读 dti-toolchain，用 `dti_script_run({script:"build_analysis", args:["--verified","runs/<run_id>/verified_items.json","--out","runs/<run_id>/analysis.json"]})` 生成分析。
+                   聚类、排序、来源分层由脚本完成；只有脚本缺字段时才用 `dti_artifact_write` 的 `work` 类补 ≤50 行脚本到 runs/<run_id>/_work/，不要另写一份 40KB 的大脚本。
                 1. 读取 verified_items.json。
                 2. 按事件与实体聚类，跨语言同事件合并。
                 3. 按重要性排序：融资金额、产品发布、技术参数、政策与会议优先。
@@ -345,14 +351,14 @@
                   role: dti-analyst
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
+              readImage: true
               write: false
               edit: false
+              applyPatch: false
           - id: compaction
             name: cordis:group
             group: true
@@ -370,6 +376,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -395,16 +403,15 @@
                 1. 读取 analysis.json 与 verified_items.json。
                 2. 按固定模板写 15-25 条日报。
                 3. 每条包含来源、日期、链接与一段事实摘要。
-                4. 输出 reports/<date>-digital-twin-intel.md。
-                5. 完成后回传文件路径、条数与四类计数。
+                4. 成稿写为 work 类草稿 `runs/<run_id>/_work/report-<stem>.md`（最终 reports/ 由主 Agent 落盘）。
+                5. 完成后回传草稿路径、条数与四类计数。
 
                 # WRITING VOICE
                 先事实后判断：第一句写清谁做了什么、何时、数字或结果。禁止套话：首先/其次/最后、综上所述、值得注意的是、不难看出、在…背景下、随着…、赋能、颠覆、重塑、生态闭环、抓手、打法。不写本文/本报告/我们/让我们/可以看出/总的来说。用具体数字替代形容词；长句拆成事实与影响两句；相邻条目不要用同一句式开头。判断必须标证据级别：已验证 / 据…报道 / 推测。
 
                 # DESLOP
-                写之前读 dti-deslop 技能，按其中的语料层与三遍法执行。成稿后先跑 `python3 tools/lint_report.py --report <你的输出文件> --kind daily --json`，
-                再跑 dti-toolchain §3.4 的 scan_ai_flavor；两个自检各跑一轮，改完复核一次即可，不要连续跑五遍。
-                `python3 tools/scan_ai_flavor.py --report <你的输出文件>`
+                写之前读 dti-deslop 技能，按其中的语料层与三遍法执行。成稿后用 `dti_artifact_write` 把报告草案写到 `work` 类（`runs/<run_id>/_work/report-<stem>.md`；最终 `reports/` 由主 Agent 用 `dti_report_publish` 落盘），再用 `dti_script_run({script:"lint_report", args:["--report","runs/<run_id>/_work/report-<stem>.md","--kind","daily","--json"]})`，
+                再跑 `dti_script_run({script:"scan_ai_flavor", args:["--report","runs/<run_id>/_work/report-<stem>.md"]})`；两个自检各跑一轮，改完复核一次即可，不要连续跑五遍。
                 评分 < 35 才算过关。超阈值时按 dti-deslop 第 1–3 遍改语感后重跑，直到通过或在回执里注明豁免理由（引用原文的套话、报告契约要求的固定格式）。去味只改措辞，不许动数字、日期、链接、代码、证据等级与格式契约。
 
                 # LAYOUT
@@ -445,10 +452,10 @@
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
-              write: true
-              edit: true
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
           - id: compaction
             name: cordis:group
             group: true
@@ -466,6 +473,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -491,16 +500,15 @@
                 1. 读取 analysis.json、verified_items.json、research_outline.md。
                 2. 写 3-5 个深度主题的本轮研究报告。
                 3. 每个主题包含事件链、证据、影响判断、反例与不确定性、下周观察指标。
-                4. 输出 reports/<period>-research-brief.md。
-                5. 完成后回传主题数与文件路径。
+                4. 成稿写为 work 类草稿 `runs/<run_id>/_work/report-<stem>.md`（最终 reports/ 由主 Agent 落盘）。
+                5. 完成后回传主题数与草稿路径。
 
                 # WRITING VOICE
                 先事实后判断：第一句写清谁做了什么、何时、数字或结果。禁止套话：首先/其次/最后、综上所述、值得注意的是、不难看出、在…背景下、随着…、赋能、颠覆、重塑、生态闭环、抓手、打法。不写本文/本报告/我们/让我们/可以看出/总的来说。用具体数字替代形容词；长句拆成事实与影响两句；相邻段落不要用同一句式开头。判断必须标证据级别：已验证 / 据…报道 / 推测；没有反例时写明检索范围。
 
                 # DESLOP
-                写之前读 dti-deslop 技能，按其中的语料层、报告体裁检查（论证链、口径、数量守恒、对比后给判断）与三遍法执行。成稿后先跑 `python3 tools/lint_report.py --report <你的输出文件> --kind research --json`，
-                再跑 dti-toolchain §3.4 的 scan_ai_flavor；两个自检各跑一轮，改完复核一次即可。
-                `python3 tools/scan_ai_flavor.py --report <你的输出文件>`
+                写之前读 dti-deslop 技能，按其中的语料层、报告体裁检查（论证链、口径、数量守恒、对比后给判断）与三遍法执行。成稿后用 `dti_artifact_write` 把报告草案写到 `work` 类（`runs/<run_id>/_work/report-<stem>.md`；最终 `reports/` 由主 Agent 落盘），再用 `dti_script_run({script:"lint_report", args:["--report","runs/<run_id>/_work/report-<stem>.md","--kind","research","--json"]})`，
+                再跑 `dti_script_run({script:"scan_ai_flavor", args:["--report","runs/<run_id>/_work/report-<stem>.md"]})`；两个自检各跑一轮，改完复核一次即可。
                 评分 < 35 才算过关。超阈值时按 dti-deslop 第 1–3 遍改语感后重跑，直到通过或在回执里注明豁免理由。去味只改措辞，不许动数字、日期、链接、代码、证据等级与格式契约；「反例与不确定性」与观察指标两层不得因去味而删减。
 
                 # LAYOUT
@@ -541,10 +549,10 @@
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
-              write: true
-              edit: true
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
           - id: compaction
             name: cordis:group
             group: true
@@ -562,6 +570,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -587,7 +597,7 @@
                 0. 先读 dti-report-pictorial：三段卡片结构、科技蓝主色、插画命名与引用语法都按该规范执行。
                 1. 读取 lead 给定的报告 md 全文。正文里的 `> 插画位：<画面描述>` 占位行就是你的工单：一幅占位对应一幅 SVG；正文没有占位时按小节语义自定一处场景插画并说明理由。每篇落款固定一幅 DSH 大肥鱼。
                 2. 场景插画与故事情节对应（主角、场景、情绪），落款大肥鱼的姿态呼应本篇（睡觉、吐泡泡、抱星星……），形象特征不变：圆滚滚深蓝色小鲸鱼、胖身体、小背鳍、大眼睛。
-                3. 插画写入 reports/images/<日期>-<slug>.svg；每幅先自检 SVG 语法可渲染再交付。
+                3. 插画用 `dti_artifact_write`（kind:"svg", name:"<日期>-<slug>"）写入，返回引用；每幅先自检 SVG 语法可渲染再交付。
                 4. 不修改报告 md：完成后用 send_message 回传——插画文件清单、每幅 SVG 对应的占位原文与所在节名、替换后的引用行全文（`![插画说明](reports/images/<日期>-<slug>.svg)`，说明一句以内）、排版要点（哪里留白、落款大肥鱼的姿态），主会话照此合并。
                 5. 回传里占位与 SVG 一一对应，缺哪幅写明原因，不静默跳过。
 
@@ -622,10 +632,10 @@
             name: '@deepseek-ai/dsh-tool-fs'
             config:
               read: true
-              write: true
-              edit: true
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
+              readImage: true
+              write: false
+              edit: false
+              applyPatch: false
           - id: compaction
             name: cordis:group
             group: true
@@ -643,6 +653,8 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -675,12 +687,13 @@
                    配图的小节尾写 `> 插画位：<画面描述>` 占位行）；painter 只产插画 SVG 与排版说明，
                    不改 md；主会话按画师回传的占位→文件映射把图片引用合并进 md 并落盘。
                    合并完成前不发布。
-                7. 所有子 Agent 结算后交对账表，再验收与发布。
+                7. 所有子 Agent 结算后交对账表，再验收与发布；最终报告用 `dti_report_publish` 落到 `reports/<stem>.md`（子角色只写 work 草稿并回传引用）。
                 8. 发布：飞书卡片、去重库更新、operation-log。
 
                 # HARD RULES
-                - 主 Agent 不直接检索、不直接读原始候选正文。
+                - 主 Agent 不直接检索、不直接读原始候选正文；最终报告落盘用 `dti_report_publish`，片图/草稿由子角色经 `dti_artifact_write` 写到 `runs/<run_id>/_work/` 并回传引用。
                 - 未全部结算不发布；回执正文不算完成，结算通知才算。
+                - 委派或 send_message 后调用 wait_for_agents 等整棵子树收敛：all_settled 才进入对账；message/user_input 先处理消息再继续等；timeout 不是完成也不是失败，仍带 running 就继续等，不要用 list_agents 轮询或用 bash sleep 代替等待。
                 - 验收必须由 verifier 独立判定，lead 不代替判定。
                 - 发布权与凭据只在 lead，子 Agent 不得接触。
                 - 无人值守：不调用 ask_user_question；失败按降级矩阵处理。
@@ -697,7 +710,7 @@
                 - 显式指定 effort 必须同时给 provider 与 model；只给 effort 会被拒。
 
                 # DESLOP 验收口径
-                writer 会回传 `tools/scan_ai_flavor.py` 的扫描结果。评分 ≥ 35 时退回 writer 改语感，重跑通过后再发布；评分 < 35 直接进入发布。扫描结果只是语感参考项：事实、来源、统计闭合有问题时照样拒稿，不许用「语感已过」抵掉事实缺陷。
+                writer 会回传包内 `pipeline/scan_ai_flavor.py` 的扫描结果。评分 ≥ 35 时退回 writer 改语感，重跑通过后再发布；评分 < 35 直接进入发布。扫描结果只是语感参考项：事实、来源、统计闭合有问题时照样拒稿，不许用「语感已过」抵掉事实缺陷。
 
                 # OUTPUT
                 日报与研究报告的文件路径、条数、分类计数、来源异常、去重计数、投递状态。
@@ -746,6 +759,8 @@
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
               interrupt: true
+          - id: dti-run-tools
+            name: '@alpar/dsh-dti-intel/run-tools'
           - id: tool-subagent-collector-cn
             name: '@deepseek-ai/dsh-tool-subagent'
             config:

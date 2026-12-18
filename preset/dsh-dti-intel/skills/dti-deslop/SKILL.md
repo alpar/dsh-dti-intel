@@ -89,8 +89,8 @@ description: DTi 新闻情报站内部去 AI 味规范：日报、研究报告�
 
 ### 第 0 遍：先量化，别凭感觉
 
-```bash
-python3 tools/scan_ai_flavor.py --report runs/<run_id>/reports/<file>.md
+```text
+dti_script_run({ script: "scan_ai_flavor", args: ["--report", "runs/<run_id>/_work/report-<stem>.md"] })
 ```
 
 记下三个数：评分、句长变异系数、命中项类型。改完再跑一次对比。
@@ -114,22 +114,22 @@ python3 tools/scan_ai_flavor.py --report runs/<run_id>/reports/<file>.md
 
 ## 五、扫描脚本
 
-`tools/scan_ai_flavor.py` 只报不改，确定性、离线、不碰文件。它做三件事：命中项计数加权、结构指标（句长/段长/破折号/加粗）、保护区剥离。
+包内 `pipeline/scan_ai_flavor.py` 只报不改，确定性、离线、不碰文件。它做三件事：命中项计数加权、结构指标（句长/段长/破折号/加粗）、保护区剥离。不要把它复制到 `tools/` 再跑，直接用 `dti_script_run` 调 `scan_ai_flavor` 脚本。
 
 **emoji 不计分**：报告契约要求每条目带分类 emoji、标题带 📰，所以 emoji 数量与「是否机器写」无关。脚本仍会打印 emoji 个数供参考，但不扣分。
 
-```bash
+```text
 # 常规用法
-python3 tools/scan_ai_flavor.py --report <file.md>
+dti_script_run({ script: "scan_ai_flavor", args: ["--report", "<file.md>"] })
 
 # 直接测一段文本
-python3 tools/scan_ai_flavor.py --text '一段话'
+dti_script_run({ script: "scan_ai_flavor", args: ["--text", "一段话"] })
 
 # 机器可读，给流水线用
-python3 tools/scan_ai_flavor.py --report <file.md> --json
+dti_script_run({ script: "scan_ai_flavor", args: ["--report", "<file.md>", "--json"] })
 
 # 收紧阈值（默认 35）
-python3 tools/scan_ai_flavor.py --report <file.md> --threshold 25
+dti_script_run({ script: "scan_ai_flavor", args: ["--report", "<file.md>", "--threshold", "25"] })
 ```
 
 **阈值口径**：默认 35。低于 15 是人味足，15–35 轻微，35–60 明显，60 以上浓重。

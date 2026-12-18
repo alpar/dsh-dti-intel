@@ -60,7 +60,7 @@ test('writers must load dti-deslop and self-check with the scanner', async () =>
     const block = blockFor(text, id)
     assert.ok(block.includes('# DESLOP'), id + ' missing # DESLOP section')
     assert.ok(block.includes('dti-deslop'), id + ' must reference the dti-deslop skill')
-    assert.ok(block.includes('scan_ai_flavor.py'), id + ' must reference the scanner')
+    assert.ok(block.includes('scan_ai_flavor'), id + ' must reference the scanner')
     assert.ok(block.includes('--report'), id + ' must show the scanner invocation')
   }
 })
@@ -84,7 +84,7 @@ test('lead gates publication on the score without overriding factual checks', as
 test('template skill defers to dti-deslop instead of duplicating rules', async () => {
   const skill = await readFile(TEMPLATE_SKILL, 'utf8')
   assert.ok(skill.includes('dti-deslop'), 'template skill must point at dti-deslop')
-  assert.ok(skill.includes('scan_ai_flavor.py'), 'template skill must reference the scanner')
+  assert.ok(skill.includes('scan_ai_flavor'), 'template skill must reference the scanner')
 })
 
 test('scanner flags AI-flavored prose and passes plain reporting', () => {

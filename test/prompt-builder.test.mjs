@@ -261,3 +261,14 @@ test('the run contract carries the tool-output budget', async () => {
   assert.ok(prompt.includes('8KB'), 'the budget must name a size')
   assert.ok(prompt.includes('web_fetch 定点取证'), 'the research-tool hint must stay')
 })
+
+test('the run contract names the four-state wait_for_agents tool', async () => {
+  const { buildRunPrompt } = await import('../lib/automation/roles/prompt-builder.js')
+  const prompt = buildRunPrompt({ title: 't', instruction: 'i', category: 'daily', now: Date.now() })
+  // DTi registers its own root-only wait_for_agents (four states + running).
+  assert.ok(prompt.includes('wait_for_agents'), 'the run contract must point at the DTi wait_for_agents tool')
+  for (const state of ['all_settled', 'message', 'user_input', 'timeout']) {
+    assert.ok(prompt.includes(state), `the contract must name the ${state} state`)
+  }
+  assert.ok(prompt.includes('running'), 'the contract must say timeout carries running children')
+})

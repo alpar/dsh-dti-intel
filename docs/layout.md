@@ -28,7 +28,7 @@
 | `src/shared/` | 无业务依赖的公共类型守卫 |
 | `src/types/` | 仅类型转发与宿主、schemastery 的最小声明 |
 | `templates/` | 内置 Markdown 任务模板，构建时复制到 `lib/automation/templates` |
-| `pipeline/` | 角色复制进工作区 `tools/` 的 Python 规范脚本 |
+| `pipeline/` | 经宿主工具 `dti_script_run` 调用的 Python 规范脚本（不复制进工作区 `tools/`） |
 | `pipeline/schemas/` | Python 管线的输出 JSON schema |
 | `config/` | 宿主配置的 JSON schema；配置入口是 `lib/config/index.js` |
 | `config-ui/` | 配置卡源码（`src/client.js`）与构建产物 |
@@ -72,7 +72,7 @@
 - `lib/client.js` 是 `config-ui/client.js` 的构建期镜像，供历史路径引用。两者都由 `npm run build` 生成。
 - 测试引用构建后的 `lib/<...>.js`，或直接读 `src/` 文本；不导入已删除的兼容路径。
 - 模板、Python 脚本与 schema 的打包路径由 `scripts/build-server.mjs`、`package.json` 的 `files` 与 `scripts/check-pack.mjs` 共同约束。
-- 角色运行时仍把规范脚本复制到工作区 `tools/`；包内脚本目录是 `pipeline/`，两者不是一回事。
+- 角色运行时经宿主工具 `dti_script_run` 调用包内 `pipeline/` 的规范脚本，不复制到工作区 `tools/`；子角色没有 bash，运行产物经 `dti_artifact_write` 落盘。
 
 ## 守卫与新增门槛
 
@@ -93,7 +93,7 @@
 
 新增顶层目录时，默认不做。确认必须新增后，同时改六处：`docs/layout.md`、`test/architecture.test.mjs` 顶层目录白名单、`scripts/build-server.mjs`（若运行时资源要复制）、`package.json` 的 `files`、`scripts/check-pack.mjs` 的必需清单、`README.md` 与 `CONTRIBUTING.md` 的结构说明。
 
-新增内置模板只放 `templates/` 并更新 `test/templates.test.mjs` 的内置 id 列表；新增规范脚本只放 `pipeline/`，若要进入角色复制清单，同步 `preset/dsh-dti-intel/skills/dti-toolchain/SKILL.md`。
+新增内置模板只放 `templates/` 并更新 `test/templates.test.mjs` 的内置 id 列表；新增规范脚本只放 `pipeline/`，并同步 `preset/dsh-dti-intel/skills/dti-toolchain/SKILL.md` 与 `src/automation/runs/script-fingerprint.ts` 的 `CANONICAL_SCRIPTS`。
 
 ## 文档维护
 

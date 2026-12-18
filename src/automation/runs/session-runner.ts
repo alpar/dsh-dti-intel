@@ -26,6 +26,7 @@ import { normalizePipelinePaths } from '../../paths.js'
 import { TASK_PREFIX } from '../tasks/task-model.js'
 import { outcomeOf } from './run-status.js'
 import { markAutomationSession, unmarkAutomationSession } from './automation-sessions.js'
+import { scriptRuntimeFacts } from './script-fingerprint.js'
 import { markDispatchPhase, notConfigured, upstream } from '../errors.js'
 import { normalizeSessionId, roleMetricsOf, subscribeRunEvents, warnTerminalWriteFailed, type RoleSessionAccumulator } from './run-observability.js'
 import {
@@ -225,7 +226,7 @@ async function prepareRun(
     // made manually triggered runs invisible.
     const runRoot = options.runRoot
     if (runRoot === undefined) throw notConfigured('runTaskInNewSession: runRoot (the runs table) is required')
-  const runtime: RuntimeLike = options.runtime || {}
+  const runtime: RuntimeLike = { ...(options.runtime || {}), ...scriptRuntimeFacts() }
   const triggerLabel: 'manual' | 'scheduled' = options.trigger === 'manual' ? 'manual' : 'scheduled'
   const taskTrigger = isObjectLike(task.trigger) ? task.trigger : undefined
   // The host `sessionController.prompt(request, signal)` is a Remote method:

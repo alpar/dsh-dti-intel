@@ -23,8 +23,10 @@
 
 import {
   DTI_ROLE_PRESET_IDS,
+  DTI_ROOT_PRESET_ID,
   installScopeOf,
   roleClaimOf,
+  surfacePresetOf,
   type DtiRolePresetId,
   type GuardContextLike,
 } from './role-guard.js'
@@ -32,8 +34,12 @@ import { isObjectLike } from '../../shared/guards.js'
 
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js'
 
-/** File and messaging capabilities every DTi role needs to do its job. */
-const FILE_TOOLS = ['bash', 'read', 'write', 'edit'] as const
+/** Read-only file access every role keeps; writes go through the host tools. */
+const READ_TOOLS = ['read', 'readImage'] as const
+/** Full file capabilities of the lead (root); subagents never get bash or write/edit. */
+const LEAD_FILE_TOOLS = ['bash', 'read', 'write', 'edit'] as const
+/** Host-side run tools replacing subagent file writes and shell script calls. */
+const RUN_TOOLS = ['dti_artifact_write', 'dti_script_run', 'dti_report_publish'] as const
 const MESSAGING_TOOLS = ['send_message', 'skill'] as const
 /** Retrieval capabilities: only roles whose duty includes collecting or checking sources. */
 const RETRIEVAL_TOOLS = [
@@ -56,10 +62,11 @@ const RETRIEVAL_TOOLS = [
  *     it gets the file+message face without retrieval, like the writers.
  */
 export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>> = Object.freeze({
-  'dti-collector-cn': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
-  'dti-collector-en': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
+  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
+  'dti-collector-en': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
   'dti-verifier': Object.freeze([
-    ...FILE_TOOLS,
+    ...READ_TOOLS,
+    ...RUN_TOOLS,
     ...MESSAGING_TOOLS,
     'web_search',
     'web_fetch',
@@ -67,11 +74,35 @@ export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]
     'domain_search',
     'research',
   ]),
-  'dti-analyst': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
-  'dti-daily-writer': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
-  'dti-research-writer': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
-  'dti-painter': Object.freeze([...FILE_TOOLS, ...MESSAGING_TOOLS]),
+  'dti-analyst': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),
+  'dti-daily-writer': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),
+  'dti-research-writer': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),
+  'dti-painter': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),
 })
+
+/**
+ * Tools the lead (root) keeps from the host-global layer.
+ *
+ * The lead orchestrates, reviews and delivers: it needs the messaging pair, the
+ * spawn tools, file tools for merging writer output, search-free review tools,
+ * the todo board, and the automation tools it mounts itself. Everything else a
+ * profile-wide plugin adds (MCP integrations, image generators, other team
+ * boards) is denied. Scoped rows registered by the preset are not affected —
+ * `restrictableNames` only covers inherited layers.
+ */
+export const ROOT_TOOL_ALLOW: readonly string[] = Object.freeze([
+  ...LEAD_FILE_TOOLS,
+  ...RUN_TOOLS,
+  ...MESSAGING_TOOLS,
+  'read_image', 'apply_patch',
+  'list_agents', 'wait_agent', 'wait_for_agents', 'interrupt_agent',
+  'subagent_dti_collector_cn', 'subagent_dti_collector_en', 'subagent_dti_verifier',
+  'subagent_dti_analyst', 'subagent_dti_daily_writer', 'subagent_dti_research_writer',
+  'subagent_dti_painter',
+  'todo_write', 'glob', 'grep', 'ask_user_question',
+  'dti_task_create', 'dti_task_list', 'dti_template_list', 'dti_template_preview',
+  'dti_secret_status', 'dti_secret_set', 'dti_secret_clear', 'dti_scheduler_migrate',
+])
 
 const ROLE_SET: ReadonlySet<string> = new Set(DTI_ROLE_PRESET_IDS)
 
@@ -175,6 +206,15 @@ export function restrictRoleAgentTools(
   return { outcome: 'restricted', allowedGlobals, removedGlobals, allowFailed: false }
 }
 
+/**
+ * Converge the root (lead) session's inherited tool layer to the lead allow-list.
+ * Same shape as the role path: an allow-list over `restrictableNames`, scoped
+ * rows untouched, and a missing view/restrict face fails open with `allowFailed`.
+ */
+export function restrictRootAgentTools(agent: RoleAgentLike | undefined): RoleToolSurfaceResult {
+  return restrictRoleAgentTools(agent, ROOT_TOOL_ALLOW)
+}
+
 /** One convergence is recorded per session so tests and logs can assert what happened. */
 export interface RoleToolSurfaceProbe extends RoleToolSurfaceResult {
   agentId: string | undefined
@@ -205,26 +245,32 @@ export interface SurfaceContextLike extends GuardContextLike {
   logger?: { warn?: (message: string) => void }
 }
 
-function presetIdOf(ctx: SurfaceContextLike | undefined, agent: RoleAgentLike | undefined): DtiRolePresetId | undefined {
+/** Root preset id, or a delegated role id. Both converge their inherited layer. */
+type SurfacePresetId = DtiRolePresetId | typeof DTI_ROOT_PRESET_ID
+
+function presetIdOf(ctx: SurfaceContextLike | undefined, agent: RoleAgentLike | undefined): SurfacePresetId | undefined {
   try {
-    const claim = roleClaimOf(ctx, agent)
+    const claim = surfacePresetOf(ctx, agent) ?? roleClaimOf(ctx, agent)
     if (claim !== undefined && ROLE_SET.has(claim)) return claim as DtiRolePresetId
+    if (claim === DTI_ROOT_PRESET_ID) return DTI_ROOT_PRESET_ID
   } catch {
     return undefined
   }
   return undefined
 }
 
-function converge(ctx: SurfaceContextLike, agent: RoleAgentLike | undefined, presetId: DtiRolePresetId): void {
+function converge(ctx: SurfaceContextLike, agent: RoleAgentLike | undefined, presetId: SurfacePresetId): void {
   const id = sessionIdOf(agent)
   if (id !== undefined && handled.has(id)) return
-  const result = restrictRoleAgentTools(agent, ROLE_TOOL_ALLOW[presetId])
+  const result = presetId === DTI_ROOT_PRESET_ID
+    ? restrictRootAgentTools(agent)
+    : restrictRoleAgentTools(agent, ROLE_TOOL_ALLOW[presetId])
   if (id !== undefined) handled.add(id)
   probes.push({ agentId: id, presetId, ...result })
   if (probes.length > MAX_PROBES) probes.shift()
   if (result.allowFailed) {
     ctx.logger?.warn?.(
-      `dti-role-tool-surface: 角色 ${presetId} 的全局工具白名单没装上（restrict/view 面不可用），该会话仍带完整工具面`,
+      `dti-role-tool-surface: ${presetId === DTI_ROOT_PRESET_ID ? '主预设' : '角色 ' + presetId} 的全局工具白名单没装上（restrict/view 面不可用），该会话仍带完整工具面`,
     )
   }
 }
@@ -271,12 +317,12 @@ export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): bo
       const sessionId = typeof args[0] === 'string' ? args[0] : undefined
       const presetId = typeof args[1] === 'string' ? args[1] : undefined
       if (sessionId === undefined || presetId === undefined) return
-      if (!ROLE_SET.has(presetId)) return
+      if (!ROLE_SET.has(presetId) && presetId !== DTI_ROOT_PRESET_ID) return
       try {
         const agents = ctx.get?.('agents') as { get?: (id: string) => RoleAgentLike | undefined } | undefined
         const agent = seen.get(sessionId) ?? agents?.get?.(sessionId)
         if (agent === undefined) return
-        converge(ctx, agent, presetId as DtiRolePresetId)
+        converge(ctx, agent, presetId as SurfacePresetId)
       } catch (error) {
         ctx.logger?.warn?.(`dti-role-tool-surface: preset 切换后收敛异常：${error instanceof Error ? error.message : String(error)}`)
       }

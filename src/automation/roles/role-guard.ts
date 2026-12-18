@@ -34,10 +34,15 @@ export const DTI_ROLE_PRESET_IDS = [
 
 export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number]
 
+/** The user-facing DTi preset; the only root that gets the lead tool surface. */
+export const DTI_ROOT_PRESET_ID = 'dsh-dti-intel'
+
 /** Tools welded by `tool-subagent-control` that a subagent must not use on peers. */
 export const SIBLING_DENIED_TOOLS = ['interrupt_agent', 'list_agents'] as const
-/** Filesystem write verbs a subagent report role must not call; it returns JSON via messages. */
-export const SUBAGENT_WRITE_DENIED_TOOLS = ['write', 'edit'] as const
+/** Filesystem write verbs a subagent must not call; it returns refs via messages. */
+export const SUBAGENT_WRITE_DENIED_TOOLS = ['write', 'edit', 'apply_patch'] as const
+/** Shell tools a subagent must not call at all: its artifacts go through host tools. */
+export const SUBAGENT_SHELL_DENIED_TOOLS = ['bash', 'pwsh', 'run_code'] as const
 
 /** Tools an unattended run may not call at all: nobody is there to answer. */
 export const UNATTENDED_BLOCKED_TOOLS = ['ask_user_question'] as const
@@ -160,6 +165,19 @@ export function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): 
   return undefined
 }
 
+/**
+ * Resolve either the root preset or a delegated role for tool-surface convergence.
+ * Kept separate from `roleClaimOf` so the call-level role guard stays scoped to
+ * delegated roles (the lead must keep its file/ask-user tools).
+ */
+export function surfacePresetOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined {
+  const viaPreset = presetClaim(ctx, agent)
+  if (viaPreset !== undefined && (ROLE_SET.has(viaPreset) || viaPreset === DTI_ROOT_PRESET_ID)) return viaPreset
+  const viaActivation = activationClaim(ctx, agent)
+  if (viaActivation !== undefined && ROLE_SET.has(viaActivation)) return viaActivation
+  return undefined
+}
+
 /** Session id behind a tool call, when the host exposes one. */
 function sessionIdOf(agent: unknown): string | undefined {
   const session = isObjectLike(agent) ? agent.session : undefined
@@ -210,6 +228,10 @@ export function roleGuardReasonFor(ctx: GuardContextLike | undefined): GuardReas
     if ((SUBAGENT_WRITE_DENIED_TOOLS as readonly string[]).includes(name)) {
       return `${name} 不对子 Agent ${claim} 开放：本角色只产出结果并通过 send_message 回传，`
         + '不写工作区文件；报告由主会话统一落盘。'
+    }
+    if ((SUBAGENT_SHELL_DENIED_TOOLS as readonly string[]).includes(name)) {
+      return `${name} 不对子 Agent ${claim} 开放：子 Agent 用 dti_script_run 跑规范脚本、`
+        + '用 dti_artifact_write 写运行产物，再用 send_message 回传引用。'
     }
     return undefined
   }

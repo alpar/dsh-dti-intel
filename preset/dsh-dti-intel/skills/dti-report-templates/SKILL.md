@@ -24,8 +24,8 @@ description: DTi 报告通用协议：写作声线、格式 lint、事实分级�
 
 成稿后跑一次扫描，评分 < 35 再交付：
 
-```bash
-python3 tools/scan_ai_flavor.py --report <报告文件>
+```text
+dti_script_run({ script: "scan_ai_flavor", args: ["--report", "<报告文件>"] })
 ```
 
 ## 2·6. 阅读体验（渲染层负责，writer 不用管）

@@ -52,7 +52,7 @@ test('registers the automation tools', async () => {
   const ctx = fakeCtx()
   apply(ctx, config)
   const names = ctx.registered.map(t => t.name).sort()
-  assert.deepEqual(names, ['dti_scheduler_migrate','dti_secret_clear','dti_secret_set','dti_secret_status','dti_task_create','dti_task_list','dti_template_list','dti_template_preview'])
+  assert.deepEqual(names, ['dti_scheduler_migrate','dti_secret_clear','dti_secret_set','dti_secret_status','dti_task_create','dti_task_list','dti_template_list','dti_template_preview','wait_for_agents'])
 })
 
 test('lists and previews templates', async () => {

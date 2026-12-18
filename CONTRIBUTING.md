@@ -67,7 +67,7 @@ src/                     TypeScript 宿主源码（唯一手写来源）
   plugin-page/           页面路由、dispatcher、service/*、server/*
   shared/ types/         公共守卫与类型声明
 templates/               内置任务模板（构建复制到 lib/automation/templates）
-pipeline/                Python 规范脚本 + schemas/（角色复制到工作区 tools/）
+pipeline/                Python 规范脚本 + schemas/（经宿主工具 dti_script_run 调用，不复制到工作区 tools/）
 lib/                     tsc 构建产物（禁止手改）
 preset/dsh-dti-intel/   agent.patch.yml 与 skills/
 plugin-page/client-src/  页面客户端分片（清单见 manifest.js）
@@ -89,7 +89,7 @@ test/                    node:test 用例
 | 角色守卫 / 提示词 | `src/automation/roles/*.ts` |
 | 存储访问 / 数据迁移 | `src/automation/storage/*.ts` |
 | 自动化工具 | `src/automation/tools/*.ts` |
-| Python 规范脚本 | `pipeline/*.py`（角色执行时复制进工作区 `tools/`） |
+| Python 规范脚本 | `pipeline/*.py`（经宿主工具 `dti_script_run` 调用，不复制到工作区 `tools/`） |
 | 写作人设 / 技能 | `preset/dsh-dti-intel/agent.patch.yml`、`preset/.../skills/` |
 | 页面交互 | `plugin-page/client-src/*.js` |
 | 任务模板 | `templates/<id>.md` 或 `<workspaceRoot>/templates/<id>.json`（见第 6 节） |

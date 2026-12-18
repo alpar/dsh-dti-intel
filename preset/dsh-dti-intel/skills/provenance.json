@@ -1,0 +1,20 @@
+{
+  "$comment": "随包技能的来源与维护清单（provenance）。只登记 preset/dsh-dti-intel/skills/ 下的自有技能：全部为本仓自持、随插件包发布，非外部 vendored 快照；若将来引入外部技能，在此登记 upstream/commit/license/reviewBy，并同步 dti 文档。测试 test/role-skills.test.mjs 校验本清单与技能目录一一对应。",
+  "schemaVersion": 1,
+  "owner": "DTi 新闻情报站（本仓自持）",
+  "license": "MIT（与插件包一致）",
+  "maintenance": "随插件版本发布；改动经 npm test 守卫（test/role-skills.test.mjs）",
+  "skills": {
+    "dti-deslop": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-deslop/SKILL.md" },
+    "dti-feishu-delivery": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-feishu-delivery/SKILL.md" },
+    "dti-news-protocol": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-news-protocol/SKILL.md" },
+    "dti-orchestration": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-orchestration/SKILL.md" },
+    "dti-pipeline-roots": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-pipeline-roots/SKILL.md" },
+    "dti-report-daily": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-report-daily/SKILL.md" },
+    "dti-report-pictorial": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-report-pictorial/SKILL.md" },
+    "dti-report-research": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-report-research/SKILL.md" },
+    "dti-report-templates": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-report-templates/SKILL.md" },
+    "dti-task-template": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-task-template/SKILL.md" },
+    "dti-toolchain": { "origin": "internal", "source": "preset/dsh-dti-intel/skills/dti-toolchain/SKILL.md" }
+  }
+}
