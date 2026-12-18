@@ -4,9 +4,9 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
-## [1.8.2] - 2026-12-18
+## [1.9.0] - 2026-12-19
 
-飞书投递改为原地更新、模板调度调整与文档补齐。
+子智能体落盘收归宿主工具层，7 个子角色移除 bash，工具面与运行记录补强。
 
 **工具链从「复制到工作区」改为「包内直跑」。** 四个规范脚本（`verify_candidates.py`、`build_analysis.py`、`lint_report.py`、`scan_ai_flavor.py`）与 `collect_github.py` 不再由角色 `cmp -s || cp -f` 复制进工作区 `tools/`，改为先定位安装包再直接调用 `$PKG/pipeline/<脚本>.py`；`dti-toolchain`、`dti-news-protocol`、`dti-deslop`、`dti-report-templates` 四个技能、`agent.patch.yml` 的采集/核验/分析/写作 persona 与相关文档同步改写。等待子 Agent 改用 DTi 自持的四态工具 `wait_for_agents`（all_settled/message/user_input/timeout + running 存活列表），只对主 Agent 开放，子 Agent 调用被拒；提示词与 `dti-orchestration` 按四态语义改写。
 
@@ -17,6 +17,10 @@
 **随包技能补来源清单。** `preset/dsh-dti-intel/skills/provenance.json` 登记 11 个随包技能的来源、归属与许可，测试守卫它与技能目录一一对应；将来引入外部 vendored 技能时按同一清单登记 upstream/commit/reviewBy。
 
 **子智能体落盘收归宿主工具层（方案 C）。** 7 个子角色预设移除 `tool-bash`，`tool-fs` 只留只读（`read`/`readImage`，write/edit/applyPatch 全关），新增 `dti-run-tools` 入口挂载三个宿主工具：`dti_artifact_write`（按 kind 白名单写 `runs/<runId>/` 并返回 `{path,sha256,bytes}` 引用，拒绝越界路径与 `reports/`）、`dti_script_run`（在调用者工作区用 `execFile` 跑白名单规范脚本，参数只接受每个脚本的允许 flag，不接受 shell 命令）、`dti_report_publish`（仅主 Agent 落盘 `reports/<stem>.md`）。`ROLE_TOOL_ALLOW` 的子角色从 `bash/read/write/edit` 改为 `read/readImage + 三个宿主工具`；`role-guard` 的 `SUBAGENT_WRITE_DENIED_TOOLS` 扩到 `write/edit/apply_patch`，新增 `SUBAGENT_SHELL_DENIED_TOOLS`（bash/pwsh/run_code）调用期拒绝。技能与 persona 的脚本调用改为 `dti_script_run`，报告草案写 `runs/<run_id>/_work/` 由主 Agent 用 `dti_report_publish` 落盘。
+
+## [1.8.2] - 2026-12-18
+
+飞书投递改为原地更新、模板调度调整与文档补齐。
 
 **飞书卡片不再重复投递。** `dsh_feishu_send.mjs` 新增 `--update <msgId…>` 与 `--delete <msgId…>`：报告在投递后又有改动时，用 `--update` 把重新组装的卡片 PATCH 到原消息，保留原位置、表情回应与回复串，群里只看到内容变化；发错了用 `--delete` 撤回。此前「保证卡片与文件一致」的做法是再发一条，会在群里留下两张同一报告的卡片（2026-12-17 政策情报日报真实发生过）。SKILL.md 补上「投递放在报告定稿之后」与两个新参数的说明，运行提示词同步加一条投递顺序约束。
 
