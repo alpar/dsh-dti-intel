@@ -40,7 +40,7 @@ test('the newspaper golden stays byte-identical', () => {
   const html = renderNewspaperHtml({ markdown, title: 'T', date: '2026-12-12', issue: '007' })
   assert.equal(
     createHash('sha256').update(html).digest('hex'),
-    '28ca9b1ec6ca532ada3157a19ca480835d5ffd529a9744787df18e9181a3d781',
+    '8753ad0d1bd52733884e3b8274a0569f6a367a417b5dd235fa89624962c5cc43',
   )
 })
 
@@ -107,6 +107,29 @@ test('escapes HTML in the masthead title and edition line', () => {
   assert.ok(counted.includes('&lt;script&gt;'))
 })
 
+test('a quote in a column without stories renders as a quote, not a literal ">"', () => {
+  // A trailing 信息缺口 section has prose but no numbered items, so its 旁注
+  // lines land in section.body instead of a story's cite line. The marker that
+  // carried them used to reach the renderer as a literal ">" and be escaped to
+  // "&gt;", printing an angle bracket at the end of the page.
+  const markdown = [
+    '## 📰 数字孪生日报 2026-12-18',
+    '> 2026-12-18 · 第 001 期 · 私人订阅版',
+    '### 1. 🏭 条目',
+    '正文。',
+    '',
+    '## 信息缺口与明日关注',
+    '八处没闭合。',
+    '> 旁注：窗口口径为 2026-12-15 至 2026-12-18。',
+  ].join('\n')
+  const html = renderNewspaperHtml({ markdown })
+  // Same markup and class as a sourced 旁注 inside a story, so the trailing
+  // column's note does not stand out with a different look.
+  assert.ok(html.includes('<p class="cite">旁注：窗口口径为 2026-12-15 至 2026-12-18。</p>'))
+  assert.equal(html.includes('&gt; 旁注'), false, 'the quote marker must not print as an escaped angle bracket')
+  assert.ok(html.includes('<p class="section-note">八处没闭合。</p>'), 'ordinary section prose is unaffected')
+})
+
 test('a flat daily list is grouped into front-page columns by category emoji', () => {
   const flat = [
     '## 📰 数字孪生日报 2026-12-12',
@@ -145,7 +168,7 @@ test('other domains keep their own category columns instead of one dump column',
 })
 
 test('columns flow instead of using a grid that stretches short sections', () => {
-  assert.ok(NEWSPAPER_HTML_STYLE.includes('columns:4 240px'), 'columns must balance the stories')
+  assert.ok(NEWSPAPER_HTML_STYLE.includes('columns:3 300px'), 'columns must balance the stories')
   assert.ok(NEWSPAPER_HTML_STYLE.includes('break-inside:avoid'), 'a story must not split across columns')
   assert.equal(NEWSPAPER_HTML_STYLE.includes('grid-template-columns'), false, 'a grid row leaves blank space under short sections')
 })
