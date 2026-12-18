@@ -1,12 +1,12 @@
 ---
 id: dti-health-daily
-version: 2
+version: 3
 title: 医疗健康日报
 description: 每天生成 15-25 条医疗健康领域新闻情报
 domain: health
 category: daily
 cadence: daily
-time: "08:55"
+time: "18:00"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-health-news.md
