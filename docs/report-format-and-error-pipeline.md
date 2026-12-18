@@ -102,7 +102,7 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 | 部件 | 位置 | 职责 |
 | :-- | :-- | :-- |
 | 规范 | `preset/dsh-dti-intel/skills/dti-deslop/SKILL.md` | 语料层词表、结构病、报告体裁硬伤、三遍法、自检清单 |
-| 扫描器 | `tools/scan_ai_flavor.py` | 确定性打分，只报不改，离线运行 |
+| 扫描器 | `pipeline/scan_ai_flavor.py` | 确定性打分，只报不改，离线运行；角色直接调用包内路径，不复制到工作区 `tools/` |
 | 接线 | `agent.patch.yml` 的 `# DESLOP` 段 | 两个 writer 强制自检、verifier 记录、lead 决定是否退回 |
 
 ### 2·5.2 扫描器的三个维度

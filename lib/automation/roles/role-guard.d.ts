@@ -16,10 +16,14 @@
  */
 export declare const DTI_ROLE_PRESET_IDS: readonly ["dti-collector-cn", "dti-collector-en", "dti-verifier", "dti-analyst", "dti-daily-writer", "dti-research-writer", "dti-painter"];
 export type DtiRolePresetId = (typeof DTI_ROLE_PRESET_IDS)[number];
+/** The user-facing DTi preset; the only root that gets the lead tool surface. */
+export declare const DTI_ROOT_PRESET_ID = "dsh-dti-intel";
 /** Tools welded by `tool-subagent-control` that a subagent must not use on peers. */
 export declare const SIBLING_DENIED_TOOLS: readonly ["interrupt_agent", "list_agents"];
-/** Filesystem write verbs a subagent report role must not call; it returns JSON via messages. */
-export declare const SUBAGENT_WRITE_DENIED_TOOLS: readonly ["write", "edit"];
+/** Filesystem write verbs a subagent must not call; it returns refs via messages. */
+export declare const SUBAGENT_WRITE_DENIED_TOOLS: readonly ["write", "edit", "apply_patch"];
+/** Shell tools a subagent must not call at all: its artifacts go through host tools. */
+export declare const SUBAGENT_SHELL_DENIED_TOOLS: readonly ["bash", "pwsh", "run_code"];
 /** Tools an unattended run may not call at all: nobody is there to answer. */
 export declare const UNATTENDED_BLOCKED_TOOLS: readonly ["ask_user_question"];
 /** Shell-family tools whose escalation arguments are refused unattended. */
@@ -55,6 +59,12 @@ export declare function installScopeOf(ctx: unknown, shared?: unknown): object |
  * resolver — two resolvers would drift and converge different sessions.
  */
 export declare function roleClaimOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined;
+/**
+ * Resolve either the root preset or a delegated role for tool-surface convergence.
+ * Kept separate from `roleClaimOf` so the call-level role guard stays scoped to
+ * delegated roles (the lead must keep its file/ask-user tools).
+ */
+export declare function surfacePresetOf(ctx: GuardContextLike | undefined, agent: unknown): string | undefined;
 /**
  * Unattended policy, CapGen's `policy.js` trimmed to DTI's business.
  *

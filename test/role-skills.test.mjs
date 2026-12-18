@@ -132,3 +132,21 @@ test('the preset entry declares the skills dependency', async () => {
   // role preset the failure aborts the whole preset — every role session dies.
   assert.deepEqual(entry.inject, ['skills'])
 })
+
+test('the shipped skills provenance manifest covers exactly the skill directories', async () => {
+  const { readdirSync } = await import('node:fs')
+  const skillsRoot = shippedSkillsRoot()
+  const dirs = readdirSync(skillsRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
+    .sort()
+  const manifest = JSON.parse(readFileSync(join(skillsRoot, 'provenance.json'), 'utf8'))
+  assert.equal(manifest.schemaVersion, 1)
+  assert.ok(manifest.owner && manifest.license, 'owner and license must be declared')
+  assert.deepEqual(Object.keys(manifest.skills).sort(), dirs,
+    'every shipped skill must have a provenance entry and no entry may name a missing skill')
+  for (const [name, entry] of Object.entries(manifest.skills)) {
+    assert.ok(entry.origin, `${name} must declare its origin`)
+    assert.ok(entry.source, `${name} must declare its source path`)
+  }
+})

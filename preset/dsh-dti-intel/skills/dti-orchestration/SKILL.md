@@ -29,6 +29,15 @@ description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本
 - 只有结算通知算 done；回执正文不算。
 - 有 waiting_peer 或未结算，只写等待行。
 
+## 4·1 等待纪律（wait_for_agents）
+委派或 send_message 之后调用 `wait_for_agents`（主 Agent 专用，一次等待整棵子树，单次最多 30 秒），按四态出口处理：
+- `all_settled`：没有推进中的子 Agent 了，进入上面的逐行对账；空闲待命不算完成，验收仍按对账表。
+- `message`：有子 Agent 回传，下一步会带上这些消息；处理完仍有未结算角色就再调一次。
+- `user_input`：用户插话，先处理用户输入，再决定是否继续等。
+- `timeout`：等待窗口到期，不是完成也不是失败；`running` 列出仍存活的子 Agent，继续调 `wait_for_agents`，不要用 `list_agents` 轮询，也不要 send_message 催运行中的子 Agent。
+
+`wait_for_agents` 是排序屏障，不要用 bash sleep 或“请稍候”式正文结束回合代替等待。
+
 ## 5. 验收与发布顺序
 1. 核对 verifier 的统计闭合。
 2. 核对日报条数与分类计数。

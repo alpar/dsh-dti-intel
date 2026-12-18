@@ -8,6 +8,16 @@
 
 飞书投递改为原地更新、模板调度调整与文档补齐。
 
+**工具链从「复制到工作区」改为「包内直跑」。** 四个规范脚本（`verify_candidates.py`、`build_analysis.py`、`lint_report.py`、`scan_ai_flavor.py`）与 `collect_github.py` 不再由角色 `cmp -s || cp -f` 复制进工作区 `tools/`，改为先定位安装包再直接调用 `$PKG/pipeline/<脚本>.py`；`dti-toolchain`、`dti-news-protocol`、`dti-deslop`、`dti-report-templates` 四个技能、`agent.patch.yml` 的采集/核验/分析/写作 persona 与相关文档同步改写。等待子 Agent 改用 DTi 自持的四态工具 `wait_for_agents`（all_settled/message/user_input/timeout + running 存活列表），只对主 Agent 开放，子 Agent 调用被拒；提示词与 `dti-orchestration` 按四态语义改写。
+
+**主预设也做工具面收敛。** 新增 `ROOT_TOOL_ALLOW` 与 `restrictRootAgentTools`：主会话创建或切换预设时按白名单裁剪继承的全局工具，`agent/created` 与 `agent-preset/selected` 双入口生效，缺 `restrict`/`view` 面时 fail-open；`role-tool-surface` 的探针同时记录主预设与角色。
+
+**运行记录带脚本指纹。** 新增 `src/automation/runs/script-fingerprint.ts`：每个运行把包内四个规范脚本的 sha256 与集合摘要写进运行记录 `runtime.scripts`，并探测 `python3 --version` 记入 `runtime.python`；改脚本一个字节指纹即变，旧产物不会被当作同口径复用。指纹模块同时声明 `MIN_PYTHON_VERSION = '3.8'`，低于最低版本时在 `runtime.pythonTooOld` 标记（不中断运行，由脚本自己报错）。
+
+**随包技能补来源清单。** `preset/dsh-dti-intel/skills/provenance.json` 登记 11 个随包技能的来源、归属与许可，测试守卫它与技能目录一一对应；将来引入外部 vendored 技能时按同一清单登记 upstream/commit/reviewBy。
+
+**子智能体落盘收归宿主工具层（方案 C）。** 7 个子角色预设移除 `tool-bash`，`tool-fs` 只留只读（`read`/`readImage`，write/edit/applyPatch 全关），新增 `dti-run-tools` 入口挂载三个宿主工具：`dti_artifact_write`（按 kind 白名单写 `runs/<runId>/` 并返回 `{path,sha256,bytes}` 引用，拒绝越界路径与 `reports/`）、`dti_script_run`（在调用者工作区用 `execFile` 跑白名单规范脚本，参数只接受每个脚本的允许 flag，不接受 shell 命令）、`dti_report_publish`（仅主 Agent 落盘 `reports/<stem>.md`）。`ROLE_TOOL_ALLOW` 的子角色从 `bash/read/write/edit` 改为 `read/readImage + 三个宿主工具`；`role-guard` 的 `SUBAGENT_WRITE_DENIED_TOOLS` 扩到 `write/edit/apply_patch`，新增 `SUBAGENT_SHELL_DENIED_TOOLS`（bash/pwsh/run_code）调用期拒绝。技能与 persona 的脚本调用改为 `dti_script_run`，报告草案写 `runs/<run_id>/_work/` 由主 Agent 用 `dti_report_publish` 落盘。
+
 **飞书卡片不再重复投递。** `dsh_feishu_send.mjs` 新增 `--update <msgId…>` 与 `--delete <msgId…>`：报告在投递后又有改动时，用 `--update` 把重新组装的卡片 PATCH 到原消息，保留原位置、表情回应与回复串，群里只看到内容变化；发错了用 `--delete` 撤回。此前「保证卡片与文件一致」的做法是再发一条，会在群里留下两张同一报告的卡片（2026-12-17 政策情报日报真实发生过）。SKILL.md 补上「投递放在报告定稿之后」与两个新参数的说明，运行提示词同步加一条投递顺序约束。
 
 **模板调度。** 11 个任务模板调整了默认触发时间与频率（如科技周报 17:15→01:00、AI 新闻由每周改为每日 20:00），`version` 递增以让已建任务识别新模板；部分模板重写了 `instruction`。`lib/automation/templates/` 构建产物同步。

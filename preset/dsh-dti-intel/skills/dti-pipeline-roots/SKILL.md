@@ -41,5 +41,7 @@ description: DTi 新闻情报站的工作区与工具定位约定：一切读写
 
 会话在任务选定的工作区运行，写文件只落在该工作区内。任务的 `runs/`、`reports/` 就是工作区里的同名目录，由宿主直接读取，不需要任何事后同步。不要在提示词里要求 Agent 写工作区之外的路径，也不要为访问外部目录提权。
 
+子角色没有 bash 与 write/edit：运行产物用 `dti_artifact_write` 写到 `runs/<run_id>/`，规范脚本用 `dti_script_run` 跑，最终 `reports/` 由主 Agent 用 `dti_report_publish` 落盘。
+
 ## 6. 历史任务兼容
 旧任务文本里可能含某台机器的绝对路径（含 `digital-twin-intel-pipeline` 段）。运行时由 `buildRunPrompt` 统一改写为当前工作区；Agent 若读到旧路径，按第 2 节忽略即可，不要照抄执行。

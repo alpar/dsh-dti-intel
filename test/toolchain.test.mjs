@@ -15,11 +15,30 @@ test('dti-toolchain skill exists and names every canonical script', async () => 
   for (const script of ['verify_candidates.py', 'build_analysis.py', 'lint_report.py', 'scan_ai_flavor.py']) {
     assert.ok(text.includes(script), `skill must document ${script}`)
   }
-  // The copy step is what makes the scripts reachable at all: the runtime
-  // workspace tools/ contains only leftovers from earlier runs.
-  assert.ok(text.includes('profiles/*/node_modules/@alpar/dsh-dti-intel'), 'skill must say where the package is')
+  // Scripts are invoked through the host tool dti_script_run, never copied.
+  assert.ok(text.includes('dti_script_run'), 'skill must invoke the host script runner')
   assert.ok(text.includes('--candidates'), 'skill must document multi-batch verification')
   assert.ok(text.includes('verification_decisions.json'), 'skill must document reviewer overrides')
+})
+
+test('the toolchain skills call the host runner instead of copying scripts into the workspace', async () => {
+  const skills = [
+    'preset/dsh-dti-intel/skills/dti-toolchain/SKILL.md',
+    'preset/dsh-dti-intel/skills/dti-news-protocol/SKILL.md',
+    'preset/dsh-dti-intel/skills/dti-deslop/SKILL.md',
+    'preset/dsh-dti-intel/skills/dti-report-templates/SKILL.md',
+  ]
+  for (const file of skills) {
+    const text = await readFile(join(ROOT, file), 'utf8')
+    assert.equal(/python3\s+tools\//.test(text), false, `${file} must not invoke a workspace copy`)
+    assert.equal(/cmp -s .* \|\| cp -f/.test(text), false, `${file} must not tell roles to copy scripts into tools/`)
+    assert.equal(text.includes('dti_script_run'), true, `${file} must invoke scripts through the host runner`)
+    assert.equal(/python3 \$PKG\/pipeline\//.test(text), false, `${file} must not embed a python3 shell call`)
+  }
+  const patch = await readFile(join(ROOT, 'preset/dsh-dti-intel/agent.patch.yml'), 'utf8')
+  assert.equal(/python3 tools\/(verify_candidates|build_analysis|lint_report|scan_ai_flavor)\.py/.test(patch), false,
+    'personas must not point at workspace copies either')
+  assert.equal(patch.includes('tools/scan_ai_flavor.py'), false, 'persona must reference the packaged scanner')
 })
 
 test('the three consuming personas point at dti-toolchain', async () => {
@@ -29,7 +48,8 @@ test('the three consuming personas point at dti-toolchain', async () => {
   for (const role of ['dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
     const block = byId.get(role)
     assert.ok(block !== undefined, `missing preset ${role}`)
-    assert.ok(block.includes('dti-toolchain'), `${role} must reference dti-toolchain`)
+    assert.ok(block.includes('dti_script_run'), `${role} must call the host runner`)
+    assert.ok(!block.includes('python3 "$PKG/pipeline/'), `${role} must not embed a python3 shell call`)
   }
 })
 

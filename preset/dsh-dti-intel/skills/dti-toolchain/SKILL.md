@@ -1,6 +1,6 @@
 ---
 name: dti-toolchain
-description: DTi 规范工具链：核验、分析、报告自检的四个现成脚本，先复制进工作区再调用；禁止用 bash 现写脚本重造去重、日期窗口、统计闭合与格式 lint。
+description: DTi 规范工具链：核验、分析、报告自检的四个现成脚本，经宿主工具 dti_script_run 调用；禁止用 bash 现写脚本重造去重、日期窗口、统计闭合与格式 lint。
 ---
 
 # DTi 规范工具链
@@ -11,37 +11,35 @@ description: DTi 规范工具链：核验、分析、报告自检的四个现成
 
 规则：**先查本 skill 的脚本，能用就直接用；只有脚本确实缺这个能力，才写补丁，并在回执里写明缺什么。**
 
-## 2. 第一步：把脚本放进工作区
+## 2. 第一步：用宿主工具跑规范脚本
 
-任务工作区的 `tools/` 默认只有上一轮留下的临时脚本，没有规范脚本。先做一次幂等复制：
+子角色没有 bash，规范脚本经宿主工具 `dti_script_run` 调用：脚本住在插件包 `pipeline/` 内，由宿主在调用者工作区里执行，返回 `stdout`/`stderr`/`artifacts`。**不要复制脚本到工作区 `tools/`，也不要自己用 bash 调 python**：
 
-```bash
-PKG=$(ls -d "$HOME"/.dsh/profiles/*/node_modules/@alpar/dsh-dti-intel 2>/dev/null | head -1)
-[ -n "$PKG" ] || { echo "PKG_NOT_FOUND"; exit 1; }
-mkdir -p tools
-for f in verify_candidates.py build_analysis.py lint_report.py scan_ai_flavor.py; do
-  cmp -s "$PKG/pipeline/$f" "tools/$f" || cp -f "$PKG/pipeline/$f" "tools/$f"
-done
-ls -1 tools/
+```text
+dti_script_run({ script: "verify_candidates", args: ["--run-dir","runs/<run_id>", ...] })
 ```
 
-`PKG_NOT_FOUND` 说明 profile 布局不同：按 `dti-pipeline-roots` 第 4 节跨 profile 再找一次；找不到就如实回传，不要改写成自己的实现。
+下面的参数列表都按这个形状传给 `dti_script_run` 的 `args`（不要写 `python3`、不要写脚本路径）。
 
 ## 3. 四个脚本
 
 ### 3.1 核验：verify_candidates.py
 
-```bash
-python3 tools/verify_candidates.py \
-  --run-dir "runs/<run_id>" \
-  --candidates "runs/<run_id>/candidates_cn.json" \
-  --candidates "runs/<run_id>/candidates_en.json" \
-  --candidates "runs/<run_id>/candidates_cn_supp.json" \
-  --candidates "runs/<run_id>/candidates_en_supp.json" \
-  --decisions "runs/<run_id>/verification_decisions.json" \
-  --dedup-db ".tmp/pipeline-mirror/cron/dedup_db_industry_intel.json" \
-  --reports-dir "reports" \
-  --today "<YYYY-MM-DD>"
+```text
+dti_script_run({
+  script: "verify_candidates",
+  args: [
+    "--run-dir", "runs/<run_id>",
+    "--candidates", "runs/<run_id>/candidates_cn.json",
+    "--candidates", "runs/<run_id>/candidates_en.json",
+    "--candidates", "runs/<run_id>/candidates_cn_supp.json",
+    "--candidates", "runs/<run_id>/candidates_en_supp.json",
+    "--decisions", "runs/<run_id>/verification_decisions.json",
+    "--dedup-db", ".tmp/pipeline-mirror/cron/dedup_db_industry_intel.json",
+    "--reports-dir", "reports",
+    "--today", "<YYYY-MM-DD>"
+  ]
+})
 ```
 
 `--candidates` 可重复，一次传完主批和全部补采批次；脚本按文件名分批次统计，每批分别闭合。不传 `--candidates` 时仍按旧的 `candidates_cn.json` / `candidates_en.json` 两文件运行。脚本同时接受 `published_at` 与 `first_publish_at`，补采字段不再需要手工改名。
@@ -81,43 +79,44 @@ python3 tools/verify_candidates.py \
 
 ### 3.2 分析：build_analysis.py
 
-```bash
-python3 tools/build_analysis.py \
-  --verified "runs/<run_id>/verified_items.json" \
-  --out "runs/<run_id>/analysis.json" \
-  --limit 20
+```text
+dti_script_run({
+  script: "build_analysis",
+  args: ["--verified", "runs/<run_id>/verified_items.json", "--out", "runs/<run_id>/analysis.json", "--limit", "20"]
+})
 ```
 
 输出 `{ok, clusters, themes}`。它只读 `verdict == "keep"` 的条目，按 `source_grade` 与日期排序。字段契约与 `verify_candidates.py` 严格配套：不要在两者之间插入自定义 schema。
 
 ### 3.3 报告格式自检：lint_report.py
 
-```bash
-python3 tools/lint_report.py --report "reports/<stem>.md" --kind auto --json
+```text
+dti_script_run({ script: "lint_report", args: ["--report", "reports/<stem>.md", "--kind", "auto", "--json"] })
 ```
 
 `--kind` 取 `daily` / `research` / `auto`。`--json` 给出结构化命中项，便于只改被点名的行。**一轮只跑一次，改完再跑一次；不要连续跑五遍。**
 
 ### 3.4 语感自检：scan_ai_flavor.py
 
-```bash
-python3 tools/scan_ai_flavor.py --report "reports/<stem>.md" --threshold 35 --json
+```text
+dti_script_run({ script: "scan_ai_flavor", args: ["--report", "reports/<stem>.md", "--threshold", "35", "--json"] })
 ```
 
 评分低于阈值算过。语感只是参考项，不进入核验的失败判定；不要为了降分改动事实、数字、日期、链接或证据等级。
 
 ## 4. 调用纪律
 
-- 一个阶段开始前先跑第 2 节的复制，之后整轮不再重复复制。
+- 每轮开始时直接用 `dti_script_run` 调包内脚本，不要复制到 `tools/`。
 - 脚本报错时先读错误信息：缺文件、缺参数、schema 不符，按提示修输入，不要改脚本。
-- 需要脚本没有的能力时，先看能不能用两条命令组合出来；确实不行才写脚本，并控制在 50 行内、写进 `runs/<run_id>/_work/` 而不是 `tools/`，避免污染下一轮的规范脚本。
+- 需要写运行产物时用 `dti_artifact_write`（source_health / verified_items / verification_report / analysis / candidates_* / decisions / work / svg），不要自己写文件。
+- 需要脚本没有的能力时，先看能不能用两条命令组合出来；确实不行才写补丁逻辑，并把内容经 `dti_artifact_write` 的 `work` 类写到 `runs/<run_id>/_work/`，不要污染 `tools/`。
 - 回执里写明用了哪些脚本、各自的 stdout 摘要。没跑脚本却声称核验过，视为未核验。
 
 ## 5. 常见错误
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `raw: 0` 但报告写「统计闭合: 是」 | 候选文件是 `{candidates: [...]}`，旧脚本读 `items` | 本 skill 的脚本已兼容；若仍出现，检查是否用了工作区里的旧副本 |
+| `raw: 0` 但报告写「统计闭合: 是」 | 候选文件是 `{candidates: [...]}`，旧脚本读 `items` | 本 skill 的脚本已兼容；若仍出现，检查是否误用了工作区里的旧副本而非包内脚本 |
 | 补采批次整批 `missing_date` | 旧脚本只读 `published_at`，补采写的是 `first_publish_at` | 用本 skill 的脚本并把补采文件加进 `--candidates`；不要手工改字段 |
 | `PKG_NOT_FOUND` | profile 目录布局不同 | 按 `dti-pipeline-roots` 跨 profile 查找 |
 | `no candidate array` | 传错文件或采集未产出 | 先修采集，不要手写替代 |

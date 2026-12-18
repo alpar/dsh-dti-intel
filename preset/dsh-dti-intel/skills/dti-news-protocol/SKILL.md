@@ -42,7 +42,7 @@ event_date：从正文提取的事件日期；publishedAt 只是搜索字段，�
 
 历史语料按日期取窗口内的全部报告标题（日期取文件名，缺日期用文件 mtime），再加去重库。按文件名倒序取最近几份会取到 `operation-log.md` 与周报，反而取不到当日日报，这是旧版本的缺陷。
 
-别名表在包内 `pipeline/entity_aliases.json`，脚本按自身目录读取它。要用自定义表，先 `cp "$PKG/pipeline/entity_aliases.json" tools/`，或用 `--aliases` 指到别的文件。
+别名表在包内 `pipeline/entity_aliases.json`，脚本按自身目录读取它。要用自定义表，用 `--aliases` 指到自己的文件，不要把别名表复制进 `tools/`。
 
 ## 5. 日期窗口
 - 基准窗口最近 24 小时；`date` 只是文件名与标题用的日期标签，不是窗口起点。
@@ -97,16 +97,17 @@ raw = dup + out_of_window + ineligible + eligible。
 
 GitHub 是代码与发布的原生一手源，但网页搜索只回 issue、镜像和 SEO 页。用 REST 脚本，不用 `site:github.com`。
 
-```bash
-PKG=$(ls -d "$HOME"/.dsh/profiles/*/node_modules/@alpar/dsh-dti-intel 2>/dev/null | head -1)
-mkdir -p tools
-cmp -s "$PKG/pipeline/collect_github.py" tools/collect_github.py || cp -f "$PKG/pipeline/collect_github.py" tools/collect_github.py
-python3 tools/collect_github.py \
-  --run-id "<run_id>" \
-  --repos "TencentARC/WorldRender,owner/repo" \
-  --topics "world-model,digital-twin,physical-ai" \
-  --window-days 2 \
-  --out "runs/<run_id>/candidates_github.json"
+```text
+dti_script_run({
+  script: "collect_github",
+  args: [
+    "--run-id", "<run_id>",
+    "--repos", "TencentARC/WorldRender,owner/repo",
+    "--topics", "world-model,digital-twin,physical-ai",
+    "--window-days", "2",
+    "--out", "runs/<run_id>/candidates_github.json"
+  ]
+})
 ```
 
 - 输出字段与 `candidates_en.json` 一致，candidate_id 前缀 `gh-`，`source_tier=official`。

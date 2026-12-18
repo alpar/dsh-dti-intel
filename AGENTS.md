@@ -51,7 +51,7 @@ npm run rubric         # 质量评分
 | `src/plugin-page/server/` | 纯函数：报告、运行、分页、缓存 |
 | `src/plugin-page/service/` | 页面接口的业务逻辑 |
 | `templates/` | 内置任务模板资产（构建复制到 `lib/automation/templates`） |
-| `pipeline/` | 角色复制进工作区 `tools/` 的 Python 规范脚本与 `schemas/` |
+| `pipeline/` | 经宿主工具 `dti_script_run` 调用的 Python 规范脚本与 `schemas/`（不复制进工作区 `tools/`） |
 | `plugin-page/client-src/*.js` | 前端分片，顺序由 `manifest.js` 决定（不靠文件名排序）；单分片 ≤900 行 |
 | `config-ui/` | 插件设置卡（另一套界面） |
 | `preset/` | agent 预设与人设 |

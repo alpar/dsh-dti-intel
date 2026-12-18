@@ -32,6 +32,17 @@ export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
  *     it gets the file+message face without retrieval, like the writers.
  */
 export declare const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>>;
+/**
+ * Tools the lead (root) keeps from the host-global layer.
+ *
+ * The lead orchestrates, reviews and delivers: it needs the messaging pair, the
+ * spawn tools, file tools for merging writer output, search-free review tools,
+ * the todo board, and the automation tools it mounts itself. Everything else a
+ * profile-wide plugin adds (MCP integrations, image generators, other team
+ * boards) is denied. Scoped rows registered by the preset are not affected —
+ * `restrictableNames` only covers inherited layers.
+ */
+export declare const ROOT_TOOL_ALLOW: readonly string[];
 /** Allow-list keys in declaration order; kept as one export so tests assert coverage. */
 export declare const DTI_ROLE_ALLOW_KEYS: readonly DtiRolePresetId[];
 export interface RoleToolSurfaceResult {
@@ -54,6 +65,12 @@ export interface RoleAgentLike {
  * `restrict({ allow: [] })` is rejected by the host as an empty filter.
  */
 export declare function restrictRoleAgentTools(agent: RoleAgentLike | undefined, allowTools: readonly string[]): RoleToolSurfaceResult;
+/**
+ * Converge the root (lead) session's inherited tool layer to the lead allow-list.
+ * Same shape as the role path: an allow-list over `restrictableNames`, scoped
+ * rows untouched, and a missing view/restrict face fails open with `allowFailed`.
+ */
+export declare function restrictRootAgentTools(agent: RoleAgentLike | undefined): RoleToolSurfaceResult;
 /** One convergence is recorded per session so tests and logs can assert what happened. */
 export interface RoleToolSurfaceProbe extends RoleToolSurfaceResult {
     agentId: string | undefined;

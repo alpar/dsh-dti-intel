@@ -25,7 +25,12 @@
       "import": "./lib/role-skills-entry.js",
       "default": "./lib/role-skills-entry.js"
     },
-    "./locale/*.json": "./locale/*.json"
+    "./locale/*.json": "./locale/*.json",
+    "./run-tools": {
+      "types": "./lib/run-tools-entry.d.ts",
+      "import": "./lib/run-tools-entry.js",
+      "default": "./lib/run-tools-entry.js"
+    }
   },
   "files": [
     "lib",

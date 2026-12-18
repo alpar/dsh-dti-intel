@@ -142,6 +142,12 @@ export interface RunTaskOptions {
 export interface RuntimeLike {
   pushEnabled?: boolean
   feishuHomeChatId?: string
+  /** Digest set of the packaged canonical scripts the run executed. */
+  scripts?: { scripts: Array<{ script: string; sha256: string; bytes: number }>; digest: string }
+  /** Optional Python version recorded alongside the script digests. */
+  python?: string
+  /** True when the probed Python is older than the pipeline's minimum (3.8). */
+  pythonTooOld?: boolean
 }
 
 export interface RunErrorEntry {

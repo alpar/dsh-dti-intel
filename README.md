@@ -57,7 +57,7 @@ src/                        TypeScript 宿主源码
   shared/                   公共类型守卫
   types/                    宿主与 schemastery 的最小类型声明
 templates/                  内置任务模板（构建时复制到 lib/automation/templates）
-pipeline/                   角色复制进工作区 tools/ 的 Python 规范脚本；schemas/ 随它放
+pipeline/                   经宿主工具 dti_script_run 调用的 Python 规范脚本；schemas/ 随它放
 config/                     宿主配置 schema（入口为 lib/config/index.js）
 config-ui/src/client.js     配置卡源码 → config-ui/client.js
 plugin-page/client-src/     页面客户端分片 → client.src.js → client.js

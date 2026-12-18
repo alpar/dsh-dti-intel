@@ -4,7 +4,9 @@ import {
   DTI_ROLE_PRESET_IDS,
   DTI_ROLE_ALLOW_KEYS,
   ROLE_TOOL_ALLOW,
+  ROOT_TOOL_ALLOW,
   restrictRoleAgentTools,
+  restrictRootAgentTools,
   registerRoleToolSurface,
   roleToolSurfaceProbes,
   resetRoleToolSurfaceProbes,
@@ -36,9 +38,12 @@ test('every role has an allow list and every preset id is covered', () => {
     for (const name of ['send_message', 'skill']) {
       assert.ok(allow.includes(name), `${role} must keep ${name}`)
     }
-    // File tools are what read the previous stage's artifact.
-    for (const name of ['bash', 'read']) {
+    // Read-only file access plus host-side run tools; no bash and no write/edit.
+    for (const name of ['read', 'readImage', 'dti_artifact_write', 'dti_script_run']) {
       assert.ok(allow.includes(name), `${role} must keep ${name}`)
+    }
+    for (const name of ['bash', 'write', 'edit', 'apply_patch']) {
+      assert.ok(!allow.includes(name), `${role} must not keep ${name}`)
     }
   }
 })
@@ -79,14 +84,14 @@ test('only retrieval roles keep web tools; the analyst is forbidden to fetch', (
 })
 
 test('restrict keeps only the allowed globals and reports what it removed', () => {
-  const { agent, calls } = agentWith(['workbuddy_draw_image', 'bash', 'send_message', 'mcp_connector_status'])
+  const { agent, calls } = agentWith(['workbuddy_draw_image', 'bash', 'read', 'send_message', 'mcp_connector_status'])
   const result = restrictRoleAgentTools(agent, ROLE_TOOL_ALLOW['dti-analyst'])
   assert.equal(result.outcome, 'restricted')
   assert.equal(result.allowFailed, false)
-  assert.deepEqual(result.allowedGlobals, ['bash', 'send_message'])
-  assert.deepEqual(result.removedGlobals, ['mcp_connector_status', 'workbuddy_draw_image'])
+  assert.deepEqual(result.allowedGlobals, ['read', 'send_message'])
+  assert.deepEqual(result.removedGlobals, ['bash', 'mcp_connector_status', 'workbuddy_draw_image'])
   assert.equal(calls.length, 1)
-  assert.deepEqual([...calls[0].allow].sort(), ['bash', 'send_message'])
+  assert.deepEqual([...calls[0].allow].sort(), ['read', 'send_message'])
 })
 
 test('an empty intersection is expressed as deny, because restrict rejects an empty allow', () => {
@@ -152,14 +157,43 @@ test('register converges a role session on agent/created and dedupes by session 
   assert.equal(roleToolSurfaceProbes()[0].presetId, 'dti-analyst')
 })
 
-test('a non-role session is never restricted', () => {
+test('a session on another preset is never restricted', () => {
   resetRoleToolSurfaceProbes()
-  const { ctx, handlers } = eventCtx(() => 'dsh-dti-intel')
+  const { ctx, handlers } = eventCtx(() => 'other-preset')
   registerRoleToolSurface(ctx)
   const { agent, calls } = agentWith(['workbuddy_draw_image'], { sessionId: 'root-1' })
   handlers.get('agent/created')({ agent })
   assert.equal(calls.length, 0)
   assert.equal(roleToolSurfaceProbes().length, 0)
+})
+
+test('the lead preset converges its inherited layer to the lead allow-list', () => {
+  resetRoleToolSurfaceProbes()
+  const { ctx, handlers } = eventCtx(() => 'dsh-dti-intel')
+  registerRoleToolSurface(ctx)
+  const { agent, calls } = agentWith(['workbuddy_draw_image', 'bash', 'send_message', 'wait_agent', 'todo_write'], { sessionId: 'root-2' })
+  handlers.get('agent/created')({ agent })
+  assert.equal(calls.length, 1, 'the root must converge once')
+  assert.deepEqual(calls[0], { allow: ['bash', 'send_message', 'todo_write', 'wait_agent'] })
+  const probe = roleToolSurfaceProbes()[0]
+  assert.equal(probe.presetId, 'dsh-dti-intel')
+  assert.deepEqual(probe.removedGlobals, ['workbuddy_draw_image'])
+})
+
+test('root allow-list keeps lead orchestration tools and drops unrelated globals', () => {
+  for (const name of ['bash', 'read', 'write', 'edit', 'send_message', 'skill', 'wait_agent', 'list_agents', 'todo_write']) {
+    assert.ok(ROOT_TOOL_ALLOW.includes(name), `lead must keep ${name}`)
+  }
+  for (const name of ['workbuddy_draw_image', 'codebuddy_ask', 'publish_artifact', 'mcp_anything']) {
+    assert.equal(ROOT_TOOL_ALLOW.includes(name), false, `lead must not keep ${name}`)
+  }
+})
+
+test('root convergence fails open when the pre-restriction view is missing', () => {
+  const { agent } = agentWith(undefined, { sessionId: 'root-3' })
+  const result = restrictRootAgentTools(agent)
+  assert.equal(result.allowFailed, true)
+  assert.deepEqual(result.removedGlobals, [])
 })
 
 /** A Cordis 4 (DSH 0.3) context: `root` is a symbol key, so the property read throws. */

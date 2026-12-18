@@ -21,7 +21,7 @@
     },
     {
       "name": "pipeline",
-      "purpose": "角色复制进工作区 tools/ 的 Python 规范脚本"
+      "purpose": "经宿主工具 dti_script_run 调用的 Python 规范脚本（不复制进工作区 tools/）"
     },
     {
       "name": "config",
