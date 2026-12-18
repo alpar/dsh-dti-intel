@@ -41,19 +41,20 @@
       container-name: dti-skel; }
     /* Newspaper front page, mirroring the rendered report: a centred masthead
        over the double rule, then flowing columns. The column count follows the
-       same 240px minimum the report uses, so the placeholder and the document
+       same 300px minimum the report uses, so the placeholder and the document
        wrap at the same width. */
     .dti-skel-masthead { display: flex; flex-direction: column; align-items: center; gap: 10px;
       padding-bottom: 14px; border-bottom: 5px double var(--dti-line-soft); flex: none; }
     .dti-skel-title { border-radius: 6px; }
     /* The columns take the remaining height and spread their stories over it,
        which is what a full page of prose looks like before it arrives.
-       The track count copies the report's own rule (columns: N 240px plus a
-       26px gap): four tracks need 1038px of frame, three need 772px, two need
-       506px. The breakpoints are container queries on the frame, because a
-       viewport width is not the content width — a 1040px window leaves a 992px
-       frame, which the report fills with three columns, and a viewport query
-       would have painted four here. */
+       The track count copies the report's own rule (columns: 3 300px plus a
+       26px gap): three tracks need 952px of frame and two need 626px, so the
+       report never paints three columns in a frame narrower than 952px. The
+       breakpoints are container queries on the frame, because a viewport width
+       is not the content width — a 1040px window leaves a 992px frame, which
+       the report fills with three columns, and a viewport query would get the
+       count wrong here. */
     .dti-skel-columns { display: grid; gap: 0 26px; flex: 1 1 auto; align-content: start;
       grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .dti-skel-column { display: flex; flex-direction: column; gap: 10px; padding: 0 12px;
@@ -62,16 +63,11 @@
     /* Only as many placeholders as the width can hold; the extra ones stay out
        of the flow instead of wrapping onto a second row. Three is the base so a
        browser without container queries still paints the common case. */
-    .dti-skel-column:nth-child(n+4) { display: none; }
-    @container dti-skel (min-width: 1038px) {
-      .dti-skel-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .dti-skel-column:nth-child(n+4) { display: flex; }
-    }
-    @container dti-skel (max-width: 771px) {
+    @container dti-skel (max-width: 951px) {
       .dti-skel-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .dti-skel-column:nth-child(n+3) { display: none; }
     }
-    @container dti-skel (max-width: 505px) {
+    @container dti-skel (max-width: 625px) {
       .dti-skel-columns { grid-template-columns: minmax(0, 1fr); }
       .dti-skel-column:nth-child(n+2) { display: none; }
     }

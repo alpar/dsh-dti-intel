@@ -224,7 +224,6 @@
       [5, 4, 3, 5, 3, 4],
       [4, 5, 4, 3, 4, 4],
       [5, 3, 4, 5, 3, 4],
-      [4, 4, 5, 3, 4, 3],
     ];
     const column = (index) =>
       h('div', { key: 'col' + index, className: 'dti-skel-column' },
@@ -237,5 +236,5 @@
           h(SkeletonBlock, { width: '30%', height: 10 }),
           h(SkeletonBlock, { width: '22%', height: 9 })),
         h('div', { className: 'dti-skel-columns' },
-          column(0), column(1), column(2), column(3))));
+          column(0), column(1), column(2))));
   }
