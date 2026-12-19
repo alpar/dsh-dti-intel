@@ -91,14 +91,16 @@ test('release docs keep the three-action QA boundary table stable', async () => 
 
 test('QA prompts carry the reading list, environment boundary and real previous-tag scope', async () => {
   const qaSkill = await readFile(QA_SKILL, 'utf8')
-  for (const token of ['必读材料', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'docs/release-qa.md', 'docs/layout.md', '临时 DSH_HOME', '不打印 secret', 'Node 20']) {
+  for (const token of ['必读材料', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'docs/release-qa.md', 'docs/layout.md', '临时 DSH_HOME', '不打印 secret', 'Node 20', 'qa-env.mjs', 'auto/deepseek-v4.1-flash', '运行过程备注']) {
     assert.ok(qaSkill.includes(token), 'dti-release-qa skill missing: ' + token)
   }
+  assert.equal(/model:\s*[`"']?workbuddy\/deepseek-v4\.1-flash/.test(qaSkill), false, 'QA skill must not set the unregistered workbuddy model')
+  assert.ok(qaSkill.includes('UNKNOWN_MODEL'), 'skill must warn that the unregistered workbuddy model yields UNKNOWN_MODEL')
   assert.equal(qaSkill.includes('默认 `true`（own 模式）'), false, 'stale v1.7 compatibility wording must go')
   assert.equal(qaSkill.includes('只重写 `runs.jsonl` 旧文件'), false, 'retired backfill wording must go')
 
   const docs = await readFile(join(ROOT, 'docs/release-qa.md'), 'utf8')
-  for (const token of ['委派提示词模板', '必读材料', '临时 DSH_HOME', 'NOT RUN']) {
+  for (const token of ['委派提示词模板', '必读材料', '临时 DSH_HOME', 'NOT RUN', 'qa-env.mjs', 'auto/deepseek-v4.1-flash']) {
     assert.ok(docs.includes(token), 'docs/release-qa.md missing: ' + token)
   }
   const releaseSkill = await readFile(RELEASE_SKILL, 'utf8')
@@ -106,7 +108,7 @@ test('QA prompts carry the reading list, environment boundary and real previous-
   assert.equal(releaseSkill.includes('QA 闸门只在 `merge` 前触发'), false, 'QA only guards GitHub Release')
 
   const output = execFileSync(process.execPath, [SCRIPT, 'qa'], { cwd: ROOT, encoding: 'utf8' })
-  for (const token of ['AGENTS.md', 'docs/release-qa.md', '临时 DSH_HOME', '不打印 secret']) {
+  for (const token of ['AGENTS.md', 'docs/release-qa.md', '临时 DSH_HOME', '不打印 secret', 'qa-env.mjs', 'auto/deepseek-v4.1-flash', '运行过程备注']) {
     assert.ok(output.includes(token), 'release-flow qa output missing: ' + token)
   }
   const described = spawnSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: ROOT, encoding: 'utf8' })

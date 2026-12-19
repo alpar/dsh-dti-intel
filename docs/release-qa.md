@@ -42,7 +42,14 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
 第一步必须调用 skill({ name: "dti-release-qa" })，按它的 Stage 0–3 与六段报告契约全流程执行，不得跳过。
 开始前先读这些项目入口材料：AGENTS.md、README.md、CONTRIBUTING.md 第 4/8/9/10 节、docs/release-qa.md、docs/layout.md、以及相关的 docs/deprecations.md 等；不要只 grep。
 边界：不得修改业务代码/测试/版本，不得 commit/tag/push/创建 Release。
-运行时冒烟必须用临时 DSH_HOME（/tmp/dti-release-qa-<id>/home）和临时 cwd，不读写真实 ~/.dsh 的 profile/storage；需要凭据时只能在隔离副本内只读使用，不打印 secret；挂起的隔离宿主、job 与端口结束时要 kill/stop 并验证无残留；清理临时目录前保留证据摘要。没有凭据或某项不可执行就写 NOT RUN，不得冒充通过。
+隔离环境用现成脚本准备，不要手工拼装配置：
+  node scripts/qa-env.mjs prepare --id <id>     # 建 /tmp/dti-release-qa-<id>/{home,work}，固定 provider: magpie / model: auto/deepseek-v4.1-flash，只读复制凭据 0600
+  node scripts/qa-env.mjs probe --id <id>       # 用隔离凭据探活网关，返回 ok/http/model/reply；失败先修环境再继续
+  node scripts/qa-env.mjs clean --id <id>       # 结束后清理
+启动宿主必须同时设 HOME 与 DSH_HOME（只设 DSH_HOME 会让插件默认的 os.homedir() 读到真实 ~/.dsh 旧任务表，触发内置任务补跑、污染隔离域）：
+  HOME=/tmp/dti-release-qa-<id>/home DSH_HOME=/tmp/dti-release-qa-<id>/home dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open
+不要修改脚本生成的隔离配置；模型固定为 magpie/auto/deepseek-v4.1-flash，不要改回 workbuddy/deepseek-v4.1-flash（provider 清单里没有它，会 UNKNOWN_MODEL）。
+不读写真实 ~/.dsh 的 profile/storage；凭据只在隔离副本内只读使用，不打印 secret；挂起的隔离宿主、job 与端口结束时要 kill/stop 并验证无残留；清理临时目录前保留证据摘要。没有凭据或某项不可执行就写 NOT RUN，不得冒充通过。
 本机只有 Node 22 时，可引用同 commit 的 GitHub CI node20 job 结果，并注明是 CI 证据而非本地执行。
 请原样返回 dti-release-qa 的六段报告（结论、基线、门禁结果、问题清单、未覆盖项、放行条件），带命令和证据。
 ```
@@ -50,7 +57,9 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
 常见委派失败（不要重犯）：
 
 - **只给六个输入就开跑**：子 agent 不知道 DTI 是什么，会到处找入口。必须把上框架里的“必读材料”一起给全。
-- **让子 agent 自建无凭据的 DSH_HOME 后把 MISSING_CREDENTIAL 当产品失败**：隔离宿主可以自建，但成功链路需要凭据隔离副本，或如实记 `NOT RUN`。
+- **让子 agent 自建无凭据的 DSH_HOME 后把 MISSING_CREDENTIAL 当产品失败**：隔离环境用 `node scripts/qa-env.mjs prepare --id <id>` 准备（带只读凭据副本与固定模型），不要手工拼装或漏复制凭据。
+- **隔离模型写成 provider 清单里没有的 id**：默认模型固定 `provider: magpie / model: auto/deepseek-v4.1-flash`（清单里有）；`workbuddy/deepseek-v4.1-flash` 不在 magpie 的 models 列表里，会 `UNKNOWN_MODEL`。
+- **只设 DSH_HOME 不设 HOME**：`os.homedir()` 仍指向真实 home，宿主会导入真实旧任务表并补跑内置任务；启动命令必须同时带 `HOME=<隔离home>`，起始运行记录应为空（无内置补跑）。
 - **子 agent 自起宿主后不清理**：必须要求它报告 pid/端口/job 并在结束 kill，清理临时 DSH_HOME。
 - **把旧 tag 当变更范围**：若 `HEAD == 目标 tag`，应取“上一 tag..HEAD”，不要写 空范围。
 
