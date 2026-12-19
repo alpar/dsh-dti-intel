@@ -54,7 +54,13 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
 
 - 不得修改业务代码、测试断言、配置默认值、版本号或 lockfile；不得 commit / tag / push，不得创建 Release。
 - 运行时冒烟用**临时 DSH_HOME**（如 `/tmp/dti-release-qa-<id>/home`）和临时 cwd；不读写用户的真实 `~/.dsh` profile / storage。
-- 需要真实模型凭据时，只能把既有凭据只读复制到隔离副本（权限不放开，绝不打印 secret）；拿不到就记 `NOT RUN`，不得冒充通过。
+- **隔离环境一律用 `node scripts/qa-env.mjs` 准备，不要手工拼装配置**：
+  - `prepare --id <id>`：建 `/tmp/dti-release-qa-<id>/{home,work}`，从 `dti-web` profile 抽 `llm-pi-ai` 段，固定默认模型 **`provider: magpie / model: auto/deepseek-v4.1-flash`**，只读复制凭据（0600，不打印 secret）。
+  - `probe --id <id>`：用隔离凭据探活网关，返回 `{ok,http,model,reply}`；`ok:false` 先修环境，不要继续跑宿主。
+  - `clean --id <id>`：结束后清理临时目录。
+  - 启动宿主：`DSH_HOME=/tmp/dti-release-qa-<id>/home dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open`（端口自选，避开占用）。
+  - 不要改脚本生成的隔离配置；模型固定 `auto/deepseek-v4.1-flash`，`workbuddy/deepseek-v4.1-flash` 不在 magpie models 清单里，用了会 `UNKNOWN_MODEL`。
+- 需要真实模型凭据时，只能把既有凭据只读复制到隔离副本（权限不放开，绝不打印 secret）；拿不到或 `probe` 不通就记 `NOT RUN`，不得冒充通过。
 - 浏览器检查用既有 playwright-core 与系统 Chrome，截图放 `/tmp` 并在报告给路径。
 - 启动的隔离宿主、job 与端口结束时必须终止并验证无残留；清理临时目录前保留证据摘要。
 - 本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果，并注明这是 CI 证据而非本地执行。
@@ -145,6 +151,10 @@ npm pack --dry-run --json
 6. 卸载插件后钩子与定时器被清理（无残留 tick、无残留写入）
 
 任一步不可执行且无替代证据 → 记 `NOT RUN` 并提升为 CONDITIONAL，不得视为通过。
+
+**成功链路的最小闭环（务必真实跑一次）**：用 `qa-env` 起的隔离宿主，通过 UI（Playwright）或页面接口新建一个轻量任务（指令只回一个短词，如“只回复 pong”），手动运行，等终态；确认 `status=succeeded`、run 记录与通知落盘，且 session 日志里的模型是 `provider: magpie / model: auto/deepseek-v4.1-flash`。不要用 `workbuddy/deepseek-v4.1-flash`，也不要因为首轮 `UNKNOWN_MODEL` 就把模型链路记成 `NOT RUN`——那是隔离配置没按 `qa-env` 准备。
+
+**过程反馈（写进报告）**：在报告末尾「## 4. 问题清单」之后、或「## 5. 未覆盖项」里，追加一段 `运行过程备注`，只写本次 QA 实际踩到的坑（例如：某步命令超时、某端口被占、UI 选择器难找、某个脚本参数不直观、哪项最耗时），每条一句话，供主会话迭代 QA 提示词与工具。没有就写“无”。
 
 ## 四、检查矩阵速查
 
