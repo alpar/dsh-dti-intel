@@ -89,7 +89,7 @@ function run(command, args) {
 }
 
 /** Build the isolated home. Idempotent for the same id: resets that home first. */
-export function prepare(id, sourceProfile = SOURCE_PROFILE) {
+export function prepare(id, sourceProfile = SOURCE_PROFILE, sourceHome = HOME) {
   const p = qaPaths(id)
   rmSync(p.base, { recursive: true, force: true })
   mkdirSync(p.profile, { recursive: true, mode: 0o700 })
@@ -114,7 +114,8 @@ export function prepare(id, sourceProfile = SOURCE_PROFILE) {
   if (existsSync(sourceModules)) {
     try { run('ln', ['-s', sourceModules, join(p.profile, 'node_modules')]) } catch { /* optional */ }
   }
-  copyFileSync(CREDENTIALS, join(p.home, '.credentials.yaml'))
+  const sourceCredentials = join(sourceHome, '.dsh', '.credentials.yaml')
+  copyFileSync(sourceCredentials, join(p.home, '.credentials.yaml'))
   run('chmod', ['600', join(p.home, '.credentials.yaml')])
 
   // HOME must be isolated too. DSH_HOME alone is not enough: the DTi preset's
@@ -175,7 +176,7 @@ function main() {
     const id = arg('id')
     if (id === undefined) fail('prepare needs --id <id>')
     let facts
-    try { facts = prepare(id, arg('source') || SOURCE_PROFILE) } catch (error) { fail(error.message) }
+    try { facts = prepare(id, arg('source') || SOURCE_PROFILE, arg('home') || HOME) } catch (error) { fail(error.message) }
     process.stdout.write(JSON.stringify(facts, null, 2) + '\n')
     return
   }
