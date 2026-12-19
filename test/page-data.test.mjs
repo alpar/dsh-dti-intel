@@ -618,6 +618,26 @@ test('reportSummary produces a 150-200 character digest from highlights', () => 
   assert.ok(!summary.includes('#'))
 })
 
+test('a pictorial summary skips the illustration credit and reads the story opening', () => {
+  const md = [
+    '## 📰 每日儿童睡前故事 2026-12-19',
+    '',
+    '今晚的故事：《一盏一盏亮起来的小冰灯》 · 主角：团子，一只住在山坡上的小雪兔',
+    '',
+    '## 🌙 夜幕降临',
+    '',
+    '山坡上住着几户人家，团子家在最上头。团子是一只小雪兔，毛白得像刚落下的一捧雪。',
+    '',
+    '> 插画位：团子蹲在铜盆旁看冰',
+    '',
+    '> 插画：DSH 画报组 · 2026-12-19',
+  ].join('\n')
+  const summary = reportSummary(md)
+  assert.ok(summary.includes('一盏一盏亮起来的小冰灯'), 'the story opening must be the digest')
+  assert.equal(summary.includes('插画：'), false, 'an illustration credit is not a summary')
+  assert.equal(summary.includes('插画位：'), false, 'a picture placeholder is not a summary')
+})
+
 test('listReports includes weekly and monthly report kinds with openable keys', () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-report-kinds-'))
   try {

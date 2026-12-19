@@ -299,3 +299,56 @@ test('apply keeps name/apply exports and registers the page prefix', async () =>
   await registration.handler({ method: 'GET', url: '/dti-page/reports', headers: {} }, response)
   assert.equal(response.statusCode, 200)
 })
+
+test('the credentials route lists status only, and writes go through one seam', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-cred-'))
+  const store = new Map()
+  // A stand-in for the host credentials service: write-only, masked reads.
+  const credentials = {
+    describe: async ref => ({ configured: store.has(ref), writable: true, masked: store.has(ref) ? 'ghp_••••0' : '' }),
+    set: async (ref, value) => { store.set(ref, value) },
+    unset: async ref => { store.delete(ref) },
+  }
+  const handler = createPageHandler({ workspaceRoot: dir, getCredentials: () => credentials })
+
+  const list = await call(handler, 'GET', '/dti-page/credentials')
+  assert.equal(list.status, 200)
+  assert.equal(list.body.rows.length, 1)
+  assert.equal(list.body.rows[0].ref, 'GITHUB_TOKEN')
+  assert.equal(list.body.rows[0].configured, false)
+  // A read must never carry the value, only a mask.
+  assert.equal(JSON.stringify(list.body).includes('value'), false)
+
+  const set = await call(handler, 'POST', '/dti-page/credentials/set', { ref: 'GITHUB_TOKEN', value: 'ghp_test_1234567890' })
+  assert.equal(set.status, 200)
+  assert.equal(set.body.row.configured, true)
+  assert.equal(set.body.row.mask.includes('ghp_test_1234567890'), false, 'the mask must not echo the secret')
+  assert.equal(store.get('GITHUB_TOKEN'), 'ghp_test_1234567890')
+
+  // A short value is refused rather than stored.
+  const bad = await call(handler, 'POST', '/dti-page/credentials/set', { ref: 'GITHUB_TOKEN', value: 'short' })
+  assert.equal(bad.status, 400)
+  assert.equal(bad.body.reason, 'invalid_secret')
+  assert.equal(store.get('GITHUB_TOKEN'), 'ghp_test_1234567890', 'a refused write leaves the old value')
+
+  // A ref this plugin does not own cannot be written through its page.
+  const stranger = await call(handler, 'POST', '/dti-page/credentials/set', { ref: 'FEISHU_APP_SECRET', value: 'someone_elses_secret' })
+  assert.equal(stranger.status, 400)
+  assert.equal(stranger.body.reason, 'unknown_credential')
+
+  const clear = await call(handler, 'POST', '/dti-page/credentials/clear', { ref: 'GITHUB_TOKEN' })
+  assert.equal(clear.status, 200)
+  assert.equal(clear.body.row.configured, false)
+  assert.equal(store.size, 0)
+})
+
+test('a host without a credentials service says so instead of pretending', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-cred-none-'))
+  const handler = createPageHandler({ workspaceRoot: dir })
+  const list = await call(handler, 'GET', '/dti-page/credentials')
+  assert.equal(list.status, 200)
+  assert.equal(list.body.rows[0].writable, false, 'no service means the row is not editable')
+  const set = await call(handler, 'POST', '/dti-page/credentials/set', { ref: 'GITHUB_TOKEN', value: 'ghp_test_1234567890' })
+  assert.equal(set.status, 503)
+  assert.equal(set.body.reason, 'credentials_unavailable')
+})

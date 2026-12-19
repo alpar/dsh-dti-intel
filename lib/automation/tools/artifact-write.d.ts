@@ -1,5 +1,5 @@
 /** Kinds a subagent may write. `report` is reserved for the lead. */
-export type ArtifactKind = 'candidates_cn' | 'candidates_en' | 'candidates_github' | 'source_health' | 'verified_items' | 'verification_report' | 'analysis' | 'decisions' | 'work' | 'svg';
+export type ArtifactKind = 'candidates_cn' | 'candidates_en' | 'candidates_github' | 'source_health' | 'verified_items' | 'verification_report' | 'analysis' | 'decisions' | 'work' | 'svg' | 'image';
 /** Kinds only the lead may write (final report delivery). */
 export type LeadArtifactKind = 'report';
 export declare const SUBAGENT_ARTIFACT_KINDS: readonly ArtifactKind[];
@@ -29,6 +29,7 @@ export interface ArtifactWriteInput {
  *   runs/<runId>/<canonical file>        for fixed kinds
  *   runs/<runId>/_work/<name>            for kind=work
  *   runs/<runId>/_work/<name>.svg        for kind=svg (name without extension)
+ *   runs/<runId>/_work/<name>.<ext>      for kind=image (data URL; png/jpeg/webp/gif)
  *   reports/<name>.md                    for kind=report (lead only)
  */
 export declare function artifactPath(input: ArtifactWriteInput): string;

@@ -16,7 +16,7 @@ import { invalidInput } from '../errors.js'
 export type ArtifactKind =
   | 'candidates_cn' | 'candidates_en' | 'candidates_github'
   | 'source_health' | 'verified_items' | 'verification_report'
-  | 'analysis' | 'decisions' | 'work' | 'svg'
+  | 'analysis' | 'decisions' | 'work' | 'svg' | 'image'
 
 /** Kinds only the lead may write (final report delivery). */
 export type LeadArtifactKind = 'report'
@@ -24,7 +24,7 @@ export type LeadArtifactKind = 'report'
 export const SUBAGENT_ARTIFACT_KINDS: readonly ArtifactKind[] = Object.freeze([
   'candidates_cn', 'candidates_en', 'candidates_github',
   'source_health', 'verified_items', 'verification_report',
-  'analysis', 'decisions', 'work', 'svg',
+  'analysis', 'decisions', 'work', 'svg', 'image',
 ])
 
 export const ALL_ARTIFACT_KINDS: readonly (ArtifactKind | LeadArtifactKind)[] = Object.freeze([
@@ -35,6 +35,7 @@ export const ALL_ARTIFACT_KINDS: readonly (ArtifactKind | LeadArtifactKind)[] = 
 export const ARTIFACT_MAX_BYTES: Readonly<Record<string, number>> = Object.freeze({
   default: 2 * 1024 * 1024,
   svg: 512 * 1024,
+  image: 2 * 1024 * 1024,
 })
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/
@@ -65,6 +66,7 @@ export interface ArtifactWriteInput {
  *   runs/<runId>/<canonical file>        for fixed kinds
  *   runs/<runId>/_work/<name>            for kind=work
  *   runs/<runId>/_work/<name>.svg        for kind=svg (name without extension)
+ *   runs/<runId>/_work/<name>.<ext>      for kind=image (data URL; png/jpeg/webp/gif)
  *   reports/<name>.md                    for kind=report (lead only)
  */
 export function artifactPath(input: ArtifactWriteInput): string {
@@ -95,6 +97,11 @@ export function artifactPath(input: ArtifactWriteInput): string {
     const name = String(input.name ?? '').trim()
     if (!SAFE_NAME.test(name)) throw invalidInput('artifact_path_invalid: svg name is invalid', { code: 'artifact_path_invalid' })
     rel = join('runs', runId, '_work', name.endsWith('.svg') ? name : name + '.svg')
+  } else if (kind === 'image') {
+    const name = String(input.name ?? '').trim()
+    if (!SAFE_NAME.test(name)) throw invalidInput('artifact_path_invalid: image name is invalid', { code: 'artifact_path_invalid' })
+    const ext = decodeImageData(input.content).ext
+    rel = join('runs', runId, '_work', /\.[a-z0-9]+$/i.test(name) ? name : name + ext)
   } else {
     const file = CANONICAL_FILES[kind as ArtifactKind]
     rel = join('runs', runId, file)
@@ -119,7 +126,31 @@ export const CANONICAL_FILES: Readonly<Record<ArtifactKind, string>> = Object.fr
   decisions: 'verification_decisions.json',
   work: '',
   svg: '',
+  image: '',
 })
+
+interface ImageData {
+  bytes: Buffer
+  ext: string
+}
+
+/**
+ * Decode an image artifact. The tool's content channel is JSON/text, so a
+ * bitmap arrives as a base64 data URL; the file on disk is the real binary
+ * (not the data URL text) so the report's image inliner can read it.
+ */
+function decodeImageData(content: unknown): ImageData {
+  const failed = (): never => {
+    throw invalidInput('artifact_kind_invalid: image content must be a data:image/<type>;base64,... URL', { code: 'artifact_kind_invalid', kind: 'image' })
+  }
+  if (typeof content !== 'string') return failed()
+  const match = /^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,([A-Za-z0-9+/=\s]+)$/i.exec(content.trim())
+  if (!match) return failed()
+  const bytes = Buffer.from(match[2].replace(/\s+/g, ''), 'base64')
+  if (bytes.length === 0) return failed()
+  const mime = match[1].toLowerCase()
+  return { bytes, ext: mime === 'jpeg' || mime === 'jpg' ? '.jpg' : '.' + mime }
+}
 
 function serialized(content: unknown, kind: string): string {
   const ext = kind === 'report' || kind === 'verification_report' ? '.md' : kind === 'svg' ? '.svg' : '.json'
@@ -137,20 +168,22 @@ function serialized(content: unknown, kind: string): string {
 export function writeArtifact(input: ArtifactWriteInput): ArtifactRef {
   const target = artifactPath(input)
   const kind = String(input.kind)
-  const text = serialized(input.content, kind)
-  const bytes = Buffer.byteLength(text, 'utf8')
+  const payload: Buffer = kind === 'image'
+    ? decodeImageData(input.content).bytes
+    : Buffer.from(serialized(input.content, kind), 'utf8')
+  const bytes = payload.length
   const max = ARTIFACT_MAX_BYTES[kind] ?? ARTIFACT_MAX_BYTES.default
   if (bytes > max) {
     throw invalidInput(`artifact_too_large: ${bytes} > ${max}`, { code: 'artifact_too_large', bytes, max })
   }
   mkdirSync(dirname(target), { recursive: true })
   const tmp = target + '.tmp-' + process.pid.toString() + '-' + Date.now().toString(36)
-  writeFileSync(tmp, text, 'utf8')
+  writeFileSync(tmp, payload)
   // rename over target is atomic on POSIX within the same directory.
   renameSync(tmp, target)
   return {
     path: relative(resolve(input.workspaceRoot), target).split(sep).join('/'),
-    sha256: createHash('sha256').update(text, 'utf8').digest('hex'),
+    sha256: createHash('sha256').update(payload).digest('hex'),
     bytes,
     kind,
     runId: String(input.runId),

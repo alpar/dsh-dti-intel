@@ -51,3 +51,15 @@ test('a single image over the per-file cap stays a reference', () => {
     assert.equal(out.includes('data:image'), false)
   } finally { rmSync(base, { recursive: true, force: true }) }
 })
+
+test('pictorial image inlining accepts non-SVG formats', () => {
+  const base = mkdtempSync(join(tmpdir(), 'dti-image-formats-'))
+  try {
+    const workspace = join(base, 'ws')
+    mkdirSync(join(workspace, 'reports', 'images'), { recursive: true })
+    writeFileSync(join(workspace, 'reports', 'images', 'scene.webp'), Buffer.from('RIFFxxxxWEBP'))
+    const markdown = '![场景](images/scene.webp)'
+    const out = inlineReportImages(markdown, join(workspace, 'reports', 'x.md'))
+    assert.match(out, /^!\[场景\]\(data:image\/webp;base64,/)
+  } finally { rmSync(base, { recursive: true, force: true }) }
+})

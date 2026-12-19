@@ -62,6 +62,7 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
   - 不要改脚本生成的隔离配置；模型固定 `auto/deepseek-v4.1-flash`，`workbuddy/deepseek-v4.1-flash` 不在 magpie models 清单里，用了会 `UNKNOWN_MODEL`。
 - 需要真实模型凭据时，只能把既有凭据只读复制到隔离副本（权限不放开，绝不打印 secret）；拿不到或 `probe` 不通就记 `NOT RUN`，不得冒充通过。
 - 浏览器检查用既有 playwright-core 与系统 Chrome，截图放 `/tmp` 并在报告给路径。
+- 页面接口的宿主鉴权：`/dti-page/*` 无 Cookie 会 401，这是 C3 的预期，不是插件坏了。要调授权后的接口，先用自己启动日志里带 `?token=` 的 URL 发一次请求（`redirect: 'manual'`）拿 `set-cookie` 的 `dsh-auth-*`，再带同一个 Cookie 调 `/dti-page/*`；Cookie 按 host:port 绑定，换端口/实例都要重新换票（Playwright 直接 `page.goto(tokenURL)` 即可带上）。URL 里的 token 与 Cookie 不得写进报告或留档，临时 cookie jar 用 0600 并在收尾删除。详见 `docs/engineering-lessons-2026-12-19.md`。
 - UI 选择器经验（已踩过）：看板/任务/运行三页顶栏是 `SegmentedControl` 不是 `button` 角色，用 `getByText('任务', {exact:true}).first().click()`；新建任务的指令框是 `contentEditable`（`getByRole('textbox', {name:'任务指令'}).fill(...)`）；新建弹窗 4 个通知开关默认全开（含飞书推送），隔离冒烟先关闭「推送到飞书」，否则会尝试真实外发。
 - 隔离 profile 的 `node_modules` 是指向真实 profile 的符号链接，不要对它跑会改依赖的 `dsh plugin` 命令；停用验证改隔离 profile 的 `package.json` bundles 即可，验证后恢复。
 - 启动的隔离宿主、job 与端口结束时必须终止并验证无残留；清理临时目录前保留证据摘要。

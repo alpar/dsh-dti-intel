@@ -291,7 +291,7 @@ reports     报告索引，键为报告 key（正文不在这里）
 DTI_PIPELINE_ROOT=<pipelineRoot> dsh --profile dti-web --host 127.0.0.1 --port 51290 --no-open
 ~~~
 
-拿到带 token 的地址后，用 curl 带 cookie 访问 `/dti-page/*`；页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。
+拿到带 token 的地址后，**先访问这个地址换 `dsh-auth-*` Cookie**（`umask 077; curl -sS -c /tmp/dti.cookies -o /dev/null "$URL"`，再 `curl -b /tmp/dti.cookies .../dti-page/...`）；直接 `curl /dti-page/*` 是 401。Cookie 按 host:port 绑定，换端口要重新换票；cookie jar 用 `umask 077` 建、收尾删掉。Node 可用 `fetch(url, {redirect:'manual'})` 读 `set-cookie` 放内存里带上；Playwright 直接 `page.goto(url)` 就已经换到。页面交互用 playwright-core 走真实浏览器更可靠（`plugin-page` 的 iframe、懒加载都不是纯 DOM 能覆盖的）。详见 `docs/engineering-lessons-2026-12-19.md`。
 
 截图的最小脚本（`playwright-core` 在 desktop profile 的 `node_modules` 下，浏览器用系统 Chrome）：
 

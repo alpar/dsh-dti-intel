@@ -48,6 +48,7 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
   node scripts/qa-env.mjs clean --id <id>       # 结束后清理
 启动宿主必须同时设 HOME 与 DSH_HOME（只设 DSH_HOME 会让插件默认的 os.homedir() 读到真实 ~/.dsh 旧任务表，触发内置任务补跑、污染隔离域）：
   HOME=/tmp/dti-release-qa-<id>/home DSH_HOME=/tmp/dti-release-qa-<id>/home dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open
+访问 `/dti-page/*` 前先换 Cookie：先请求日志里带 `?token=` 的启动 URL（fetch 用 redirect:'manual'）拿 `set-cookie` 的 `dsh-auth-*`，再带 Cookie 调页面接口；Playwright 直接 `page.goto(tokenURL)`。Cookie 按 host:port 绑定，换端口要重新换票；无 Cookie 的 401 是 C3 的预期，不是环境/插件失败。不要打印 URL token 或 Cookie，临时 cookie jar 用 0600 并收尾删除。
 不要修改脚本生成的隔离配置；模型固定为 magpie/auto/deepseek-v4.1-flash，不要改回 workbuddy/deepseek-v4.1-flash（provider 清单里没有它，会 UNKNOWN_MODEL）。
 不读写真实 ~/.dsh 的 profile/storage；凭据只在隔离副本内只读使用，不打印 secret；挂起的隔离宿主、job 与端口结束时要 kill/stop 并验证无残留；清理临时目录前保留证据摘要。没有凭据或某项不可执行就写 NOT RUN，不得冒充通过。
 本机只有 Node 22 时，可引用同 commit 的 GitHub CI node20 job 结果，并注明是 CI 证据而非本地执行。
@@ -62,6 +63,7 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
 - **只设 DSH_HOME 不设 HOME**：`os.homedir()` 仍指向真实 home，宿主会导入真实旧任务表并补跑内置任务；启动命令必须同时带 `HOME=<隔离home>`，起始运行记录应为空（无内置补跑）。
 - **子 agent 自起宿主后不清理**：必须要求它报告 pid/端口/job 并在结束 kill，清理临时 DSH_HOME。
 - **把旧 tag 当变更范围**：若 `HEAD == 目标 tag`，应取“上一 tag..HEAD”，不要写 空范围。
+- **拿无 Cookie 的 curl 调 `/dti-page/*` 读到 401 就判插件故障**：`/dti-page/*` 由宿主 connection plane 鉴权；先按上面用 `?token=` URL 换 `dsh-auth-*` Cookie（见 `docs/engineering-lessons-2026-12-19.md`）。C3 的「无凭据必须被拒」看到 401 是预期。
 
 ## 判定
 

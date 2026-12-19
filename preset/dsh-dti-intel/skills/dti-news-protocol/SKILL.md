@@ -113,7 +113,10 @@ dti_script_run({
 - 输出字段与 `candidates_en.json` 一致，candidate_id 前缀 `gh-`，`source_tier=official`。
 - `--repos` 放本轮关注的官方仓库；`--topics` 用来发现窗口内新推送的仓库。
 - 仓库的 `pushed_at` 只是活跃信号，不是发布：只有 release 对象能算一手发布，仓库条目要标 `published_at_confidence=low`。
-- 无 token 时脚本限制请求数；有 `GITHUB_TOKEN` 可提高 `--max-requests`。请求被限流要在 source_health 写 fail 与 HTTP 状态，不要静默返回空。
+- 无 token 时脚本限制请求数（匿名 60 次/小时按出口 IP 共享，容易整轮 403）；有 token 可提高 `--max-requests`。
+- token 的取法：配置卡「凭据」页签写入 `GITHUB_TOKEN`（加密存进 DSH 凭据库，只写不回显）；`dti_script_run` 调起采集器时自动解析并经 stdin 下发，**不要把 token 写进 args、环境变量或临时文件**。
+- 失败要能一眼归因：`source_health` 的 `reason` 区分 `rate_limited`（403 且消息含 rate limit，匿名配额用尽）、`unauthorized`（401，token 无效或过期）、`forbidden`（403 权限不足），并带 `authenticated` 表示本次是否带 token。整轮全 403 且 `authenticated=false` 时先补 token 再重跑，不要当成「窗口内无发布」。
+- PAT 最小权限：GitHub 用 fine-grained token，仅授予 public repository 的 `Contents: Read-only`；classic token 读公开仓库可不需要任何 scope，同样设短有效期。
 - 把 `gh-*` 候选并入 `candidates_en.json` 的 `candidates` 数组，source_health 里保留 GitHub 各项。
 
 ### 9.3 arXiv 论文与配套代码

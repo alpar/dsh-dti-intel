@@ -38,6 +38,8 @@ export declare const ERROR_CODES: {
     readonly unknownAction: "unknown_action";
     readonly actionFailed: "action_failed";
     readonly templateCreateFailed: "template_create_failed";
+    readonly invalidSecret: "invalid_secret";
+    readonly credentialsUnavailable: "credentials_unavailable";
 };
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 /** Default HTTP status for each error code. Callers may override when a code maps contextually. */

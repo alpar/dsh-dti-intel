@@ -44,6 +44,17 @@ export interface SessionControllerLike {
         sessionId: string;
     }) => unknown;
 }
+/**
+ * The host credentials service surface the settings page uses.
+ *
+ * Write-only by design: `describe` answers status and a mask, never the value,
+ * so a page read cannot leak a token into the browser or a log line.
+ */
+export interface CredentialServiceLike {
+    describe(ref: string): Promise<unknown>;
+    set(ref: string, value: string): Promise<unknown>;
+    unset(ref: string): Promise<unknown>;
+}
 /** Result of the page authorizer: 401/403/undefined. */
 export type AuthorizeFn = (req: IncomingMessage) => number | undefined;
 /** Options accepted by `createPageHandler`; unknown keys are ignored (legacy callers). */
@@ -73,6 +84,8 @@ export interface PageHandlerOptions {
     getSessionController?: () => SessionControllerLike | undefined;
     /** dsh-cost-meter's service, when that plugin is mounted. */
     getCostMeter?: () => unknown;
+    /** The host credentials service, when this profile exposes one. */
+    getCredentials?: () => CredentialServiceLike | undefined;
     /**
      * Stop a session together with its subagent descendants and await the drain.
      * Cancelling a task run needs this: the root session's own turn is not the
@@ -146,6 +159,12 @@ export interface PageContext {
     getSessionController(): SessionControllerLike | undefined;
     /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
     getCostMeter(): unknown;
+    /**
+     * The host credentials service (encrypted record store), or undefined when
+     * this profile has none. The settings page writes secrets through it so a
+     * token never travels as an environment variable or an argv entry.
+     */
+    getCredentials(): CredentialServiceLike | undefined;
     /**
      * Stop a live session *and the subagent sessions it spawned*, then wait for
      * that tree to drain.

@@ -108,7 +108,7 @@ dti_script_run({ script: "scan_ai_flavor", args: ["--report", "reports/<stem>.md
 
 - 每轮开始时直接用 `dti_script_run` 调包内脚本，不要复制到 `tools/`。
 - 脚本报错时先读错误信息：缺文件、缺参数、schema 不符，按提示修输入，不要改脚本。
-- 需要写运行产物时用 `dti_artifact_write`（source_health / verified_items / verification_report / analysis / candidates_* / decisions / work / svg），不要自己写文件。
+- 需要写运行产物时用 `dti_artifact_write`（source_health / verified_items / verification_report / analysis / candidates_* / decisions / work / svg / image），不要自己写文件。
 - 需要脚本没有的能力时，先看能不能用两条命令组合出来；确实不行才写补丁逻辑，并把内容经 `dti_artifact_write` 的 `work` 类写到 `runs/<run_id>/_work/`，不要污染 `tools/`。
 - 回执里写明用了哪些脚本、各自的 stdout 摘要。没跑脚本却声称核验过，视为未核验。
 

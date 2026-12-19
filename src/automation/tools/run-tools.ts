@@ -10,6 +10,7 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { invalidInput } from '../errors.js'
 import { writeArtifact, type ArtifactRef } from './artifact-write.js'
+import { asResolver, GITHUB_TOKEN_REF, resolveSecret } from './collector-credentials.js'
 import { runScript } from './script-run.js'
 import { renderJson } from './types.js'
 import type { PluginContext } from './types.js'
@@ -58,18 +59,18 @@ export function registerRunTools(ctx: PluginContext): void {
     description:
       '把本轮运行的结构化产物写入调用者工作区的 runs/<runId>/ 并返回引用（path/sha256/bytes）。'
       + '子角色只能写自己的运行产物：candidates_cn/en/github、source_health、verified_items、'
-      + 'verification_report、analysis、decisions、work、svg；不允许任意路径，不允许写 reports/。'
+      + 'verification_report、analysis、decisions、work、svg、image；不允许任意路径，不允许写 reports/。'
       + '不要再用 bash 或 write 工具写这些文件。',
     parameters: {
       runId: { type: 'string', required: true, description: '本轮运行 id，必须与会话运行目录一致。' },
       kind: {
         type: 'string', required: true,
         enum: ['candidates_cn', 'candidates_en', 'candidates_github', 'source_health',
-          'verified_items', 'verification_report', 'analysis', 'decisions', 'work', 'svg'],
+          'verified_items', 'verification_report', 'analysis', 'decisions', 'work', 'svg', 'image'],
         description: '产物类别；固定文件名由类别决定。',
       },
-      name: { type: 'string', description: 'kind=work 或 svg 时的文件名（不带路径）。' },
-      content: { type: 'json', required: true, description: '文件内容：JSON 产物可直接给对象，Markdown/SVG 给字符串。' },
+      name: { type: 'string', description: 'kind=work、svg 或 image 时的文件名（不带路径）。' },
+      content: { type: 'json', required: true, description: '文件内容：JSON 产物可直接给对象，Markdown/SVG 给字符串；image 给 data:image/<type>;base64,... 的 data URL。' },
     },
     output: {
       render: renderJson,
@@ -126,12 +127,24 @@ export function registerRunTools(ctx: PluginContext): void {
     },
     async execute(args, rawExec) {
       const root = workspaceRootOf(rawExec)
-      const result = await runScript({
-        workspaceRoot: root,
-        script: String(args.script),
-        ...(Array.isArray(args.args) ? { args: args.args.map(String) } : {}),
-        ...(typeof args.timeoutMs === 'number' ? { timeoutMs: args.timeoutMs } : {}),
-      })
+      const script = String(args.script)
+      const baseArgs = Array.isArray(args.args) ? args.args.map(String) : []
+      const timeout = typeof args.timeoutMs === 'number' ? { timeoutMs: args.timeoutMs } : {}
+      // The GitHub collector is the one script that needs a token. Resolve it
+      // from encrypted storage, hand it over as a private file and delete that
+      // file before returning, so nothing long-lived holds the secret.
+      const result = script === 'collect_github'
+        ? await (async () => {
+            const token = await resolveSecret(asResolver(ctx.credentials), GITHUB_TOKEN_REF)
+            return runScript({
+              workspaceRoot: root,
+              script,
+              args: token ? [...baseArgs, '--token-stdin'] : baseArgs,
+              ...(token ? { stdin: token } : {}),
+              ...timeout,
+            })
+          })()
+        : await runScript({ workspaceRoot: root, script, args: baseArgs, ...timeout })
       return result
     },
   }))

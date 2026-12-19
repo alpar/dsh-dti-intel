@@ -7,6 +7,9 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
   const {
     SettingsForm, SettingsFormModel, SegmentedControl, Switch,
   } = require('@deepseek-ai/dsh-client-ui-primitives');
+  // The host's own secret control: same frame, badge, hint spacing and 8px rhythm
+  // as every other plugin settings page, so this tab cannot drift from the host.
+  const { Button, SettingsSecretField } = require('@deepseek-ai/dsh-client-ui-primitives');
   const ENTRY_ID = 'dti-config';
   const BUNDLE_NAME = '@alpar/dsh-dti-intel';
   const LOCALE_NS = 'settings.dti';
@@ -38,6 +41,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     zh: {
       tabGeneral: '通用',
       tabEnv: '环境检测',
+      tabCredentials: '凭据',
       autoSaveHint: '修改后自动保存',
       limitsTitle: '单次运行上限',
       runTimeoutMin: '最长运行时间（分钟）',
@@ -58,10 +62,28 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       recheckAllOk: '依赖检测完成，所需插件均已就绪',
       recheckMissingList: '未检测到：{list}',
       recheckFailed: '检测失败：{message}',
+      credTitle: '数据源凭据',
+      credHint: '密钥经 DSH 凭据库加密存储，只写入不回显；采集脚本按引用名读取，不经环境变量或命令行。',
+      credConfigured: '已配置',
+      credMissing: '未配置',
+      credSave: '保存',
+      credClear: '清除',
+      credSaved: '凭据已写入',
+      credCleared: '凭据已清除',
+      credFailed: '保存失败：{message}',
+      credPlaceholder: '粘贴 token，保存后不再显示',
+      credEmpty: '未填写',
+      credNoService: '当前宿未提供凭据服务，无法保存',
+      credLoading: '读取凭据状态…',
+      credLabel: 'GitHub 访问令牌',
+      credGitHubHint: '读取 GitHub release 对象的一手来源；配置后配额从 60 次/小时升到 5000 次/小时。',
+      credPlaceholderHint: '在此粘贴 token',
+      credDocs: '查看创建说明',
     },
     en: {
       tabGeneral: 'General',
       tabEnv: 'Environment check',
+      tabCredentials: 'Credentials',
       autoSaveHint: 'Changes save automatically',
       limitsTitle: 'Per-run limits',
       runTimeoutMin: 'Max run time (minutes)',
@@ -82,6 +104,23 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       recheckAllOk: 'Dependency check passed: all required plugins are present',
       recheckMissingList: 'Not detected: {list}',
       recheckFailed: 'Check failed: {message}',
+      credTitle: 'Data source credentials',
+      credHint: 'Secrets live in the encrypted DSH credential store. They are written once and never echoed; collectors resolve them by reference, not through environment variables or the command line.',
+      credConfigured: 'Configured',
+      credMissing: 'Not configured',
+      credSave: 'Save',
+      credClear: 'Clear',
+      credSaved: 'Credential saved',
+      credCleared: 'Credential cleared',
+      credFailed: 'Save failed: {message}',
+      credPlaceholder: 'Paste the token; it is hidden after saving',
+      credEmpty: 'Not set',
+      credNoService: 'This host exposes no credential service, so it cannot be saved',
+      credLoading: 'Reading credential status…',
+      credLabel: 'GitHub access token',
+      credGitHubHint: 'Reads GitHub release objects first-hand; raises the quota from 60 to 5000 requests per hour.',
+      credPlaceholderHint: 'Paste the token here',
+      credDocs: 'How to create one',
     },
   };
   function ct(key, vars) {
@@ -168,6 +207,14 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     .dti-dep-docs { flex: none; margin-left: 8px; color: var(--dsw-alias-state-business-primary);
       font-size: 11.5px; line-height: 17px; text-decoration: none; white-space: nowrap; }
     .dti-dep-docs:hover { text-decoration: underline; }
+    /* Credential rows sit on the page's shared block rhythm (gap 8, no card):
+       a card of its own read as a second, foreign UI next to the other tabs. */
+    .dti-cred-row { display: flex; flex-direction: column; gap: 8px; }
+    /* The host secret field labels at 13px/500; every other row on this page
+       labels at 12.5px/400, so align it inside the row only — never globally. */
+    .dti-cred-row label { font-size: 12.5px; font-weight: 400; color: var(--dsw-alias-label-primary); }
+    .dti-cred-row p { font-size: 11.5px; line-height: 17px; color: var(--dsw-alias-label-tertiary); }
+
   `;
 
   function ensureStyle() {
@@ -246,6 +293,11 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     const [inAppNotify, setInAppNotify] = React.useState(cfg.inAppNotify !== false);
     const [rowCount, setRowCount] = React.useState(null);
     const [workspaces, setWorkspaces] = React.useState([]);
+    // Credential tab state. Rows come from the page routes (status + mask only);
+    // the input holds a value until it is saved and is never filled by a read.
+    const [credRows, setCredRows] = React.useState([]);
+    const [credDraft, setCredDraft] = React.useState({});
+    const [credMsg, setCredMsg] = React.useState({ text: '', tone: 'plain' });
     const saveTimers = React.useRef({});
     // Patches still waiting on their debounce. They live outside the timer
     // closure so leaving the panel can flush them instead of dropping the edit.
@@ -383,11 +435,91 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     const reloadRowCount = async () => {
       try { const count = await props.bundleRowCount(); setRowCount(typeof count === 'number' ? count : null); } catch { /* retry on next switch */ }
     };
+    // Credential reads and writes go through the page host, which owns the
+    // encrypted store. A read returns status and a mask, never the value, so
+    // the input stays empty and the operator can only write or clear.
+    const loadCredentials = async () => {
+      try {
+        const res = await fetch(PAGE_ROUTE + '/credentials', { headers: { accept: 'application/json' } });
+        const body = await res.json().catch(() => ({}));
+        setCredRows(Array.isArray(body.rows) ? body.rows : []);
+      } catch {
+        setCredRows([]);
+        setCredMsg({ text: ct('credNoService'), tone: 'error' });
+      }
+    };
+    const saveCredential = async ref => {
+      const value = String(credDraft[ref] || '').trim();
+      if (value.length === 0) {
+        setCredMsg({ text: ct('credEmpty'), tone: 'error' });
+        return;
+      }
+      setCredMsg({ text: '', tone: 'plain' });
+      try {
+        const res = await fetch(PAGE_ROUTE + '/credentials/set', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ref, value }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.ok !== true) throw new Error(body.reason || body.error || String(res.status));
+        setCredDraft(current => ({ ...current, [ref]: '' }));
+        setCredRows(current => current.map(row => (row.ref === ref ? body.row : row)));
+        setCredMsg({ text: ct('credSaved'), tone: 'ok' });
+      } catch (error) {
+        setCredMsg({ text: ct('credFailed', { message: String((error && error.message) || error) }), tone: 'error' });
+      }
+    };
+    const clearCredential = async ref => {
+      setCredMsg({ text: '', tone: 'plain' });
+      try {
+        const res = await fetch(PAGE_ROUTE + '/credentials/clear', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ref }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.ok !== true) throw new Error(body.reason || body.error || String(res.status));
+        setCredRows(current => current.map(row => (row.ref === ref ? body.row : row)));
+        setCredMsg({ text: ct('credCleared'), tone: 'ok' });
+      } catch (error) {
+        setCredMsg({ text: ct('credFailed', { message: String((error && error.message) || error) }), tone: 'error' });
+      }
+    };
+
+    // One credential row on the same block rhythm as every other settings row:
+    // the host secret field carries its own label, badge and hint, and the action
+    // sits under it. No card of its own — a card here read as a second UI.
+    const credentialRow = entry => h('div', { className: 'dti-cred-row', key: entry.ref },
+      h(SettingsSecretField, {
+        id: 'dti-cred-' + entry.ref,
+        label: entry.ref === 'GITHUB_TOKEN' ? ct('credLabel') : (entry.label || entry.ref),
+        hint: entry.ref === 'GITHUB_TOKEN' ? ct('credGitHubHint') : entry.purpose,
+        text: credDraft[entry.ref] || '',
+        configured: entry.configured === true,
+        stateLabel: entry.configured ? ct('credConfigured') : ct('credMissing'),
+        disabled: disabled || entry.writable === false,
+        onEdit: value => setCredDraft(current => ({ ...current, [entry.ref]: value })),
+      }),
+      h('div', { className: 'dti-cred-actions' },
+        h('button', {
+          className: 'dti-btn', type: 'button',
+          disabled: disabled || entry.writable === false,
+          onClick: () => void saveCredential(entry.ref),
+        }, ct('credSave')),
+        entry.configured
+          ? h('button', {
+              className: 'dti-btn', type: 'button',
+              disabled: disabled || entry.writable === false,
+              onClick: () => void clearCredential(entry.ref),
+            }, ct('credClear'))
+          : null));
 
     const withCount = (label, count) => Number.isInteger(count) ? label + ' ' + count : label;
     const tabOptions = [
       { value: 'general', label: ct('tabGeneral') },
       { value: 'env', label: ct('tabEnv') },
+      { value: 'credentials', label: ct('tabCredentials') },
       { value: 'components', label: withCount(t('card.componentsTitle'), rowCount) },
     ];
     const panel = (value, children) => h('section', {
@@ -409,9 +541,26 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
         options: tabOptions,
         label: t('card.tabsLabel'),
         disabled: false,
-        onChange: next => { setTab(next); if (next === 'components') void reloadRowCount(); },
+        onChange: next => {
+          setTab(next);
+          if (next === 'components') void reloadRowCount();
+          // The credential rows are status-only reads; refresh them on entry so
+          // the page never shows a stale "configured" after another window saved.
+          if (next === 'credentials') void loadCredentials();
+        },
       }),
 
+      panel('credentials', [
+        h('div', { className: 'dti-block' },
+          h('div', { className: 'dti-section-head' }, ct('credTitle')),
+          h('p', { className: 'dti-field-hint' }, ct('credHint')),
+          credRows.length === 0
+            ? h('p', { className: 'dti-field-hint' }, ct('credLoading'))
+            : credRows.map(credentialRow),
+          credMsg.text
+            ? h('div', { className: 'dti-message', 'data-tone': credMsg.tone }, credMsg.text)
+            : null),
+      ]),
       panel('env', [
         h('div', { className: 'dti-conn-card' },
           h('div', { className: 'dti-conn-head' },

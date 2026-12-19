@@ -30,6 +30,7 @@ git 走 SSH 或 https，`gh` 走自己的 token，两者互不代表。`git push
 ## 3. 本仓工程红线
 
 - 改完必须看渲染产物：`dsh --profile dti-web` 起独立实例 + 截图，测试全绿不代表页面能看。
+- dti-web 的 `/dti-page/*` 接口要先访问带 `?token=` 的 URL 换 `dsh-auth-*` Cookie 才能调；直接 curl 是 401，Cookie 按端口绑定（见 `docs/engineering-lessons-2026-12-19.md`）。
 - 界面文案一律走词条，客户端除 `constants.js` 外不得有中文字面量。
 - `lib/` 是构建产物，禁止手改；改了 `src/` 必须 `npm run build` 并一起提交。
 - 单文件 ≤900 行；拆分判据是单一职责，不是行数。

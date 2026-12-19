@@ -6,15 +6,51 @@
  * allow-list, and the process runs in the calling session's workspace so
  * relative paths stay inside it. The tool never accepts a shell command.
  */
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
 import { invalidInput } from '../errors.js'
 import { packagedPipelineDir } from '../runs/script-fingerprint.js'
 import { readArtifact } from './artifact-read.js'
 
-const run = promisify(execFile)
+/**
+ * Run the interpreter with an optional one-line stdin payload.
+ *
+ * `execFile` cannot write to stdin, and the token channel must not be argv or a
+ * file, so this keeps the same timeout/exit-code contract on top of `spawn`.
+ */
+function runChild(
+  file: string,
+  argv: readonly string[],
+  options: { cwd: string; timeout: number; env: NodeJS.ProcessEnv; stdin?: string },
+): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut: boolean }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('python3', [file, ...argv], {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    let timedOut = false
+    const cap = 16 * 1024 * 1024
+    const timer = setTimeout(() => {
+      timedOut = true
+      child.kill('SIGTERM')
+    }, options.timeout)
+    child.stdout.on('data', chunk => { if (stdout.length < cap) stdout += String(chunk) })
+    child.stderr.on('data', chunk => { if (stderr.length < cap) stderr += String(chunk) })
+    child.on('error', error => { clearTimeout(timer); reject(error) })
+    child.on('close', code => {
+      clearTimeout(timer)
+      resolve({ stdout, stderr, exitCode: typeof code === 'number' ? code : 1, timedOut })
+    })
+    // stdin carries the secret when there is one; closing it immediately tells the
+    // script there is nothing to read, so a token-less run never blocks.
+    if (options.stdin !== undefined && options.stdin !== '') child.stdin.end(options.stdin + '\n')
+    else child.stdin.end()
+  })
+}
 
 /** Scripts a subagent may invoke through the tool. */
 export const ALLOWED_SCRIPTS = [
@@ -39,6 +75,14 @@ export interface ScriptRunInput {
   readonly script: string
   readonly args?: readonly string[]
   readonly timeoutMs?: number
+  /**
+   * One line handed to the child on stdin, then closed.
+   *
+   * The token channel: argv is visible in `ps` and a temp file survives crashes
+   * and backups, so the secret is neither. The script reads it once and the
+   * pipe is gone when the process exits.
+   */
+  readonly stdin?: string
 }
 
 export interface ScriptRunResult {
@@ -168,22 +212,23 @@ export async function runScript(input: ScriptRunInput): Promise<ScriptRunResult>
   let stderr = ''
   let exitCode = 0
   try {
-    const result = await run('python3', [file, ...argv], {
+    const result = await runChild(file, argv, {
       cwd: root,
       timeout,
-      maxBuffer: 16 * 1024 * 1024,
       env: { ...process.env, PYTHONUNBUFFERED: '1' },
+      ...(input.stdin === undefined ? {} : { stdin: input.stdin }),
     })
-    stdout = String(result.stdout ?? '')
-    stderr = String(result.stderr ?? '')
-  } catch (error) {
-    const e = error as { code?: unknown; stdout?: unknown; stderr?: unknown; signal?: unknown; killed?: unknown }
-    stdout = String(e.stdout ?? '')
-    stderr = String(e.stderr ?? '')
-    exitCode = typeof e.code === 'number' ? e.code : 1
-    if (e.killed === true || e.signal === 'SIGTERM') {
+    stdout = result.stdout
+    stderr = result.stderr
+    exitCode = result.exitCode
+    if (result.timedOut) {
       throw invalidInput(`script_timeout: ${script} exceeded ${timeout}ms`, { code: 'script_timeout', script })
     }
+  } catch (error) {
+    if (error instanceof Error && /script_timeout/.test(error.message)) throw error
+    const e = error as { message?: unknown }
+    stderr = String(e.message ?? error)
+    exitCode = 1
   }
   const artifacts: string[] = []
   for (const rel of expectedArtifacts(script, argv)) {

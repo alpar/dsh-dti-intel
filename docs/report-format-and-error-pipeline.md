@@ -151,7 +151,7 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 | 收窄 | `@media(max-width:760px)` 收成单栏；栏宽不足 300px 时浏览器自动减栏 |
 | 分栏来源 | 日报按条目分类 emoji 归入固定栏目；周报用编号条目加 `####`（事件链 / 影响判断…）拼出主题内部结构；月报用 `###` 作栏目、`####` 作主题 |
 | 分类识别 | 卡片分类由 `report-derived.ts` 的 `reportCategory()` 按文件名判断：`/newspaper|报纸/` 为 newspaper，monitor、market 同理，其余交给 `reportKindOf` |
-| 链接与图片 | 只把 `https?://` 链接渲染成 `href`；危险 scheme 保持转义文本。画报图片只接受 `http(s)` 或 `data:image/`，其余引用不成为 `img src` |
+| 链接与图片 | 只把 `https?://` 链接渲染成 `href`；危险 scheme 保持转义文本。画报图片只接受 `http(s)` 或 `data:image/`（SVG、PNG、WebP、GIF、JPEG 均可，须内嵌页面），其余引用不成为 `img src` |
 
 报告详情骨架屏沿用同一套列数口径（容器查询 952 / 626px 分别是 3 / 2 栏，760px 以下单栏），加载占位与真实报告列数一致，替换时不跳版。
 

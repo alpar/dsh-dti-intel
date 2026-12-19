@@ -44,6 +44,8 @@ export const ERROR_CODES = {
   unknownAction: 'unknown_action',
   actionFailed: 'action_failed',
   templateCreateFailed: 'template_create_failed',
+  invalidSecret: 'invalid_secret',
+  credentialsUnavailable: 'credentials_unavailable',
 } as const
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -75,6 +77,8 @@ export const ERROR_STATUS: Readonly<Record<string, number>> = {
   [ERROR_CODES.unknownAction]: 400,
   [ERROR_CODES.actionFailed]: 422,
   [ERROR_CODES.templateCreateFailed]: 422,
+  [ERROR_CODES.invalidSecret]: 400,
+  [ERROR_CODES.credentialsUnavailable]: 503,
 }
 
 /**
@@ -107,4 +111,3 @@ export function codeForServiceError(code: string | undefined): string {
     default: return ERROR_CODES.actionFailed
   }
 }
-

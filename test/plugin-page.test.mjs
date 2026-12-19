@@ -268,7 +268,11 @@ test('settings card reuses host primitives for DSH-native styling', async () => 
   }
   assert.ok(client.includes('h(Switch,'), 'boolean rows must use host Switch')
   assert.ok(client.includes('h(SegmentedControl,'), 'tabs must use host SegmentedControl')
-  assert.equal(client.includes('SettingsSecretField'), false, 'secret config UI must be gone')
+  // The credential tab used to hand-roll its password input. It now uses the
+  // host's own secret field, so the frame, badge and spacing cannot drift.
+  assert.ok(client.includes('SettingsSecretField'), 'credential rows must use the host secret field')
+  assert.ok(client.includes("h(SettingsSecretField,"), 'the secret field must render through h()')
+  assert.equal(/type: 'password'/.test(client), false, 'no hand-rolled password input')
   assert.equal(/type: 'checkbox'/.test(client), false, 'raw checkbox left in the settings card')
 })
 
