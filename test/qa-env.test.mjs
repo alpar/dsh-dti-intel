@@ -56,7 +56,9 @@ test('prepare builds an isolated home with a pinned profile and 0600 credentials
     assert.ok(existsSync(cred))
     const mode = statSync(cred).mode & 0o777
     assert.equal(mode & 0o077, 0, 'credentials copy must not be group/world readable')
+    assert.ok(prepared.start.startsWith('HOME=' + facts.home), 'start command must isolate HOME too')
     assert.ok(prepared.start.includes('DSH_HOME=' + facts.home))
+    assert.ok(prepared.isolation.includes('HOME'))
     // probe is best-effort here: it must never throw, only return ok true/false
     const result = probe(id)
     assert.equal(typeof result.ok, 'boolean')

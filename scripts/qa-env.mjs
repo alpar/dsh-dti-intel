@@ -117,11 +117,21 @@ export function prepare(id, sourceProfile = SOURCE_PROFILE) {
   copyFileSync(CREDENTIALS, join(p.home, '.credentials.yaml'))
   run('chmod', ['600', join(p.home, '.credentials.yaml')])
 
+  // HOME must be isolated too. DSH_HOME alone is not enough: the DTi preset's
+  // `legacyTaskFile` / `workspaceMigrationFrom/To` defaults evaluate
+  // `os.homedir()`, so without an isolated HOME the host imports the user's
+  // real ~/.dsh old task table into the QA domain and the scheduler
+  // backfills its builtin tasks (and writes into the real default workspace).
+  // With HOME pinned to the isolated home, the default workspace and all
+  // homedir-derived paths stay inside /tmp.
+  const isolatedWorkspace = join(p.home, 'Documents', 'deepseek-harness', 'default-workspace')
+  mkdirSync(isolatedWorkspace, { recursive: true })
   const facts = {
     id, model: QA_MODEL, sourceProfile,
-    paths: { home: p.home, work: p.work, profile: p.profile, facts: p.facts },
-    start: `DSH_HOME=${p.home} dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open`,
+    paths: { home: p.home, work: p.work, profile: p.profile, facts: p.facts, workspace: isolatedWorkspace },
+    start: `HOME=${p.home} DSH_HOME=${p.home} dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open`,
     gateway: GATEWAY,
+    isolation: 'HOME and DSH_HOME both point at the isolated home; do not start the host with DSH_HOME alone',
   }
   writeFileSync(p.facts, JSON.stringify(facts, null, 2) + '\n')
   return facts

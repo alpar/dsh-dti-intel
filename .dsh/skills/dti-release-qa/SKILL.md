@@ -58,10 +58,12 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
   - `prepare --id <id>`：建 `/tmp/dti-release-qa-<id>/{home,work}`，从 `dti-web` profile 抽 `llm-pi-ai` 段，固定默认模型 **`provider: magpie / model: auto/deepseek-v4.1-flash`**，只读复制凭据（0600，不打印 secret）。
   - `probe --id <id>`：用隔离凭据探活网关，返回 `{ok,http,model,reply}`；`ok:false` 先修环境，不要继续跑宿主。
   - `clean --id <id>`：结束后清理临时目录。
-  - 启动宿主：`DSH_HOME=/tmp/dti-release-qa-<id>/home dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open`（端口自选，避开占用）。
+  - 启动宿主**必须同时设 HOME 与 DSH_HOME**：`HOME=/tmp/dti-release-qa-<id>/home DSH_HOME=/tmp/dti-release-qa-<id>/home dsh --profile qa-web --host 127.0.0.1 --port 51732 --no-open`（端口自选，避开占用）。只设 DSH_HOME 时插件默认的 `os.homedir()` 仍指向真实 `~/.dsh`，会导入真实旧任务表并让调度器补跑 4 个内置任务（首轮曾出现 29 条 run）。启动后先确认隔离域 `runs` 为空、builtin 任务全 dormant，再做冒烟。
   - 不要改脚本生成的隔离配置；模型固定 `auto/deepseek-v4.1-flash`，`workbuddy/deepseek-v4.1-flash` 不在 magpie models 清单里，用了会 `UNKNOWN_MODEL`。
 - 需要真实模型凭据时，只能把既有凭据只读复制到隔离副本（权限不放开，绝不打印 secret）；拿不到或 `probe` 不通就记 `NOT RUN`，不得冒充通过。
 - 浏览器检查用既有 playwright-core 与系统 Chrome，截图放 `/tmp` 并在报告给路径。
+- UI 选择器经验（已踩过）：看板/任务/运行三页顶栏是 `SegmentedControl` 不是 `button` 角色，用 `getByText('任务', {exact:true}).first().click()`；新建任务的指令框是 `contentEditable`（`getByRole('textbox', {name:'任务指令'}).fill(...)`）；新建弹窗 4 个通知开关默认全开（含飞书推送），隔离冒烟先关闭「推送到飞书」，否则会尝试真实外发。
+- 隔离 profile 的 `node_modules` 是指向真实 profile 的符号链接，不要对它跑会改依赖的 `dsh plugin` 命令；停用验证改隔离 profile 的 `package.json` bundles 即可，验证后恢复。
 - 启动的隔离宿主、job 与端口结束时必须终止并验证无残留；清理临时目录前保留证据摘要。
 - 本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果，并注明这是 CI 证据而非本地执行。
 
