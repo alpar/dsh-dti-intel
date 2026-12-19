@@ -4,6 +4,14 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.9.1] - 2026-12-19
+
+通知中心补齐取消与超时，QA 隔离环境工具化。
+
+**取消与超时不再在通知中心静默。** 运行列表的 `RUN_STATE_BUCKETS.failed` 把 `canceled`、`timed_out`、`blocked_requires_user` 等计入失败，但 `buildNotices` 只对 `failed` 发通知，两处口径不一致。现在 `timed_out` 以 error 级通知并遵循任务 `onFailure` 开关，`canceled` 以 info 级通知并遵循 `onSuccess` 开关（取消不是错误，不涂红）；前端 `noticeText`/`noticeLabel` 与中英词条同步补齐，并新增 5 条回归测试。
+
+**QA 隔离环境工具化。** 新增 `scripts/qa-env.mjs`（`prepare` / `probe` / `clean`）：一键准备隔离 DSH_HOME，固定隔离模型 `provider: magpie / model: auto/deepseek-v4.1-flash`，只读复制凭据 0600，`probe` 探活网关。启动必须同时设 `HOME` 与 `DSH_HOME`——只设 DSH_HOME 时插件默认的 `os.homedir()` 仍指向真实 `~/.dsh`，会导入真实旧任务表并让调度器补跑内置任务。`docs/release-qa.md`、`dti-release-qa` skill 与 `release-flow qa` 提示词同步写明该要求，并补充 UI 选择器、飞书开关与失败注入经验；QA 报告需附「运行过程备注」。
+
 ## [1.9.0] - 2026-12-19
 
 子智能体落盘收归宿主工具层，7 个子角色移除 bash，工具面与运行记录补强。
