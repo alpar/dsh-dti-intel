@@ -406,6 +406,24 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
         runAt: last.finishedAt || last.startedAt,
       })
     }
+    // The runs list counts a timeout in the failed bucket, so a silent notice
+    // would make the two surfaces disagree: a timed-out run is an error the
+    // reader must see, not scheduling accounting.
+    if (last && last.status === 'timed_out' && notif.onFailure !== false) {
+      list.push({
+        level: 'error', kind: 'timed_out', taskId: key, title, detail: '最近一次运行超时',
+        errorCount: Number(last.errorCount) || 0,
+        runAt: last.finishedAt || last.startedAt,
+      })
+    }
+    // A cancel is not an error, so it is info-level and honours the success
+    // switch rather than the failure one; it still must not vanish silently.
+    if (last && last.status === 'canceled' && notif.onSuccess !== false) {
+      list.push({
+        level: 'info', kind: 'canceled', taskId: key, title, detail: '最近一次运行已取消',
+        runAt: last.finishedAt || last.startedAt,
+      })
+    }
     if (last && isSuccessStatus(last.status) && notif.onSuccess === true) {
       list.push({
         level: 'info', kind: 'succeeded', taskId: key, title,

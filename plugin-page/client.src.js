@@ -91,7 +91,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       listSep: '、',
       
       noticeTextEnded: '任务已结束，不再调度', noticeTextFailed: '错误 {count} 条',
-      noticeTextSucceeded: '运行成功', noticeTextPaused: '任务已暂停，不会按计划触发',
+      noticeTextSucceeded: '运行成功', noticeTextTimedOut: '运行超时', noticeTextCanceled: '运行已取消',
+      noticeCanceled: '已取消',
+      noticeTextPaused: '任务已暂停，不会按计划触发',
       noticeTextStale: '已 {hours} 小时未运行',
       noticesEmpty: '没有需要处理的事项', noticeMore: '还有 {count} 条',
       noticeStale: '长期未运行', noticeNever: '尚未运行',
@@ -229,7 +231,9 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       listSep: ', ',
       notices: 'Alerts', noticesEmpty: 'Nothing needs attention', noticeMore: '{count} more',
       noticeTextEnded: 'Task ended; no longer scheduled', noticeTextFailed: '{count} error(s)',
-      noticeTextSucceeded: 'Run succeeded', noticeTextPaused: 'Task paused; will not fire on schedule',
+      noticeTextSucceeded: 'Run succeeded', noticeTextTimedOut: 'Run timed out', noticeTextCanceled: 'Run canceled',
+      noticeCanceled: 'Canceled',
+      noticeTextPaused: 'Task paused; will not fire on schedule',
       noticeTextStale: 'Not run for {hours} hour(s)',
       noticeStale: 'Stale', noticeNever: 'Never run',
       runNow: 'Run now', running: 'Running…', pause: 'Pause', resume: 'Enable',
@@ -2106,6 +2110,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const kind = String((notice && notice.kind) || '');
     if (kind === 'ended') return t('noticeTextEnded');
     if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
+    if (kind === 'timed_out') return t('noticeTextTimedOut');
+    if (kind === 'canceled') return t('noticeTextCanceled');
     // The compact row shows the finish time on its title line, so the detail
     // holds the fact alone.
     if (kind === 'succeeded') return t('noticeTextSucceeded');
@@ -2249,7 +2255,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   /** A label that names the actual condition, not a generic severity word. */
   function noticeLabel(notice) {
     if (notice.kind === 'succeeded') return t('success');
-    if (notice.kind === 'failed') return t('failed');
+    if (notice.kind === 'failed' || notice.kind === 'timed_out') return t('failed');
+    if (notice.kind === 'canceled') return t('noticeCanceled');
     if (notice.kind === 'stale') return t('noticeStale');
     if (notice.kind === 'never') return t('noticeNever');
     if (notice.kind === 'paused') return t('paused');
