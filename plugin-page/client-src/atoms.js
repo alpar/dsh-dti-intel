@@ -80,6 +80,8 @@
     const kind = String((notice && notice.kind) || '');
     if (kind === 'ended') return t('noticeTextEnded');
     if (kind === 'failed') return t('noticeTextFailed', { count: Number(notice.errorCount) || 0 });
+    if (kind === 'timed_out') return t('noticeTextTimedOut');
+    if (kind === 'canceled') return t('noticeTextCanceled');
     // The compact row shows the finish time on its title line, so the detail
     // holds the fact alone.
     if (kind === 'succeeded') return t('noticeTextSucceeded');
@@ -223,7 +225,8 @@
   /** A label that names the actual condition, not a generic severity word. */
   function noticeLabel(notice) {
     if (notice.kind === 'succeeded') return t('success');
-    if (notice.kind === 'failed') return t('failed');
+    if (notice.kind === 'failed' || notice.kind === 'timed_out') return t('failed');
+    if (notice.kind === 'canceled') return t('noticeCanceled');
     if (notice.kind === 'stale') return t('noticeStale');
     if (notice.kind === 'never') return t('noticeNever');
     if (notice.kind === 'paused') return t('paused');
