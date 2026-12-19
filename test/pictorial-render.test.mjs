@@ -64,6 +64,17 @@ test('the content band has no height cap: a long story stretches the page', () =
   assert.equal(/\.sp-standalone\{[^}]*max-height/.test(html), false, 'no max-height on the page frame')
 })
 
+test('time-named chapters render as sections and 故事寓意 stays the moral card', () => {
+  const html = renderPictorialHtml({
+    title: 'T',
+    markdown: ['### 太阳落山时', '天边烧起一片晚霞。', '### 夜深了', '月亮爬上了树梢。', '### 故事寓意', '分享让光更亮。'].join('\n'),
+    date: '2026-12-16',
+  })
+  assert.match(html, /<h2 class="sp-h">[\s\S]*?太阳落山时/)
+  assert.match(html, /<h2 class="sp-h">[\s\S]*?夜深了/)
+  assert.match(html, /sp-moral[\s\S]*?故事寓意/)
+})
+
 test('markdown text is escaped; only data-uri and http images pass through', () => {
   const html = renderPictorialHtml({
     title: 'T',

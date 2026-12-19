@@ -10,6 +10,14 @@ export interface ScriptRunInput {
     readonly script: string;
     readonly args?: readonly string[];
     readonly timeoutMs?: number;
+    /**
+     * One line handed to the child on stdin, then closed.
+     *
+     * The token channel: argv is visible in `ps` and a temp file survives crashes
+     * and backups, so the secret is neither. The script reads it once and the
+     * pipe is gone when the process exits.
+     */
+    readonly stdin?: string;
 }
 export interface ScriptRunResult {
     readonly ok: boolean;

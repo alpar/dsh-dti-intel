@@ -18,6 +18,7 @@ import { migrateWorkspaceRecords } from '../automation/storage/workspace-migrati
 import { createBoardService } from './service/board.js'
 import { createPageContext, type PageHandlerOptions, type PageHandlers } from './service/context.js'
 import { createFeishuHandlers } from './service/feishu.js'
+import { createCredentialHandlers } from './service/credentials.js'
 import { createReportsService } from './service/reports.js'
 import { createRunsService } from './service/runs.js'
 import { createSystemService } from './service/system.js'
@@ -75,6 +76,7 @@ export function createPageHandler(options: PageHandlerOptions = {}): ReturnType<
     ...createSystemService(context),
     ...createBoardService(context),
     ...createFeishuHandlers(context),
+    ...createCredentialHandlers(context),
   }
   return createDispatcher({
     handlers,
@@ -260,6 +262,12 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         // of the ledger file: that plugin owns pricing, currency and rounding.
         getCostMeter: () => {
           try { return ctx.get('costMeter') } catch { return undefined }
+        },
+        // The settings card writes tokens through this route, so the host
+        // credentials service has to reach the page context: a token read from
+        // an environment variable would be visible to every child process.
+        getCredentials: () => {
+          try { return ctx.get('credentials') as never } catch { return undefined }
         },
         // One user action ("cancel run") must stop the run, and a run is a session
         // tree: lead session plus its subagent sessions. Cancel the root, then

@@ -305,6 +305,8 @@
       template_has_no_timing: '模板缺少调度时间',
       template_create_failed: '从模板创建失败',
       unknown_action: '不支持的操作',
+      invalid_secret: '令牌格式不对：长度需 8–256 且不含空白字符',
+      credentials_unavailable: '当前宿未提供凭据服务，无法保存',
     },
     en: {
       unauthorized: 'Not authorized',
@@ -334,6 +336,8 @@
       template_has_no_timing: 'Template has no schedule',
       template_create_failed: 'Creating from the template failed',
       unknown_action: 'Unsupported action',
+      invalid_secret: 'Invalid token format: 8-256 characters, no whitespace',
+      credentials_unavailable: 'This host exposes no credential service',
     },
   };
   /** The localized sentence for a server error code. */

@@ -61,11 +61,35 @@ test('writeArtifact rejects content over the size limit', () => {
   }
 })
 
+test('writeArtifact writes an image data URL as a real bitmap file', () => {
+  const root = ws()
+  try {
+    const png = Buffer.from('89504e470d0a1a0a', 'hex')
+    const ref = writeArtifact({
+      workspaceRoot: root,
+      runId: 'run-1',
+      kind: 'image',
+      name: '2026-12-19-scene',
+      content: 'data:image/png;base64,' + png.toString('base64'),
+    })
+    assert.equal(ref.path, 'runs/run-1/_work/2026-12-19-scene.png')
+    assert.equal(ref.bytes, png.length)
+    assert.deepEqual(readFileSync(join(root, ref.path)), png, 'the file is the decoded bitmap, not the data URL text')
+    assert.throws(
+      () => writeArtifact({ workspaceRoot: root, runId: 'run-1', kind: 'image', name: 'bad', content: 'not-an-image' }),
+      /artifact_kind_invalid/,
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('subagent kinds do not include the lead-only report kind', () => {
   assert.equal(SUBAGENT_ARTIFACT_KINDS.includes('report'), false)
   assert.ok(SUBAGENT_ARTIFACT_KINDS.includes('candidates_cn'))
   assert.ok(SUBAGENT_ARTIFACT_KINDS.includes('verified_items'))
   assert.ok(SUBAGENT_ARTIFACT_KINDS.includes('analysis'))
+  assert.ok(SUBAGENT_ARTIFACT_KINDS.includes('image'))
 })
 
 test('containedPath refuses absolute, backslash and parent paths', () => {

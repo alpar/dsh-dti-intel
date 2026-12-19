@@ -27,6 +27,17 @@ from datetime import datetime, timedelta, timezone
 API = "https://api.github.com"
 CN_TZ = timezone(timedelta(hours=8))
 
+def read_stdin_token(stream=None):
+    """Read the token from stdin, never from argv or disk."""
+    import sys as _sys
+    handle = stream or _sys.stdin
+    try:
+        if handle is None or handle.isatty():
+            return ""
+        return (handle.readline() or "").strip()
+    except Exception:
+        return ""
+
 
 def parse_day(text):
     try:
@@ -59,6 +70,29 @@ def http_json(url, token, fixture):
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+def describe_http_error(exc):
+    """Classify an outbound failure so the report can say *why* it is empty."""
+    code = getattr(exc, "code", None)
+    reason = str(getattr(exc, "reason", None) or exc)
+    body = ""
+    try:
+        body = exc.read().decode("utf-8", "replace") if hasattr(exc, "read") else ""
+    except Exception:
+        body = ""
+    message = body.strip()
+    try:
+        message = str(json.loads(body).get("message") or message)
+    except Exception:
+        pass
+    blob = (message + " " + reason).lower()
+    if code == 403 and "rate limit" in blob:
+        return "rate_limited", "HTTP 403 限流（匿名配额已用尽）：" + (message or reason)[:200]
+    if code == 401:
+        return "unauthorized", "HTTP 401 token 无效或已过期：" + (message or reason)[:200]
+    if code == 403:
+        return "forbidden", "HTTP 403 被拒绝（token 权限不足或 IP 被限）：" + (message or reason)[:200]
+    return "http_error", ("HTTP " + str(code) if code else "网络错误") + "：" + (message or reason)[:200]
 
 
 class Budget:
@@ -130,12 +164,18 @@ def main():
     ap.add_argument("--window-days", type=int, default=2)
     ap.add_argument("--today", default="", help="override today for tests")
     ap.add_argument("--token", default="", help="GitHub token; falls back to GITHUB_TOKEN")
+    ap.add_argument("--token-stdin", action="store_true",
+                    help="read the token from stdin's first line; never argv, never disk")
     ap.add_argument("--max-requests", type=int, default=0)
     ap.add_argument("--out", default="")
     ap.add_argument("--fixture", default="", help="offline JSON responses for tests")
     args = ap.parse_args()
 
     token = args.token or os.environ.get("GITHUB_TOKEN", "")
+    if args.token_stdin:
+        stdin_token = read_stdin_token()
+        if stdin_token:
+            token = stdin_token
     budget = Budget(args.max_requests or (20 if token else 8))
     today = parse_day(args.today) if args.today else datetime.now(CN_TZ).date()
     if today is None:
@@ -164,7 +204,9 @@ def main():
             data = http_json(API + "/repos/" + repo + "/releases?per_page=5", token,
                              releases_fixture.get(repo) if fixture is not None else None)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
-            health.append({"name": "GitHub " + repo, "status": "fail", "count": 0, "error": str(exc)})
+            reason, detail = describe_http_error(exc)
+            health.append({"name": "GitHub " + repo, "status": "fail", "count": 0,
+                           "error": detail, "reason": reason, "authenticated": bool(token)})
             continue
         seen = 0
         for release in data if isinstance(data, list) else []:
@@ -188,7 +230,9 @@ def main():
         try:
             data = http_json(url, token, repo_fixture.get(topic) if fixture is not None else None)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
-            health.append({"name": "GitHub topic " + topic, "status": "fail", "count": 0, "error": str(exc)})
+            reason, detail = describe_http_error(exc)
+            health.append({"name": "GitHub topic " + topic, "status": "fail", "count": 0,
+                           "error": detail, "reason": reason, "authenticated": bool(token)})
             continue
         items = data.get("items", []) if isinstance(data, dict) else []
         seen = 0
@@ -214,7 +258,9 @@ def main():
         try:
             data = http_json(url, token, paper_fixture.get(paper) if fixture is not None else None)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
-            health.append({"name": "GitHub paper " + paper, "status": "fail", "count": 0, "error": str(exc)})
+            reason, detail = describe_http_error(exc)
+            health.append({"name": "GitHub paper " + paper, "status": "fail", "count": 0,
+                           "error": detail, "reason": reason, "authenticated": bool(token)})
             continue
         items = data.get("items", []) if isinstance(data, dict) else []
         for info in items[:3]:

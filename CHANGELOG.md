@@ -4,6 +4,20 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.10.0] - 2026-12-19
+
+画报摘要与分块修正、配图格式放开，GitHub 采集接入宿主凭据库。
+
+**画报摘要恢复故事开头。** `reportSummary` 的导语分支曾把文末 `> 插画：DSH 画报组 · 日期` 当成全篇结论，看板卡片只显示一行署名。现在导语扫描跳过插画署名与 `插画位` 占位，落到真正的故事开头；`syncReportIndex` 比较 summary/title，旧索引行下次扫描自动刷新。
+
+**画报分块按故事时间自拟。** 故事模板升 v6，删掉写死的「今晚的故事／故事的转折／天亮以前」四节要求，改为按故事时间进程自拟小标题；最后一节固定为「故事寓意」。画报技能与画师人设同步。
+
+**配图不再限 SVG。** 画报可选用 SVG、PNG、WebP、GIF、JPEG 并必须内嵌页面；`dti_artifact_write` 新增 `image` 类目，接受 `data:image/...;base64,...` data URL 并解码为真实二进制。`dti-report-pictorial`、painter 人设与主控指导语同步放开格式限制。
+
+**GitHub 采集可配令牌。** 设置卡新增「凭据」tab，经宿主凭据服务只写不读地保存 `GITHUB_TOKEN`（页面只读状态与掩码）；新增 `/dti-page/credentials*` 路由。`dti_script_run` 调 `collect_github` 时从凭据库解析 token，通过 `--token-stdin` 的 stdin 一行传入（不走 argv、临时文件或环境变量）；脚本把 401、403 限流与权限不足区分成原因并回带 `authenticated` 状态。
+
+**验证与文档。** 补画报摘要、索引刷新、时间分块渲染、多格式内联、image artifact 与凭据路由回归；补 `dti-web` 的 `/dti-page/*` 鉴权必须先以 `?token=` 换 `dsh-auth-*` Cookie 的经验文档。
+
 ## [1.9.1] - 2026-12-19
 
 通知中心补齐取消与超时，QA 隔离环境工具化。

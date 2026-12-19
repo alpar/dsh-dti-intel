@@ -156,13 +156,14 @@ export function createPageStorage(options: StorageOptions): PageStorage {
         const indexKey = root + '\u0000' + row.key
         scanned.add(indexKey)
         const existing = reportTable.get(indexKey) as ReportIndexRow | undefined
-        // Only rewrite when the file or its derived category changed; the index
-        // is read far more often than it is written. The category comparison is
-        // what retires rows written under an older taxonomy (the market ->
-        // pictorial rename) without a stored-data migration: the next scan
+        // Only rewrite when the file or its derived fields changed; the index
+        // is read far more often than it is written. Comparing the derived
+        // fields too is what retires rows written under an older taxonomy or a
+        // fixed summary rule without a stored-data migration: the next scan
         // after an upgrade re-files them.
         if (existing !== undefined && existing.createdAt === row.createdAt && existing.bytes === row.bytes
-          && existing.category === row.category) continue
+          && existing.category === row.category && existing.summary === row.summary
+          && existing.title === row.title) continue
         await reportTable.put(indexKey, {
           key: row.key,
           date: row.date,

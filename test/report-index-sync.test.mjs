@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createPageStorage, memoryTable } from '../lib/plugin-page/service/page-storage.js'
+import { listReports } from '../lib/plugin-page/server/reports.js'
 
 test('syncReportIndex adds period-last reports and prunes dead index rows', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-report-sync-'))
@@ -56,6 +57,30 @@ test('syncReportIndex never prunes a workspace it could not read', async () => {
     const rows = await storage.reportIndex()
     assert.equal(rows.length, 1)
     assert.ok(table.get('2026-12-01-old') !== undefined, 'an unreadable workspace keeps its rows')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('syncReportIndex rewrites a row whose derived summary changed', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-report-summary-sync-'))
+  try {
+    mkdirSync(join(root, 'reports'), { recursive: true })
+    writeFileSync(join(root, 'reports', '2026-12-19-pictorial-bedtime-story.md'),
+      '## 📰 每日儿童睡前故事 2026-12-19\n\n今晚的故事：《小冰灯》 · 主角：团子\n\n## 🌙 夜幕降临\n\n山坡上住着几户人家，团子是一只小雪兔，毛白得像刚落下的一捧雪。\n\n> 插画：DSH 画报组 · 2026-12-19\n', 'utf8')
+    const [fresh] = listReports(join(root, 'reports'))
+    const table = memoryTable()
+    // The row is what the old summary rule left behind: same file, same
+    // timestamps, only the derived summary is stale.
+    await table.put(root + '\u0000' + fresh.key, {
+      ...fresh,
+      summary: '插画：DSH 画报组 · 2026-12-19',
+      workspacePath: root,
+    })
+    const storage = createPageStorage({ workspaceRoot: root, reportTable: table })
+    const rows = await storage.reportIndex()
+    assert.ok(rows[0].summary.includes('小冰灯'), 'the refreshed summary names the story')
+    assert.equal(rows[0].summary.includes('插画：'), false)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

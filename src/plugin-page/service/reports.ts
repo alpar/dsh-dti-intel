@@ -33,7 +33,7 @@ export const INLINE_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 export const INLINE_IMAGE_TOTAL_ENCODED_MAX_BYTES = 6 * 1024 * 1024
 const IMAGE_MIME: Readonly<Record<string, string>> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif',
 }
 
 /**

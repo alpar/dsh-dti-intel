@@ -89,6 +89,10 @@ export function reportSummary(text: unknown, limit = 190): string {
     const body = raw.replace(/^>\s*/, '')
     // Skip the data/coverage line; the lead is the prose one.
     if (/^(共\s*\d+|数据源|\d{4}-\d{2})/.test(body) || /共\s*\d+\s*(条|个主题)/.test(body)) continue
+    // A pictorial signs off with an illustration credit ("插画：DSH 画报组 · 日期")
+    // or still carries a `插画位：…` placeholder. Both are production notes, not
+    // the report's conclusion — reading one as the lead hid the story itself.
+    if (/^(?:插画师|插画位|插画|插图|画师|图片|配图)\s*[:：]/.test(body)) continue
     const clean = tidy(body)
     if (clean.length >= 12) return cut([clean])
   }
