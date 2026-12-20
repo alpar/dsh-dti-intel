@@ -143,7 +143,7 @@ export declare const SourceStateRecordSchema: z.ZodObject<{
     cooldownMs: z.ZodOptional<z.ZodNumber>;
     recovering: z.ZodOptional<z.ZodBoolean>;
     halfOpenInFlight: z.ZodOptional<z.ZodBoolean>;
-    halfOpenOwner: z.ZodOptional<z.ZodString>;
+    halfOpenOwner: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     halfOpenLeaseUntil: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     lastTransition: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         at: z.ZodString;
@@ -274,7 +274,7 @@ export declare const domainSpec: {
                 cooldownMs: z.ZodOptional<z.ZodNumber>;
                 recovering: z.ZodOptional<z.ZodBoolean>;
                 halfOpenInFlight: z.ZodOptional<z.ZodBoolean>;
-                halfOpenOwner: z.ZodOptional<z.ZodString>;
+                halfOpenOwner: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 halfOpenLeaseUntil: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 lastTransition: z.ZodOptional<z.ZodNullable<z.ZodObject<{
                     at: z.ZodString;

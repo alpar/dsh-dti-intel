@@ -18,6 +18,8 @@
 
 **子角色 gateway 工具面修复。** `dti_source_*` 原由根预设的 `dti-automation` 注册，子角色预设不继承另一预设的作用域，三个取数角色的白名单里有工具名、请求头里却没有工具（实际采集退回直连）。新增 `@alpar/dsh-dti-intel/source-gateway` 预设入口，挂到 collector-cn、collector-en、verifier 三个取数预设，按同一 storageDomain 的 source store 注册 gateway 三工具；同时把只读白名单的 `readImage` 改为宿主真实工具名 `read_image`。
 
+**重启后整页无数据的修复。** 源检测写入的 source_state 记录里 `halfOpenOwner: null`，而 domainSpec 的 schema 只接受 string。宿主下次启动时 storageDomain 对全部记录做 schema 校验（invalid-record），整份 dti_automation 域打不开，主页与配置页都读到空。现在 `halfOpenOwner` 允许 null（与 `halfOpenLeaseUntil` 对齐），并加回归测试断言状态机各步输出都能通过 domain schema。
+
 ## [1.10.0] - 2026-12-19
 
 画报摘要与分块修正、配图格式放开，GitHub 采集接入宿主凭据库。
