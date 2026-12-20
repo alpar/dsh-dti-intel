@@ -141,11 +141,63 @@ test('GitHub adapter sends the token header and maps search repositories to Sour
 
 test('unimplemented adapters return config error; the preset no longer mounts tool-web', async () => {
   const a = createSourceAdapters({ fetchImpl: async () => resp(''), lookupHost })
-  const res = await a(sourceById('reddit'), { source: 'reddit', action: 'search', query: 'AI' }, {})
+  const res = await a(sourceById('toutiao'), { source: 'toutiao', action: 'search', query: 'AI' }, {})
   assert.equal(res.ok, false)
   assert.equal(res.error.kind, 'config')
 
   const here = dirname(fileURLToPath(import.meta.url))
   const patch = readFileSync(join(here, '..', 'preset', 'dsh-dti-intel', 'agent.patch.yml'), 'utf8')
   assert.equal(patch.includes('tool-web'), false, 'collector presets must no longer mount dsh-tool-web')
+})
+
+test('reddit adapter queries default subreddits, dedupes by id and sorts newest first', async () => {
+  const calls = []
+  const fetchImpl = async url => {
+    calls.push(String(url))
+    const isML = String(url).includes('subreddit=MachineLearning')
+    return resp(JSON.stringify({ data: isML
+      ? [{ id: '1', title: 'Reddit AI', permalink: '/r/MachineLearning/comments/1/x', created_utc: 1700000000, author: 'alice', selftext: 'body text', subreddit: 'MachineLearning', score: 12 }]
+      : [{ id: '1', title: 'Reddit AI duplicate', permalink: '/r/MachineLearning/comments/1/x', created_utc: 1700000000 },
+         { id: '2', title: 'Second post', url: 'https://example.com/x', created_utc: 1700000010, author: 'bob' }] }))
+  }
+  const adapter = createSourceAdapters({ fetchImpl, lookupHost })
+  const res = await adapter(sourceById('reddit'), { source: 'reddit', action: 'search', query: 'AI', limit: 5 }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.items.length, 2)
+  assert.equal(res.items[0].title, 'Second post')
+  assert.equal(res.items[0].url, 'https://example.com/x')
+  assert.equal(res.items[0].publishedAt, new Date(1700000010 * 1000).toISOString())
+  assert.ok(calls.some(u => u.includes('subreddit=MachineLearning')))
+  assert.ok(calls.some(u => u.includes('subreddit=LocalLLaMA')))
+  assert.ok(calls[0].includes('query=AI'))
+})
+
+test('bilibili adapter primes buvid3 cookie from homepage, calls search API and parses video items', async () => {
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), init })
+    if (String(url) === 'https://www.bilibili.com/') {
+      return { ok: true, status: 200, headers: new Headers({ 'set-cookie': 'buvid3=testcookie; Path=/' }), text: async () => '<html>' }
+    }
+    return resp(JSON.stringify({ code: 0, message: 'OK', data: { result: [{
+      bvid: 'BV1xyz', title: '<em class="keyword">AI</em> title', description: 'desc', pubdate: 1700000000, author: 'up',
+    }] } }))
+  }
+  const adapter = createSourceAdapters({ fetchImpl, lookupHost })
+  const res = await adapter(sourceById('bilibili'), { source: 'bilibili', action: 'search', query: 'AI', limit: 3 }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.items[0].title, 'AI title')
+  assert.equal(res.items[0].url, 'https://www.bilibili.com/video/BV1xyz')
+  assert.equal(res.items[0].author, 'up')
+  assert.equal(res.items[0].publishedAt, new Date(1700000000 * 1000).toISOString())
+  assert.ok(calls[1].url.includes('api.bilibili.com/x/web-interface/search/type'))
+  assert.ok(String(calls[1].init.headers.cookie).includes('buvid3=testcookie'))
+  assert.equal(calls[1].init.headers.referer, 'https://search.bilibili.com/')
+
+  const blocked = createSourceAdapters({ fetchImpl: async url => String(url) === 'https://www.bilibili.com/'
+    ? { ok: true, status: 200, headers: new Headers(), text: async () => '' }
+    : resp(JSON.stringify({ code: -412, message: 'request was banned' })), lookupHost })
+  const bad = await blocked(sourceById('bilibili'), { source: 'bilibili', action: 'search', query: 'AI' }, {})
+  assert.equal(bad.ok, false)
+  assert.equal(bad.error.kind, 'blocked')
 })

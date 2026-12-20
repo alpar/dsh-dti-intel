@@ -179,6 +179,100 @@ export function createSourceAdapters(deps: AdapterDeps = {}): SourceAdapter {
         }
         return finish({ ok: true, items: withinWindow(items, input.since, input.until).slice(0, limit), ms: 0 })
       }
+      if (def.id === 'reddit') {
+        const q = String(input.query ?? '').trim()
+        if (q.length === 0) return fail('invalid_args', 'reddit requires query')
+        const subs = ['MachineLearning', 'LocalLLaMA', 'robotics', 'artificial']
+        const merged: SourceItem[] = []
+        const seen = new Set<string>()
+        let lastError: SourceAdapterResult['error']
+        for (const sub of subs) {
+          const url = 'https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=' + encodeURIComponent(sub)
+            + '&query=' + encodeURIComponent(q) + '&limit=' + String(limit) + '&sort=desc'
+          const got = await fetchText(url, { allowedHosts: def.allowedHosts }, {
+            ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+            ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
+            ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+          })
+          if (!got.ok) { lastError = { kind: got.kind, message: got.message }; continue }
+          const parsed = jsonSafe(got.text) as { data?: unknown } | undefined
+          if (parsed === undefined || !Array.isArray(parsed.data)) { lastError = { kind: 'bad_response', message: 'Reddit response is not JSON' }; continue }
+          for (const raw of parsed.data) {
+            const rec = objectOf(raw)
+            if (rec === undefined || typeof rec.title !== 'string') continue
+            const id = rec.id === undefined ? rec.title : String(rec.id)
+            if (seen.has(id)) continue
+            const permalink = typeof rec.permalink === 'string' ? rec.permalink : ''
+            const url = permalink.startsWith('http')
+              ? permalink
+              : (permalink.length > 0 ? 'https://www.reddit.com' + permalink : (typeof rec.url === 'string' ? rec.url : ''))
+            if (url.length === 0) continue
+            seen.add(id)
+            const created = Number(rec.created_utc)
+            const summary = typeof rec.selftext === 'string' && rec.selftext.trim().length > 0
+              ? rec.selftext.trim().slice(0, 300)
+              : 'r/' + String(rec.subreddit ?? sub) + ' · ' + String(rec.score ?? 0) + ' pts'
+            merged.push({
+              title: rec.title, url, source: 'reddit',
+              ...(Number.isFinite(created) ? { publishedAt: new Date(created * 1000).toISOString() } : {}),
+              ...(typeof rec.author === 'string' ? { author: rec.author } : {}),
+              summary, lang: 'en', tier: 'community',
+            })
+          }
+        }
+        if (merged.length === 0 && lastError !== undefined) return finish({ ok: false, error: lastError })
+        merged.sort((a, b) => Date.parse(b.publishedAt ?? '') - Date.parse(a.publishedAt ?? ''))
+        return finish({ ok: true, items: withinWindow(merged, input.since, input.until).slice(0, limit), ms: 0 })
+      }
+      if (def.id === 'bilibili') {
+        const q = String(input.query ?? '').trim()
+        if (q.length === 0) return fail('invalid_args', 'bilibili requires query')
+        const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        const home = await fetchText('https://www.bilibili.com/', { allowedHosts: def.allowedHosts, headers: { 'user-agent': UA } }, {
+          ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+          ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
+          ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+        })
+        if (!home.ok) return finish({ ok: false, error: { kind: home.kind, message: home.message } })
+        const cookie = (home.setCookie ?? []).map(c => c.split(';')[0]).join('; ')
+        const url = 'https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword='
+          + encodeURIComponent(q) + '&page=1&page_size=' + String(limit)
+        const got = await fetchText(url, {
+          allowedHosts: def.allowedHosts,
+          headers: { 'user-agent': UA, referer: 'https://search.bilibili.com/', ...(cookie.length > 0 ? { cookie } : {}) },
+        }, {
+          ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+          ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
+          ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+        })
+        if (!got.ok) return finish({ ok: false, error: { kind: got.kind, message: got.message } })
+        const parsed = jsonSafe(got.text) as { code?: number; message?: string; data?: { result?: unknown } } | undefined
+        if (parsed === undefined || typeof parsed.code !== 'number') return fail('bad_response', 'bilibili response is not JSON')
+        if (parsed.code !== 0) {
+          const kind = parsed.code === -412 || parsed.code === -352 ? 'blocked' : 'bad_response'
+          return finish({ ok: false, error: { kind, message: 'bilibili code ' + String(parsed.code) + ': ' + String(parsed.message ?? '') } })
+        }
+        const strip = (v: string): string => v.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim()
+        const items: SourceItem[] = []
+        const list = parsed.data !== undefined && Array.isArray(parsed.data.result) ? parsed.data.result : []
+        for (const raw of list) {
+          const rec = objectOf(raw)
+          if (rec === undefined || typeof rec.title !== 'string') continue
+          const bvid = typeof rec.bvid === 'string' ? rec.bvid : ''
+          const url = bvid.length > 0 ? 'https://www.bilibili.com/video/' + bvid
+            : (typeof rec.arcurl === 'string' ? rec.arcurl.replace(/^http:/, 'https:') : '')
+          if (url.length === 0) continue
+          const pub = Number(rec.pubdate)
+          items.push({
+            title: strip(rec.title), url, source: 'bilibili',
+            ...(Number.isFinite(pub) && pub > 0 ? { publishedAt: new Date(pub * 1000).toISOString() } : {}),
+            ...(typeof rec.author === 'string' ? { author: rec.author } : {}),
+            ...(typeof rec.description === 'string' ? { summary: strip(rec.description).slice(0, 300) } : {}),
+            lang: 'zh', tier: 'community',
+          })
+        }
+        return finish({ ok: true, items: withinWindow(items, input.since, input.until).slice(0, limit), ms: 0 })
+      }
       return fail('config', 'adapter not implemented for source: ' + def.id)
     } catch (error) {
       return fail('unknown', error instanceof Error ? error.message : String(error))

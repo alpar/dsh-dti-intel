@@ -43,8 +43,8 @@ const sources: SourceDef[] = [
   },
   {
     id: 'github', name: 'GitHub', kind: 'code',
-    description: 'GitHub releases 与仓库发现；collect_github.py；GITHUB_TOKEN 已配置。',
-    need: 'retrieval', actions: ['latest'], adapter: { kind: 'script', ref: 'collect_github' },
+    description: 'GitHub 仓库发现（Search API）；GITHUB_TOKEN 已配置。',
+    need: 'retrieval', actions: ['latest'], adapter: { kind: 'json', ref: 'api.github.com/search/repositories' },
     credentials: ['GITHUB_TOKEN'], probe: { label: 'GET api.github.com/rate_limit' },
     aliases: ['^GitHub'],
     defaultRoles: RETRIEVAL_ROLES, grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['api.github.com', 'github.com'],

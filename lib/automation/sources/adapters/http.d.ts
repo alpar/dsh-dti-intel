@@ -17,6 +17,7 @@ export type FetchTextResult = {
     text: string;
     status: number;
     url: string;
+    setCookie?: readonly string[];
 } | {
     ok: false;
     kind: SourceErrorKind;

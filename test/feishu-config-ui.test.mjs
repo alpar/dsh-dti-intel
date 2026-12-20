@@ -42,12 +42,12 @@ test('config card has general, environment and components tabs', async () => {
   assert.equal(source.includes('dti-config-save'), false, 'no manual save button')
 })
 
-test('the environment tab detects the push, cost and search dependencies', async () => {
+test('the environment tab detects the push and cost dependencies only', async () => {
   const source = await readFile(join(ROOT, 'config-ui/src/client.js'), 'utf8')
   assert.ok(source.includes('DEPENDENCIES'), 'the dependency list must be defined once')
   assert.ok(source.includes('FEISHU_IM_PACKAGE'), 'must name the feishu-im plugin')
   assert.ok(source.includes("'dsh-cost-meter'"), 'must check dsh-cost-meter')
-  assert.ok(source.includes("'dsh-free-search'"), 'must check dsh-free-search')
+  assert.equal(source.includes("'dsh-free-search'"), false, 'dsh-free-search must no longer be a dependency')
   assert.ok(source.includes('listBundles({})'), 'the remote needs its one argument or it throws')
   assert.ok(source.includes('plugin-manager/changed'), 'must refresh on plugin install changes')
   assert.ok(source.includes('pluginRecheck'), 'must offer a recheck action')
@@ -62,12 +62,12 @@ test('each dependency carries its own install guide, never a shared one', async 
   // Every entry is { pkg, repo }: one guide per plugin, pointing at that plugin.
   const block = source.slice(source.indexOf('const DEPENDENCIES = ['), source.indexOf('const DEPENDENCY_PACKAGES'))
   const entries = block.match(/\{ pkg: [^}]+\}/g) || []
-  assert.equal(entries.length, 3, 'each of the three dependencies needs its own entry')
+  assert.equal(entries.length, 2, 'each of the two dependencies needs its own entry')
   for (const entry of entries) assert.ok(/repo: /.test(entry), 'every dependency needs its own repo: ' + entry)
   // The feishu repo lives in a named constant just above the list.
   assert.ok(source.includes('drliuhuan/dsh-plugin-feishu-im'), 'feishu-im guide missing')
   assert.ok(block.includes('Han-1413141/dsh-cost-meter'), 'cost-meter guide missing')
-  assert.ok(block.includes('DDDMUC/dsh-free-search'), 'free-search guide missing')
+  assert.equal(block.includes('DDDMUC/dsh-free-search'), false, 'free-search guide must be gone')
   // The guide belongs to the missing row, not to a shared footer button.
   const panel = source.slice(source.indexOf("panel('env'"), source.indexOf("panel('general'"))
   assert.ok(panel.includes("className: 'dti-dep-docs'"), 'the guide must render inside the dependency row')

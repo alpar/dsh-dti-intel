@@ -5,11 +5,19 @@ description: DTi 新闻情报站采集与验收协议：来源分工、候选字
 
 # 采集与验收协议
 
+## 0. 取数入口（Source Gateway）
+
+- 每轮先调 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。**只用它列出的 source，不要用硬编码渠道。**
+- 唯一取数入口：`dti_source_call({source, action, query?, since?, until?, limit?})`；多主题用 `dti_source_call_batch({calls:[...], concurrency?})`（≤16 条、并发≤4、同源≤2、重复去重）。
+- 不再调用 `web_search` / `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research`——它们已从白名单移除。
+- 错误按 `error.kind` 处理：`disabled` / `role_not_granted` / `capability_denied` / `credential_missing` / `budget_exhausted` / `temporarily_blocked` → skip，不重试；`rate_limited` / `timeout` / `network` 可退避 1 次；`auth` / `quota` / `blocked` / `config` → 记 fail 并报告。
+- `source_health` 由 gateway 自动记录 observation，**不要再手写**。`items[]` 是 SourceItem：title、url、source、publishedAt、summary、lang、tier、author、firstPublish*、publishedAtConfidence、uncertainty。
+
 ## 1. 采集分工
-- collector-cn：dsh-free-search 网页搜索、Google News 中文、微博、微信公众号、B站线索。
+- collector-cn：微信公众号、B站、中文新闻线索（具体 source id 以 `dti_source_state` 返回为准）。
 - collector-en：Google News EN、Bing News RSS、Hacker News、GitHub、Reddit、英文科技媒体。
 
-一个来源只能归一个采集角色，禁止重复抓取。Sogou/Bing 直连默认关闭，只作兼容备份。
+一个来源只能归一个采集角色，禁止重复抓取。Sogou 无直连 adapter，不用它；需要时用 `googlenews` 的 site: 查询代替。
 
 ## 2. 候选字段
 candidate_id、title、url、source、published_at、first_publish_at、first_publish_url、first_publish_evidence、published_at_confidence、lang、snippet、query、fetched_at、source_health、source_tier、uncertainty、event_date、primary_url。
@@ -19,16 +27,15 @@ candidate_id、title、url、source、published_at、first_publish_at、first_pu
 `first_publish_at` 是事件首发时间（带时区偏移）；`first_publish_url` 是首发页；`first_publish_evidence` 写清页面时间戳或原文日期。主批与补采批次必须使用同一组字段名，不得把补采改成 `published_at` 的同义新名。`published_at` 只表示本条候选的页面发布时间。
 
 source_tier：official / media / aggregator / community。
-uncertainty：high / medium / low，来自 advanced_search 的 meta.uncertainty。
+uncertainty：high / medium / low / unknown——来自 adapter 的 uncertainty 或正文核验；没有依据不得断言。
 event_date：从正文提取的事件日期；publishedAt 只是搜索字段，不等于首发。
 
-## 3. 来源健康
-每个源必须写 source_health：
-- status：ok / fail / skip
-- count：本次条数
-- error：失败原因
+## 3. 来源健康（gateway 自动记录）
 
-不得静默跳过失败源。
+- **不要手写 source_health**：每次 `dti_source_call` / batch 后，gateway 自动写 `sourceObservations`（outcome=ok / partial / fail / skip + errorKind）。
+- 一轮的 source_health 由这些 observation 派生：status（ok / fail / skip）、count、error。
+- skip 不进成功率分母；partial 计 fail。
+- 不得静默跳过失败源；gateway 已记录的 skip/fail 要在报告口径里说明。
 
 ## 4. 去重规则
 脚本对每条候选给三档判定，不是两档：
@@ -52,9 +59,9 @@ event_date：从正文提取的事件日期；publishedAt 只是搜索字段，�
 - 放宽时优先取窗口内更新的事件；旧文只作为背景引用，不进当日主条目。
 - 首发时刻不确定的候选照常收入，标 `published_at_confidence: low` 交 verifier 判断，不要直接退。
 - Google News 与聚合页会回灌旧文，必须按 event_date 核验首发日期。
-- advanced_search 固定 engine=keenable，timeRange 用运行日减一天的绝对日期。
+- `dti_source_call` 的 `since` 用运行日减一天的绝对日期（ISO 8601）；按 source 支持的 actions 调。
 - 禁止自动路由加长串关键词；每主题 3 到 5 个词，最多 2 次查询。
-- low uncertainty 不进候选；medium 必须 web_fetch 核验正文；high 可进初筛。
+- low uncertainty 不进候选；medium 必须取原文核验正文（`dti_source_call({source:"webfetch", action:"fetch", url})` 或直接读原文）；high 可进初筛。
 - 旧闻不是禁止项：放宽窗口后收入的事件只要在窗口内、且是窗口内最新进展即可；真正的旧闻（窗口外、已被更新覆盖）才降为背景。
 - 条数不够时优先放宽窗口取新料，不要用窗口外的旧闻充数。
 
@@ -70,10 +77,10 @@ raw = dup + out_of_window + ineligible + eligible。
 不闭合不得输出 keep 结论。
 `near_dup` 是 eligible 的子集，不参与闭合：它是要复核的提醒，不是第四种去向。
 
-## 8. 搜索调用预算
-- 每主题 1 主查 + 1 补查，总查询不超过 8 次。
-- 正文抓取只给 high 之外的可疑候选，最多 5 篇，每篇 10 秒超时。
-- 搜索缓存 5 分钟；RSS 当日缓存；失败源按类别冷却，不重复打爆。
+## 8. 调用预算（Source Gateway）
+- 每轮先 `dti_source_state()`；预算以它为准（每源默认 8 个唯一 call，`settings.budget` 可覆盖）。
+- 批量优先：`dti_source_call_batch({calls, concurrency:4})`——≤16 条、并发≤4、同源并发≤2；重复参数自动去重。
+- `budget_exhausted` / `temporarily_blocked` 不重试；`rate_limited` / `timeout` / `network` 可退避 1 次。
 - 每轮必须记录 uncertainty、source_tier、event_date 的统计摘要。
 
 ## 9. 采集面与检索路径
@@ -84,46 +91,36 @@ raw = dup + out_of_window + ineligible + eligible。
 
 | 通道 | 检索方式 | 失败处理 |
 |---|---|---|
-| 综合新闻 | `advanced_search` engine=keenable，`timeRange`=运行日减一天；同一主题最多 2 次 | 换 anysearch / googlenews；仍无结果记 fail |
-| Sogou 网页 | `advanced_search` engine=sogou | 验证码/机器人墙记 fail，不要连续重试 |
-| 微信公众号 | `multi_search` 的 wechat 引擎，或 Sogou 微信 | 无返回记 fail；不要把「微信未成条」写成线索缺口 |
-| 今日头条 | `platform_search` toutiao 或 `advanced_search` | 只回旧文时记 skip 并注明首条日期 |
-| 微博 | 无直连引擎时记 skip | 不把社媒链接升级为候选 |
-| B 站 | `platform_search` bilibili，只取有明确发布日期且在窗口内的视频 | 全是通识/教程类无日期视频 → skip；不当成事件缺口 |
+| 综合新闻 | `dti_source_call({source:"websearch", action:"search", query})`，`since`=运行日减一天；同一主题最多 2 次 | 换 `googlenews`；仍无结果记 fail |
+| Sogou 网页 | 无直连 adapter → skip；需要时用 `googlenews` 的 site: 查询 | 不要连续重试 |
+| 微信公众号 | `dti_source_call({source:"wechat", action:"search", query})`（Google News RSS site:mp.weixin.qq.com） | 无返回记 fail；不要把「微信未成条」写成线索缺口 |
+| 今日头条 | `dti_source_call({source:"toutiao", action:"search"})` | 只回旧文时记 skip 并注明首条日期 |
+| 微博 | 未授权时记 skip | 不把社媒链接升级为候选 |
+| B 站 | `dti_source_call({source:"bilibili", action:"search", query})`，只取有明确发布日期且在窗口内的视频 | 全是通识/教程类无日期视频 → skip；不当成事件缺口 |
 
 中文源 24 小时内无独立发布时，按第 5 节把窗口放宽到 48 至 72 小时，再判断是否真空窗。
 
 ### 9.2 GitHub 原生发布（英文）
 
-GitHub 是代码与发布的原生一手源，但网页搜索只回 issue、镜像和 SEO 页。用 REST 脚本，不用 `site:github.com`。
+GitHub 是代码与发布的原生一手源，但网页搜索只回 issue、镜像和 SEO 页。走 gateway 的 `github` source：
 
 ```text
-dti_script_run({
-  script: "collect_github",
-  args: [
-    "--run-id", "<run_id>",
-    "--repos", "TencentARC/WorldRender,owner/repo",
-    "--topics", "world-model,digital-twin,physical-ai",
-    "--window-days", "2",
-    "--out", "runs/<run_id>/candidates_github.json"
-  ]
-})
+dti_source_call({ source: "github", action: "latest", query: "<主题或仓库关键词>", limit: 5 })
 ```
 
-- 输出字段与 `candidates_en.json` 一致，candidate_id 前缀 `gh-`，`source_tier=official`。
-- `--repos` 放本轮关注的官方仓库；`--topics` 用来发现窗口内新推送的仓库。
-- 仓库的 `pushed_at` 只是活跃信号，不是发布：只有 release 对象能算一手发布，仓库条目要标 `published_at_confidence=low`。
-- 无 token 时脚本限制请求数（匿名 60 次/小时按出口 IP 共享，容易整轮 403）；有 token 可提高 `--max-requests`。
-- token 的取法：配置卡「凭据」页签写入 `GITHUB_TOKEN`（加密存进 DSH 凭据库，只写不回显）；`dti_script_run` 调起采集器时自动解析并经 stdin 下发，**不要把 token 写进 args、环境变量或临时文件**。
-- 失败要能一眼归因：`source_health` 的 `reason` 区分 `rate_limited`（403 且消息含 rate limit，匿名配额用尽）、`unauthorized`（401，token 无效或过期）、`forbidden`（403 权限不足），并带 `authenticated` 表示本次是否带 token。整轮全 403 且 `authenticated=false` 时先补 token 再重跑，不要当成「窗口内无发布」。
+- 返回 SourceItem：title（full_name）、url（html_url）、publishedAt（updated_at）、summary（description）、author（owner.login）。
+- 仓库的 `updated_at` 只是活跃信号，不是发布：只有 release 对象能算一手发布，仓库条目要标 `published_at_confidence=low`。
+- 不要再用 `dti_script_run({script:"collect_github"})`（已从白名单移除）。
+- token 的取法：配置卡「数据源」→ GitHub 详情的「凭据」块写入 `GITHUB_TOKEN`（原「凭据」页签已并入）；gateway 内部读取，**不要把 token 写进 args、环境变量或临时文件**。
+- 失败按 `error.kind`：`rate_limited`（403 且消息含 rate limit，匿名配额用尽）、`auth`（401，token 无效或过期）、`blocked`（403 权限不足）。`error.kind` 里带 `retryable`；不要把 rate_limited 当成「窗口内无发布」。
 - PAT 最小权限：GitHub 用 fine-grained token，仅授予 public repository 的 `Contents: Read-only`；classic token 读公开仓库可不需要任何 scope，同样设短有效期。
-- 把 `gh-*` 候选并入 `candidates_en.json` 的 `candidates` 数组，source_health 里保留 GitHub 各项。
+- 把 gateway 返回的 github items 并入 `candidates_en.json` 的 candidates 数组。
 
 ### 9.3 arXiv 论文与配套代码
 
 论文本身是预印本口径，不等于可复现。对每条世界模型/数字孪生论文：
 
-1. 用 `--paper "<论文标题>"` 让脚本搜同名或描述匹配的仓库。
+1. 用 `dti_source_call({source:"arxiv", action:"search", query:"<论文标题>"})` 拉论文；再用 `dti_source_call({source:"github", action:"latest", query:"<论文标题>"})` 搜同名或描述匹配的仓库。
 2. 找到官方仓库：记为 `official`，并注明是代码发布还是仅 README。
 3. 找不到官方仓库：候选里写「未找到官方代码」，不要把论文摘要改写成「已开源」。
 4. 有第三方复现仓库时单独记一条 `community`，与官方仓库分列，不合并数字。

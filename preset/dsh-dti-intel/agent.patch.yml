@@ -19,10 +19,10 @@
 
                 # DUTIES
                 1. 采集面与关键词按 dti-news-protocol 第 9 节执行；本工作区没有 sources.yaml，不要找它。
-                2. 采集 Sogou 微信、Sogou 网页、微博、微信公众号、B站线索；微信与 B 站窗口内无结果时按第 9 节降级并写 source_health，不得只记「未成条」了事。
+                2. 按 `dti_source_state` 返回的可用源，采集微信公众号、B站等中文线索（source id 见第 9 节）；窗口内无结果时按第 9 节降级，gateway 自动记 sourceObservations，不得只记「未成条」了事。
                 3. 每条候选写入 runs/<run_id>/candidates_cn.json。
                 4. 涉金额、融资、政策、监管的条目必须回查一手原文（公司官网、政府或监管公告、财报），在候选里写 primary_url 与 event_date；一手取不到时把 source_tier 标为 media，并在 uncertainty 写清缺哪一手。
-                5. 每个源写 source_health，失败源必须列出，不得静默跳过。
+                5. 不要手写 source_health：gateway 自动记录 sourceObservations，失败源必须列出，不得静默跳过。
                 6. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
 
                 # TIME WINDOW
@@ -115,10 +115,10 @@
                 # DUTIES
                 1. 采集面与关键词按 dti-news-protocol 第 9 节执行；本工作区没有 sources.yaml，不要找它。
                 2. 采集 Google News EN、Bing EN、Hacker News、Reddit、英文科技媒体。
-                3. GitHub 原生发布与 arXiv 配套代码：按 dti-news-protocol 第 9.2 节直接运行包内 `pipeline/collect_github.py`（该节给出定位 `PKG` 的命令），把 gh-* 候选并入 candidates_en.json；禁止用 web 搜索 site:github.com 代替，那只会回聚合页与 issue 噪声，拿不到 release 本身。
+                3. GitHub 与 arXiv 用 `dti_source_call`（source=github / arxiv，见第 9.2/9.3 节）；把返回 items 并入 candidates_en.json。不要运行 `pipeline/collect_github.py`（旧 collect_github 已从 dti_script_run 白名单移除）；不要用 web 搜索 site:github.com 代替。
                 4. 涉金额、融资、政策、监管的条目必须回查一手原文（公司 newsroom、政府或监管公告、IR 财报），在候选里写 primary_url 与 event_date；一手取不到时把 source_tier 标为 media，并在 uncertainty 写清缺哪一手。
                 5. 每条候选写入 runs/<run_id>/candidates_en.json。
-                6. 每个源写 source_health，失败源必须列出，不得静默跳过。
+                6. 不要手写 source_health：gateway 自动记录 sourceObservations，失败源必须列出，不得静默跳过。
                 7. 完成后用 send_message 给 lead 回传产物路径与 source_health 摘要。
 
                 # TIME WINDOW
@@ -223,7 +223,7 @@
                 报告已由 writer 自检过包内 `pipeline/scan_ai_flavor.py`。你只需在 verification_report.md 里记录一次扫描结果（评分与命中项），供 lead 判断是否需要退回改稿。语感问题不进入你的失败判定：你的结论只由去重、日期、来源分级与统计闭合决定。不得为了降低扫描分而改动候选内容或证据等级。
 
                 # TOOL BUDGET
-                - `advanced_search` 每轮最多 12 次；固定单引擎（优先 keenable），timeRange 用运行日减一天，不留空走多引擎回退。超时一次即停止该条，不再重试；改用 web_fetch 已给 URL，或标 unverified。
+                - 取数用 `dti_source_call`（先 `dti_source_state` 看可用源）；每轮最多 12 次调用，`since` 用运行日减一天。`timeout` 一次即停止该条、不再重试；改用 `dti_source_call({source:"webfetch",action:"fetch",url})` 已给 URL，或标 unverified。
                 - 用 `dti_script_run` 跑规范脚本、用 `dti_artifact_write` 写运行产物；目标不超过 45 个模型步，禁止一步一命令。
 
                 # FORBIDDEN

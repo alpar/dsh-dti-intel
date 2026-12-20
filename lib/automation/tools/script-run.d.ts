@@ -1,5 +1,5 @@
 /** Scripts a subagent may invoke through the tool. */
-export declare const ALLOWED_SCRIPTS: readonly ["verify_candidates", "build_analysis", "lint_report", "scan_ai_flavor", "collect_github"];
+export declare const ALLOWED_SCRIPTS: readonly ["verify_candidates", "build_analysis", "lint_report", "scan_ai_flavor"];
 export type AllowedScript = (typeof ALLOWED_SCRIPTS)[number];
 /** Scripts that write files as a side effect (must run inside a real run). */
 export declare const WRITING_SCRIPTS: readonly AllowedScript[];

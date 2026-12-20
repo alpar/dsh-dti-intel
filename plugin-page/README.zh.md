@@ -46,13 +46,12 @@ DTi 新闻情报站（DTi）是运行在 [DeepSeek Harness](https://github.com/d
 
 配置字段的范围约束写在 `config/plugin-config.schema.json`，机器可读；页面字段说明见同目录 locale。密钥只写不读。
 
-「环境检测」按包名精确检测三个依赖，缺失的那一行各带自己的安装说明：
+「环境检测」按包名精确检测两个依赖，缺失的那一行各带自己的安装说明：
 
 | 依赖 | 负责 | 说明 |
 |---|---|---|
 | `dsh-plugin-feishu-im` | 飞书推送 | DTi 的投递脚本只认这个包，不使用 `@xmanrui/dsh-im` |
 | `dsh-cost-meter` | 运行费用 | 运行页的角色费用读取它的账本 |
-| `dsh-free-search` | 联网检索 | 采集阶段的搜索通道 |
 
 依赖检测读的是**当前 profile** 的插件清单：装在别的 profile 里不会显示为已检测到。检测走宿主 `pluginManager.listBundles`，调用必须带 `{}` 参数，否则远程会抛参数错误并被读成空清单。
 

@@ -46,13 +46,12 @@ The only push channel supported today is Feishu. No push happens during quiet ho
 
 Field bounds live in `config/plugin-config.schema.json` (machine readable); field labels live in the locale files next to it. Secrets are write-only.
 
-Environment check matches three dependencies by exact package name; each missing row carries its own install guide:
+Environment check matches two dependencies by exact package name; each missing row carries its own install guide:
 
 | Dependency | Role | Note |
 |---|---|---|
 | `dsh-plugin-feishu-im` | Feishu push | DTi's delivery script resolves this package only, not `@xmanrui/dsh-im` |
 | `dsh-cost-meter` | Run cost | The run page reads role costs from its ledger |
-| `dsh-free-search` | Web search | The collection stage's search channel |
 
 The check reads the **current profile's** plugin inventory: a package installed in another profile does not show as detected. It calls the host's `pluginManager.listBundles`, which must be given a `{}` argument; a bare call throws and reads as an empty inventory.
 

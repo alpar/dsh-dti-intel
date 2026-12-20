@@ -26,7 +26,7 @@ export interface FetchTextOptions {
 }
 
 export type FetchTextResult =
-  | { ok: true; text: string; status: number; url: string }
+  | { ok: true; text: string; status: number; url: string; setCookie?: readonly string[] }
   | { ok: false; kind: SourceErrorKind; message: string }
 
 export function hostAllowed(hostname: string, allowedHosts: readonly string[]): boolean {
@@ -129,7 +129,9 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
     let text: string
     try { text = await response.text() } catch (error) { return { ok: false, kind: 'network', message: error instanceof Error ? error.message : String(error) } }
     if (text.length > maxChars) return { ok: false, kind: 'bad_response', message: 'response too large (' + String(text.length) + ' chars)' }
-    return { ok: true, text, status: response.status, url: current }
+    const hs = response.headers as Headers & { getSetCookie?: () => string[] }
+    const setCookie = typeof hs.getSetCookie === 'function' ? hs.getSetCookie() : undefined
+    return { ok: true, text, status: response.status, url: current, ...(setCookie === undefined ? {} : { setCookie }) }
   }
   return { ok: false, kind: 'bad_response', message: 'too many redirects' }
 }
