@@ -15,7 +15,10 @@ function setup(overrides = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dti-source-console-'))
   let probeCalls = 0
   const probeSource = overrides.probeSource ?? (async () => { probeCalls += 1; return { at: new Date().toISOString(), ok: true, ms: 5, detail: 'ok' } })
-  const handler = createPageHandler({ workspaceRoot: dir, sourceStore: store, probeSource })
+  const handler = createPageHandler({
+    workspaceRoot: dir, sourceStore: store, probeSource,
+    ...(typeof overrides.readHostTools === 'function' ? { readHostTools: overrides.readHostTools } : {}),
+  })
   return { domain, store, dir, handler, probeCalls: () => probeCalls }
 }
 
@@ -192,4 +195,41 @@ test('config-ui source changes are live for the subagent gateway (same store)', 
     r = await gateway.call('dti-collector-cn', { source: 'github', action: 'latest' }, { runId: 'ui-e2e' })
     assert.equal(r.ok, true)
   } finally { rmSync(h.dir, { recursive: true, force: true }) }
+})
+
+test('host web tools: readiness, providers and roles appear in the sources list response', async () => {
+  const { readHostWebTools } = await import('../lib/plugin-page/service/host-tools.js')
+  const hostTools = await readHostWebTools({
+    searchReady: async () => true,
+    fetchReady: async () => false,
+    listProviders: () => ({ search: [{ id: 'deepseek-search-api' }], fetch: [{ id: 'deepseek-fetch-api' }] }),
+  })
+  const search = hostTools.find(t => t.id === 'web_search')
+  assert.equal(search.available, true)
+  assert.deepEqual(search.providers, ['deepseek-search-api'])
+  assert.ok(search.roles.includes('dti-collector-cn'))
+  const fetchTool = hostTools.find(t => t.id === 'web_fetch')
+  assert.equal(fetchTool.available, false)
+  assert.deepEqual(fetchTool.roles, ['dti-collector-cn'])
+  const none = await readHostWebTools(undefined)
+  assert.equal(none[0].available, null)
+
+  const h = setup({ readHostTools: async () => hostTools })
+  try {
+    await h.store.ensureSeeded()
+    const r = await call(h.handler, 'GET', '/dti-page/sources')
+    assert.equal(r.status, 200)
+    assert.equal(r.body.hostTools.length, 2)
+    assert.equal(r.body.hostTools[0].id, 'web_search')
+    assert.equal(r.body.hostTools[1].id, 'web_fetch')
+  } finally { rmSync(h.dir, { recursive: true, force: true }) }
+})
+
+test('source console renders the host tools block for web_search and web_fetch', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../config-ui/src/source-console.js', import.meta.url), 'utf8')
+  assert.ok(src.includes('hostToolsTitle'))
+  assert.ok(src.includes('snap.hostTools'))
+  assert.ok(src.includes("sct('hostToolProviders')"))
+  assert.ok(src.includes("sct('hostToolRoles')"))
 })

@@ -15,13 +15,16 @@ function blockFor(text, id) {
   return next < 0 ? text.slice(start) : text.slice(start, next)
 }
 
-test('retrieval presets mount dsh-tool-web (web_search only); the other roles do not', async () => {
+test('retrieval presets mount dsh-tool-web: web_search for all three, web_fetch only for collector-cn', async () => {
   const text = await readFile(PATCH, 'utf8')
   for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier']) {
     const block = blockFor(text, id)
     assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-web'"), true, id + ' must mount dsh-tool-web for host web_search')
     assert.ok(/search: true/.test(block), id + ' enables web_search')
-    assert.ok(/fetch: false/.test(block), id + ' leaves web_fetch to the gateway webfetch source')
+  }
+  assert.ok(/fetch: true/.test(blockFor(text, 'dti-collector-cn')), 'collector-cn also gets host web_fetch')
+  for (const id of ['dti-collector-en','dti-verifier']) {
+    assert.ok(/fetch: false/.test(blockFor(text, id)), id + ' leaves web_fetch off')
   }
   for (const id of ['dti-analyst','dti-daily-writer','dti-research-writer','dti-painter']) {
     assert.equal(blockFor(text, id).includes("name: '@deepseek-ai/dsh-tool-web'"), false, id + ' must not mount dsh-tool-web')
