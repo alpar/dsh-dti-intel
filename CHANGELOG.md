@@ -4,6 +4,12 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.13.1] - 2026-12-21
+
+修复真实失败运行的通知被 skipped_overlap 记录掩盖的问题。
+
+**补跑调度点与通知选择。** 从未运行过的任务补跑时，调度器改用本次已到期的触发点作为 scheduledFor 与 occurrenceKey，不再写入下一次未来时间；skipped_overlap 记录的 startedAt 因此不晚于 finishedAt，也避免未来调度点被提前占位后当日不再触发。通知中心选取每任务最近记录时排除 skipped_overlap，与热力图、运行列表保持同一口径。
+
 ## [1.13.0] - 2026-12-21
 
 运行限额按 session tree 强制生效，数据源 HTTP 取数加固，/health 暴露宿主能力状态，运行页错误详情改为按需加载。
