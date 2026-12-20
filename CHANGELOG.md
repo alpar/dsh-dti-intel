@@ -24,6 +24,8 @@
 
 **sogou、toutiao、webfetch adapter 接入。** 可检测源 8 → 11：sogou 解析 `vrwrap` 搜索结果（验证码页报 blocked）；toutiao 从 `cr-params` 的 gid 拼文章 URL（跳过视频卡）；webfetch 抓给定 URL、返回标题与正文摘要，`allowedHosts` 增加 `*` 通配（DNS 与私网 IP 校验仍在），ProbeSpec 增加 `url` 供 webfetch 探针使用。
 
+**移除 reddit、weibo 两个数据源。** 数据源从 13 个定为 11 个：reddit 查询被 422 限流，微博无直连引擎且未授权。`probe-all` 的 skipped 改为基于 `listSources()` 统计，storage 中遗留的两条 source_settings 不再影响计数；11 个源全部有 probe。
+
 ## [1.10.0] - 2026-12-19
 
 画报摘要与分块修正、配图格式放开，GitHub 采集接入宿主凭据库。

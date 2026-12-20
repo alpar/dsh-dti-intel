@@ -140,37 +140,13 @@ test('GitHub adapter sends the token header and maps search repositories to Sour
   assert.ok(gh.calls[0].url.includes('api.github.com/search/repositories'))
 })
 
-test('unimplemented adapters return config error; the preset no longer mounts tool-web', async () => {
-  const a = createSourceAdapters({ fetchImpl: async () => resp(''), lookupHost })
-  const res = await a(sourceById('weibo'), { source: 'weibo', action: 'search', query: 'AI' }, {})
-  assert.equal(res.ok, false)
-  assert.equal(res.error.kind, 'config')
+test('removed sources are gone; the preset no longer mounts tool-web', async () => {
+  assert.equal(sourceById('weibo'), undefined)
+  assert.equal(sourceById('reddit'), undefined)
 
   const here = dirname(fileURLToPath(import.meta.url))
   const patch = readFileSync(join(here, '..', 'preset', 'dsh-dti-intel', 'agent.patch.yml'), 'utf8')
   assert.equal(patch.includes('tool-web'), false, 'collector presets must no longer mount dsh-tool-web')
-})
-
-test('reddit adapter queries default subreddits, dedupes by id and sorts newest first', async () => {
-  const calls = []
-  const fetchImpl = async url => {
-    calls.push(String(url))
-    const isML = String(url).includes('subreddit=MachineLearning')
-    return resp(JSON.stringify({ data: isML
-      ? [{ id: '1', title: 'Reddit AI', permalink: '/r/MachineLearning/comments/1/x', created_utc: 1700000000, author: 'alice', selftext: 'body text', subreddit: 'MachineLearning', score: 12 }]
-      : [{ id: '1', title: 'Reddit AI duplicate', permalink: '/r/MachineLearning/comments/1/x', created_utc: 1700000000 },
-         { id: '2', title: 'Second post', url: 'https://example.com/x', created_utc: 1700000010, author: 'bob' }] }))
-  }
-  const adapter = createSourceAdapters({ fetchImpl, lookupHost })
-  const res = await adapter(sourceById('reddit'), { source: 'reddit', action: 'search', query: 'AI', limit: 5 }, {})
-  assert.equal(res.ok, true)
-  assert.equal(res.items.length, 2)
-  assert.equal(res.items[0].title, 'Second post')
-  assert.equal(res.items[0].url, 'https://example.com/x')
-  assert.equal(res.items[0].publishedAt, new Date(1700000010 * 1000).toISOString())
-  assert.ok(calls.some(u => u.includes('subreddit=MachineLearning')))
-  assert.ok(calls.some(u => u.includes('subreddit=LocalLLaMA')))
-  assert.ok(calls[0].includes('query=AI'))
 })
 
 test('bilibili adapter primes buvid3 cookie from homepage, calls search API and parses video items', async () => {

@@ -12,9 +12,6 @@ const VERIFIER = 'dti-verifier'
 const RETRIEVAL_ROLES: readonly string[] = [CN, EN, VERIFIER]
 /** Platform / broad aggregation sources stay collector-only (verifier had no platform_search). */
 const COLLECTOR_ROLES: readonly string[] = [CN, EN]
-/** no direct channel, disabled by capability */
-const NO_ROLES: readonly string[] = []
-
 const sources: SourceDef[] = [
   {
     id: 'websearch', name: '综合检索', kind: 'search',
@@ -66,14 +63,6 @@ const sources: SourceDef[] = [
     defaultRoles: [EN, VERIFIER], grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['export.arxiv.org', 'arxiv.org'],
   },
   {
-    id: 'reddit', name: 'Reddit', kind: 'social',
-    description: 'Reddit 社区讨论（arctic-shift 档案 API）。',
-    need: 'retrieval', actions: ['search'], adapter: { kind: 'json', ref: 'arctic-shift.photon-reddit.com/api/posts/search' },
-    credentials: [], probe: null,
-    aliases: ['^Reddit'],
-    defaultRoles: [EN], grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['arctic-shift.photon-reddit.com'],
-  },
-  {
     id: 'wechat', name: '微信公众号', kind: 'social',
     description: '微信公众号文章（Google News RSS site:mp.weixin.qq.com 发现）。',
     need: 'retrieval', actions: ['search'], adapter: { kind: 'rss', ref: 'news.google.com/rss/search?q=site:mp.weixin.qq.com' },
@@ -96,14 +85,6 @@ const sources: SourceDef[] = [
     credentials: [], probe: { label: 'Sogou 网页搜索固定查询' },
     aliases: ['^Sogou', '^搜狗'],
     defaultRoles: [CN], grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['www.sogou.com'],
-  },
-  {
-    id: 'weibo', name: '微博', kind: 'social',
-    description: '微博线索；无直连引擎，当前不授权。',
-    need: 'retrieval', actions: ['search'], adapter: { kind: 'none', ref: '' },
-    credentials: [], probe: null,
-    aliases: ['^微博', '^Weibo'],
-    defaultRoles: NO_ROLES, grantableRoles: NO_ROLES, allowedHosts: [],
   },
   {
     id: 'bilibili', name: 'B 站', kind: 'social',

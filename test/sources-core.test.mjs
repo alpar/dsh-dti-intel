@@ -19,7 +19,7 @@ const T0 = '2026-12-20T01:00:00.000Z'
 const at = ms => new Date(Date.parse(T0) + ms).toISOString()
 
 test('registry: all sources use retrieval need and defaultRoles stay inside grantableRoles', () => {
-  assert.equal(SOURCES.length, 13)
+  assert.equal(SOURCES.length, 11)
   for (const def of SOURCES) {
     assert.equal(def.need, 'retrieval', def.id)
     for (const role of def.defaultRoles) assert.ok(def.grantableRoles.includes(role), def.id + ' default role outside grantable: ' + role)
@@ -27,7 +27,8 @@ test('registry: all sources use retrieval need and defaultRoles stay inside gran
   }
   assert.deepEqual(sourceById('wechat').grantableRoles, ['dti-collector-cn', 'dti-collector-en'])
   assert.deepEqual(sourceById('bilibili').grantableRoles, ['dti-collector-cn', 'dti-collector-en'])
-  assert.deepEqual(sourceById('weibo').grantableRoles, [])
+  assert.equal(sourceById('weibo'), undefined, 'weibo was removed from the source list')
+  assert.equal(sourceById('reddit'), undefined, 'reddit was removed from the source list')
   assert.ok(sourceById('websearch').grantableRoles.includes('dti-verifier'))
 })
 
@@ -56,7 +57,7 @@ test('health: standalone sources[] wins over candidates, partial is its own outc
   const out = normalizeSourceHealthDocument(doc)
   assert.equal(out.shape, 'standalone-sources')
   assert.equal(out.entries.length, 5, 'must not also read source_health')
-  assert.deepEqual(out.entries.map(e => e.sourceId), ['github', 'googlenews', 'bingnews', 'reddit', 'unmapped'])
+  assert.deepEqual(out.entries.map(e => e.sourceId), ['github', 'googlenews', 'bingnews', 'unmapped', 'unmapped'])
   assert.equal(out.entries[0].outcome, 'ok')
   assert.equal(out.entries[1].outcome, 'partial')
   assert.equal(out.entries[1].errorKind, 'partial')
