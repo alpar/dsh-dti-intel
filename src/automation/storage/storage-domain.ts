@@ -173,11 +173,11 @@ export const domainSpec = {
     /** Report index, keyed by report key; the body stays in its workspace. */
     reports: { valueSchema: ReportRecordSchema },
     /** Source tool-system tables (additive; DOMAIN_VERSION stays 1). */
-    sourceSettings: { valueSchema: SourceSettingsRecordSchema },
-    sourceMeta: { valueSchema: SourceMetaRecordSchema },
-    sourceProbes: { valueSchema: SourceProbeRecordSchema },
-    sourceObservations: { valueSchema: SourceObservationRecordSchema },
-    sourceState: { valueSchema: SourceStateRecordSchema },
-    sourceStateLog: { valueSchema: SourceStateLogRecordSchema },
+    source_settings: { valueSchema: SourceSettingsRecordSchema },
+    source_meta: { valueSchema: SourceMetaRecordSchema },
+    source_probes: { valueSchema: SourceProbeRecordSchema },
+    source_observations: { valueSchema: SourceObservationRecordSchema },
+    source_state: { valueSchema: SourceStateRecordSchema },
+    source_state_log: { valueSchema: SourceStateLogRecordSchema },
   },
 } as const

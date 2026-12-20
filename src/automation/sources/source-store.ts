@@ -2,7 +2,7 @@
  * Source store over the host storageDomain (six tables, Phase 1).
  *
  * Every mutation that reads-then-writes goes through one async queue per store
- * instance. Settings and sourceMeta.revision move together. Observations merge
+ * instance. Settings and source_meta.revision move together. Observations merge
  * per run/source/role/settingsRevision key so concurrent calls cannot lose
  * counts. Probe rows are separate and never enter successRate.
  */
@@ -18,8 +18,8 @@ import type {
 } from './types.js'
 
 export const SOURCE_TABLES = [
-  'sourceSettings', 'sourceMeta', 'sourceProbes', 'sourceObservations',
-  'sourceState', 'sourceStateLog',
+  'source_settings', 'source_meta', 'source_probes', 'source_observations',
+  'source_state', 'source_state_log',
 ] as const
 export type SourceTableName = (typeof SOURCE_TABLES)[number]
 
@@ -124,7 +124,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
   })
 
   const readMeta = (): SourceMetaRecord => {
-    const raw = table('sourceMeta').get(META_KEY)
+    const raw = table('source_meta').get(META_KEY)
     if (!isRecord(raw)) return defaultMeta(now())
     return {
       revision: typeof raw.revision === 'number' && Number.isFinite(raw.revision) ? raw.revision : 0,
@@ -136,17 +136,17 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
   }
 
   const readSettings = (sourceId: string): SourceSettingsRecord | undefined => {
-    const raw = table('sourceSettings').get(sourceId)
+    const raw = table('source_settings').get(sourceId)
     return isRecord(raw) ? raw as unknown as SourceSettingsRecord : undefined
   }
 
   const appendStateLog = async (row: SourceStateLogRecord): Promise<void> => {
     const key = 'stateLog|' + row.at + '|' + row.sourceId + '|' + String(stateLogSeq++).padStart(8, '0')
-    await table('sourceStateLog').put(key, row)
+    await table('source_state_log').put(key, row)
   }
 
   const pruneObservations = async (at: string): Promise<void> => {
-    const obs = table('sourceObservations')
+    const obs = table('source_observations')
     const entries = [...obs.entries()]
     const nowMs = Date.parse(at)
     const remove = new Set<string>()
@@ -167,12 +167,12 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
     async ensureSeeded(): Promise<void> {
       await exclusive(async () => {
         const at = now()
-        const settings = table('sourceSettings')
+        const settings = table('source_settings')
         for (const def of SOURCES) {
           if (settings.get(def.id) === undefined) await settings.put(def.id, defaultSettings(def, at))
         }
-        if (table('sourceMeta').get(META_KEY) === undefined) {
-          await table('sourceMeta').put(META_KEY, defaultMeta(at))
+        if (table('source_meta').get(META_KEY) === undefined) {
+          await table('source_meta').put(META_KEY, defaultMeta(at))
         }
       })
     },
@@ -183,7 +183,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
 
     listSettings(): SourceSettingsRecord[] {
       const rows: SourceSettingsRecord[] = []
-      for (const [, value] of table('sourceSettings').entries()) {
+      for (const [, value] of table('source_settings').entries()) {
         if (isRecord(value)) rows.push(value as unknown as SourceSettingsRecord)
       }
       return rows.sort((a, b) => String(a.sourceId).localeCompare(String(b.sourceId)))
@@ -223,44 +223,44 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
           budget: patch.budget ?? current.budget,
           updatedAt: at,
         }
-        await table('sourceSettings').put(sourceId, next)
+        await table('source_settings').put(sourceId, next)
         const meta = readMeta()
         const nextMeta: SourceMetaRecord = { ...meta, revision: meta.revision + 1, updatedAt: at }
-        await table('sourceMeta').put(META_KEY, nextMeta)
+        await table('source_meta').put(META_KEY, nextMeta)
         return { settings: next, revision: nextMeta.revision }
       })
     },
 
     getProbe(sourceId: string): SourceProbeRecord | undefined {
-      const raw = table('sourceProbes').get(sourceId)
+      const raw = table('source_probes').get(sourceId)
       return isRecord(raw) ? raw as unknown as SourceProbeRecord : undefined
     },
 
     async putProbe(sourceId: string, result: ProbeResult): Promise<SourceProbeRecord> {
       return exclusive(async () => {
         if (sourceById(sourceId) === undefined) throw invalidInput('unknown source: ' + sourceId)
-        const prev = table('sourceProbes').get(sourceId)
+        const prev = table('source_probes').get(sourceId)
         const log = isRecord(prev) && Array.isArray(prev.log) ? [...(prev.log as ProbeResult[])] : []
         log.unshift(result)
         const next: SourceProbeRecord = { sourceId, last: result, log: log.slice(0, MAX_PROBE_LOG) }
-        await table('sourceProbes').put(sourceId, next)
+        await table('source_probes').put(sourceId, next)
         return next
       })
     },
 
     getState(sourceId: string): SourceStateRecord | undefined {
-      const raw = table('sourceState').get(sourceId)
+      const raw = table('source_state').get(sourceId)
       return isRecord(raw) ? raw as unknown as SourceStateRecord : undefined
     },
 
     async applyStateEvent(sourceId: string, event: SourceStateEvent): Promise<{ state: SourceStateRecord; changed: boolean }> {
       return exclusive(async () => {
         if (sourceById(sourceId) === undefined) throw invalidInput('unknown source: ' + sourceId)
-        const prevRaw = table('sourceState').get(sourceId)
+        const prevRaw = table('source_state').get(sourceId)
         const prev = isRecord(prevRaw) ? prevRaw as unknown as SourceStateRecord : createUnknownSourceState(sourceId, event.at)
         const next = reduceSourceState(prev, event)
         if (next === prev) return { state: prev, changed: false }
-        await table('sourceState').put(sourceId, next)
+        await table('source_state').put(sourceId, next)
         if (prev.state !== next.state && next.lastTransition !== null) {
           const t = next.lastTransition
           await appendStateLog({
@@ -280,7 +280,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
         }
         const at = delta.at ?? now()
         const key = observationKey(delta.runId, delta.sourceId, delta.role, delta.settingsRevision)
-        const obs = table('sourceObservations')
+        const obs = table('source_observations')
         const raw = obs.get(key)
         const prev: SourceObservationRecord = isRecord(raw)
           ? raw as unknown as SourceObservationRecord
@@ -316,7 +316,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
 
     listObservations(): SourceObservationRecord[] {
       const rows: SourceObservationRecord[] = []
-      for (const [, value] of table('sourceObservations').entries()) {
+      for (const [, value] of table('source_observations').entries()) {
         if (isRecord(value)) rows.push(value as unknown as SourceObservationRecord)
       }
       return rows.sort((a, b) => String(a.at).localeCompare(String(b.at)))
@@ -324,7 +324,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
 
     listStateLog(sourceId: string, limit = 100): SourceStateLogRecord[] {
       const rows: SourceStateLogRecord[] = []
-      for (const [, value] of table('sourceStateLog').entries()) {
+      for (const [, value] of table('source_state_log').entries()) {
         if (!isRecord(value)) continue
         if (value.sourceId === sourceId) rows.push(value as unknown as SourceStateLogRecord)
       }
@@ -344,7 +344,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
           list.push(entry)
           groups.set(entry.sourceId, list)
         }
-        const obs = table('sourceObservations')
+        const obs = table('source_observations')
         let imported = 0
         for (const [sourceId, list] of groups) {
           if (sourceById(sourceId) === undefined) continue
@@ -372,7 +372,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
           legacyImportedRunIds: [...meta.legacyImportedRunIds, input.runId],
           updatedAt: at,
         }
-        await table('sourceMeta').put(META_KEY, nextMeta)
+        await table('source_meta').put(META_KEY, nextMeta)
         return { imported, skipped: false }
       })
     },

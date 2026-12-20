@@ -205,7 +205,7 @@ export declare const domainSpec: {
             }, z.core.$loose>;
         };
         /** Source tool-system tables (additive; DOMAIN_VERSION stays 1). */
-        readonly sourceSettings: {
+        readonly source_settings: {
             readonly valueSchema: z.ZodObject<{
                 sourceId: z.ZodOptional<z.ZodString>;
                 enabled: z.ZodOptional<z.ZodBoolean>;
@@ -214,14 +214,14 @@ export declare const domainSpec: {
                 updatedAt: z.ZodOptional<z.ZodString>;
             }, z.core.$loose>;
         };
-        readonly sourceMeta: {
+        readonly source_meta: {
             readonly valueSchema: z.ZodObject<{
                 revision: z.ZodOptional<z.ZodNumber>;
                 legacyImportedRunIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 updatedAt: z.ZodOptional<z.ZodString>;
             }, z.core.$loose>;
         };
-        readonly sourceProbes: {
+        readonly source_probes: {
             readonly valueSchema: z.ZodObject<{
                 sourceId: z.ZodOptional<z.ZodString>;
                 last: z.ZodOptional<z.ZodNullable<z.ZodObject<{
@@ -240,7 +240,7 @@ export declare const domainSpec: {
                 }, z.core.$loose>>>;
             }, z.core.$loose>;
         };
-        readonly sourceObservations: {
+        readonly source_observations: {
             readonly valueSchema: z.ZodObject<{
                 runId: z.ZodOptional<z.ZodString>;
                 sourceId: z.ZodOptional<z.ZodString>;
@@ -263,7 +263,7 @@ export declare const domainSpec: {
                 origin: z.ZodOptional<z.ZodString>;
             }, z.core.$loose>;
         };
-        readonly sourceState: {
+        readonly source_state: {
             readonly valueSchema: z.ZodObject<{
                 sourceId: z.ZodOptional<z.ZodString>;
                 state: z.ZodOptional<z.ZodString>;
@@ -285,7 +285,7 @@ export declare const domainSpec: {
                 }, z.core.$loose>>>;
             }, z.core.$loose>;
         };
-        readonly sourceStateLog: {
+        readonly source_state_log: {
             readonly valueSchema: z.ZodObject<{
                 sourceId: z.ZodOptional<z.ZodString>;
                 at: z.ZodOptional<z.ZodString>;

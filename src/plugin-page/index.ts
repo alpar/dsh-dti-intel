@@ -178,11 +178,15 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
       get: (key: string): unknown => table()?.get(key),
       put: async (key: string, value: unknown): Promise<void> => {
         await domain.ready()
-        await table()?.put(key, value)
+        const t = table()
+        if (t === undefined) throw new Error('storage domain unavailable: table ' + name)
+        await t.put(key, value)
       },
       delete: async (key: string): Promise<void> => {
         await domain.ready()
-        await table()?.delete(key)
+        const t = table()
+        if (t === undefined) throw new Error('storage domain unavailable: table ' + name)
+        await t.delete(key)
       },
       entries: (): IterableIterator<[string, unknown]> => {
         const t = table()
