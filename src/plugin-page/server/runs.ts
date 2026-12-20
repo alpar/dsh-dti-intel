@@ -222,7 +222,7 @@ export function runCounts(runs: unknown, options: RunFilterOptions = {}): RunCou
 /** Detail projection for one run: every stored field, normalized once. */
 export function runDetail(runs: unknown, key: unknown): CanonRun | undefined {
   const rows = canonRuns(runs)
-  return rows.find(run => String(run.sessionId || '') === key || String(run.taskId || '') === key)
+  return rows.find(run => String(run.runId || '') === key || String(run.sessionId || '') === key || String(run.taskId || '') === key)
 }
 
 /**

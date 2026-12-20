@@ -17,6 +17,7 @@ export function createSystemService(ctx: PageContext): PageHandlers {
         ok: true,
         workspaceRoot: ctx.workspaceRoot,
         reportCount: (await ctx.reportIndex()).length,
+        host: ctx.hostCapabilities(),
       })
     },
 

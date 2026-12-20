@@ -7,7 +7,7 @@ description: DTi 新闻情报站采集与验收协议：来源分工、候选字
 
 ## 0. 取数入口（Source Gateway）
 
-- 每轮先调 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。**gateway 源只用它列出的 source，不要用硬编码渠道。**
+- 每个运行会话首次取数前调一次 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。设置未变时沿用结果。**gateway 源只用它列出的 source，不要用硬编码渠道。**
 - 综合网页检索直接调用宿主 `web_search` 工具（走宿主 web 服务，不占 gateway 预算，也不写 sourceObservation）。其余源走 gateway：`dti_source_call({source, action, query?, since?, until?, limit?})`；多主题用 `dti_source_call_batch({calls:[...], concurrency?})`（≤16 条、并发≤4、同源≤2、重复去重）。
 - collector-cn 还可以直接调用宿主 `web_fetch` 工具抓正文；其它角色抓正文用 gateway 的 `webfetch` source。`advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research` 已从白名单移除。
 - 错误按 `error.kind` 处理：`disabled` / `role_not_granted` / `capability_denied` / `credential_missing` / `budget_exhausted` / `temporarily_blocked` → skip，不重试；`rate_limited` / `timeout` / `network` 可退避 1 次；`auth` / `quota` / `blocked` / `config` → 记 fail 并报告。
@@ -78,7 +78,7 @@ raw = dup + out_of_window + ineligible + eligible。
 `near_dup` 是 eligible 的子集，不参与闭合：它是要复核的提醒，不是第四种去向。
 
 ## 8. 调用预算（Source Gateway）
-- 每轮先 `dti_source_state()`；预算以它为准（每源默认 8 个唯一 call，`settings.budget` 可覆盖）。
+- 预算以本会话首次 `dti_source_state()` 返回值为准（每源默认 8 个唯一 call，`settings.budget` 可覆盖）。
 - 批量优先：`dti_source_call_batch({calls, concurrency:4})`——≤16 条、并发≤4、同源并发≤2；重复参数自动去重。
 - `budget_exhausted` / `temporarily_blocked` 不重试；`rate_limited` / `timeout` / `network` 可退避 1 次。
 - 每轮必须记录 uncertainty、source_tier、event_date 的统计摘要。

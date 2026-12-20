@@ -70,6 +70,65 @@ test('fetchText follows validated redirects, rejects foreign redirect, enforces 
   assert.equal(r.kind, 'timeout')
 })
 
+test('fetchText cancels an oversized streaming body before buffering it all', async () => {
+  let cancelled = false
+  const body = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(64)) },
+    cancel() { cancelled = true },
+  })
+  const r = await fetchText('https://news.google.com/x', { allowedHosts: ['news.google.com'], maxChars: 5 }, {
+    fetchImpl: async () => new Response(body), lookupHost,
+  })
+  assert.equal(r.ok, false)
+  assert.equal(r.kind, 'bad_response')
+  assert.equal(cancelled, true)
+})
+
+test('fetchText removes custom headers across origins and rejects malformed redirects', async () => {
+  const seen = []
+  const fetchImpl = async (url, init) => {
+    seen.push({ url, headers: init.headers })
+    return seen.length === 1
+      ? resp('', { status: 302, headers: { location: 'https://child.example.com/private' } })
+      : resp('ok')
+  }
+  const result = await fetchText('https://example.com/start', {
+    allowedHosts: ['example.com'], headers: { authorization: 'Bearer sample' },
+  }, { fetchImpl, lookupHost })
+  assert.equal(result.ok, true)
+  assert.equal(seen[0].headers.authorization, 'Bearer sample')
+  assert.equal(seen[1].headers, undefined)
+
+  const malformed = await fetchText('https://example.com/start', { allowedHosts: ['example.com'] }, {
+    fetchImpl: async () => resp('', { status: 302, headers: { location: 'https://[broken' } }), lookupHost,
+  })
+  assert.equal(malformed.ok, false)
+  assert.equal(malformed.kind, 'invalid_args')
+})
+
+test('fetchText treats caller cancellation as a timeout while the response body is pending', async () => {
+  const abort = new AbortController()
+  let requestSignal
+  let requestStarted
+  const started = new Promise(resolve => { requestStarted = resolve })
+  const fetchImpl = async (_url, init) => {
+    requestSignal = init.signal
+    requestStarted()
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(new Error('request aborted')), { once: true })
+    })
+  }
+  const pending = fetchText('https://news.google.com/x', {
+    allowedHosts: ['news.google.com'], signal: abort.signal,
+  }, { fetchImpl, lookupHost })
+  await started
+  abort.abort()
+  const result = await pending
+  assert.equal(requestSignal.aborted, true)
+  assert.equal(result.ok, false)
+  assert.equal(result.kind, 'timeout')
+})
+
 test('parseRssItems and parseAtomEntries decode CDATA/entities, dates and source names', () => {
   const rows = parseRssItems(RSS)
   assert.equal(rows.length, 2)

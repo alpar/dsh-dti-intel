@@ -223,6 +223,8 @@
 
   function RunRow({ run, onCancel, onOpenSession }) {
     const [errorsOpen, setErrorsOpen] = React.useState(false);
+    const [errorDetails, setErrorDetails] = React.useState(null);
+    const [errorLoading, setErrorLoading] = React.useState(false);
     const [rolesOpen, setRolesOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
@@ -234,7 +236,18 @@
     const statusLabel = (COPY[locale()].state || {})[status] || status;
     const isLive = ['running', 'starting', 'queued'].includes(status);
     const isFailure = ['failed', 'timed_out', 'canceled', 'blocked_requires_user', 'unknown_after_restart'].includes(status);
-    const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };
+    const toggleErrors = event => {
+      if (event) event.stopPropagation();
+      const opening = !errorsOpen;
+      setErrorsOpen(opening);
+      if (opening && errorDetails === null && !errorLoading) {
+        setErrorLoading(true);
+        fetchPage('/run/detail?key=' + encodeURIComponent(String(run.runId || run.sessionId || run.taskId || '')))
+          .then(body => setErrorDetails(Array.isArray(body.run && body.run.errors) ? body.run.errors : []))
+          .catch(() => setErrorDetails([]))
+          .finally(() => setErrorLoading(false));
+      }
+    };
     const toggleRoles = event => { if (event) event.stopPropagation(); setRolesOpen(value => !value); };
     const cancel = async () => {
       setBusy(true); setError('');
@@ -246,7 +259,8 @@
     };
     // Structured errors from the runner; fall back to the summary message so a
     // failed run always has at least one expandable line.
-    const storedErrors = Array.isArray(run.errors) ? run.errors.filter(item => item && item.message) : [];
+    const storedErrors = Array.isArray(errorDetails) ? errorDetails.filter(item => item && item.message)
+      : (Array.isArray(run.errors) ? run.errors.filter(item => item && item.message) : []);
     const errorCount = Math.max(Number(run.errorCount) || 0, storedErrors.length);
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
@@ -310,8 +324,8 @@
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
       rolesOpen && roleMetrics.length > 0 ? h(RolePanel, { run, metrics: roleMetrics }) : null,
-      errorsOpen && errorList.length > 0 ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
-        errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
+      errorsOpen ? h('div', { className: 'dti-run-errors', role: 'region', 'aria-label': t('errorDetailsLabel') },
+        errorLoading ? h('span', {}, t('loading')) : errorList.map((item, index) => h(ErrorRow, { key: String(index), item }))) : null,
       error ? h('div', { className: 'dti-action-error' }, error) : null);
   }
 

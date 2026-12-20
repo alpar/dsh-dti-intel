@@ -5,7 +5,7 @@ DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai
 ## First run
 
 1. Open "Plugins" → **DTi Intelligence**; the config card is **below this article**. You can also click "Plugin settings" next to the title on the DTI page, which opens this page and scrolls to the config card.
-2. The card has three tabs: General (default workspace, per-run limits, notifications, the push gate and the Feishu chat id), Environment check (the push, cost and search dependency plugins), and Components (the rows this plugin loads).
+2. The card has four tabs: Sources, General, Components, and Environment check. General holds the default workspace, per-run limits, and notifications. Sources manages source access, probes, and credentials.
 3. The Feishu App ID and secret are not here; dsh-plugin-feishu-im owns them (`~/.dsh/feishu-im/state.json`). DTi stores only the chat id, and a blank value follows the feishu-im default chat.
 4. Start a new session and pick the **Intelligence Expert** preset.
 
@@ -32,7 +32,7 @@ Three built-in templates: daily report, weekly research, monthly deep dive. The 
 - **Copy as my task** = create an editable copy; change its category and instruction.
 - **Restore default** = discard edits and return to the template definition.
 
-The task instruction is the only executable order at runtime. The description, category guidance, and execution budget are filled in by the plugin. The detail page shows origin, category, run history, and a heatmap.
+The task instruction is the only executable order at runtime. The description, category guidance, and execution budget are filled in by the plugin. A wall-clock overrun nudges the lead session to wrap up, while an idle timeout stops the run. Step and tool-call counts aggregate the lead and child session tree. Exceeding either cap cancels the root and drains subagents, and records the run as failed. The detail page shows origin, category, run history, and a heatmap.
 
 ## Deliverables
 
@@ -46,7 +46,7 @@ The only push channel supported today is Feishu. No push happens during quiet ho
 
 Field bounds live in `config/plugin-config.schema.json` (machine readable); field labels live in the locale files next to it. Secrets are write-only.
 
-Environment check matches two dependencies by exact package name; each missing row carries its own install guide:
+Environment check matches two optional dependencies by exact package name; each missing row carries its own install guide:
 
 | Dependency | Role | Note |
 |---|---|---|

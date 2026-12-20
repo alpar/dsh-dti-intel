@@ -9,6 +9,7 @@
 import z from '@deepseek-ai/schemastery'
 
 import { notConfigured } from '../automation/errors.js'
+import { stopSessionTree } from '../automation/runs/session-tree.js'
 import { openDomainAccess, type DomainTable } from '../automation/storage/domain-access.js'
 import { createSourceStore } from '../automation/sources/source-store.js'
 import { createSourceAdapters } from '../automation/sources/adapters/index.js'
@@ -89,13 +90,6 @@ export function createPageHandler(options: PageHandlerOptions = {}): ReturnType<
     handlers,
     ...(options.authorize === undefined ? {} : { authorize: options.authorize }),
   })
-}
-
-/** Minimal live-Agent surface used by cancel: stop it, and hand it to the tree drain. */
-interface AgentLike {
-  id?: string
-  status?: string
-  cancel?: (cause: { kind: string }, options?: { keepInbox?: boolean }) => unknown
 }
 
 /** Minimal Cordis context shape used by apply; the host provides more. */
@@ -274,6 +268,34 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         getDefaultSchedule: () => ({ daily: '08:00', weekly: 'MON 09:00' }),
         bundledTemplateRoot: BUNDLED_TEMPLATE_DIR,
         profileName: readSetting(settings, 'profileName', 'desktop'),
+        getHostCapabilities: () => {
+          const service = (name: string): unknown => {
+            try { return ctx.get(name) } catch { return undefined }
+          }
+          const callable = (name: string, method: string): boolean => {
+            const value = service(name)
+            return value !== null && typeof value === 'object'
+              && typeof (value as Record<string, unknown>)[method] === 'function'
+          }
+          const required = {
+            storageDomain: domain.served,
+            sessionController: callable('sessionController', 'create')
+              && callable('sessionController', 'prompt')
+              && callable('sessionController', 'resolveAgent'),
+            agentPresets: callable('agentPresets', 'list'),
+            workspaceRegistry: callable('workspaceRegistry', 'list'),
+          }
+          return {
+            configuredProfileHint: String(readSetting(settings, 'profileName', 'desktop')),
+            ok: Object.values(required).every(Boolean),
+            required,
+            optional: {
+              subagents: service('subagents') !== undefined,
+              credentials: service('credentials') !== undefined,
+              costMeter: service('costMeter') !== undefined,
+            },
+          }
+        },
         authorize,
         runTask: buildPageRunTask(ctx, { runTable, schedulerTable }),
         getSessionController: () => {
@@ -297,30 +319,7 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         // drain the tree exactly as CapGen's runner does. Draining closes tree
         // admission, so a child that settles later has its notice injected
         // instead of waking the cancelled session into another turn.
-        stopSession: async (sessionId: string) => {
-          let agent: AgentLike | undefined
-          try {
-            const registry = ctx.get('agents') as { get?: (id: string) => AgentLike | undefined } | undefined
-            agent = registry?.get?.(sessionId)
-          } catch { agent = undefined }
-          const cancel = agent?.cancel
-          if (agent === undefined || typeof cancel !== 'function') return false
-          try { cancel.call(agent, { kind: 'user' }) } catch { /* already idle or disposed */ }
-          try {
-            const subagents = ctx.get('subagents') as {
-              drainDescendants?: (parents: AgentLike[]) => Promise<unknown>
-            } | undefined
-            if (typeof subagents?.drainDescendants === 'function') {
-              await Promise.race([
-                Promise.resolve(subagents.drainDescendants([agent])).catch(() => undefined),
-                new Promise(resolve => { const timer = setTimeout(resolve, 10_000); timer.unref?.() }),
-              ])
-            }
-          } catch (error) {
-            ctx.logger?.info?.('dti-daily-page: draining subagents failed: ' + String(error))
-          }
-          return true
-        },
+        stopSession: (sessionId: string) => stopSessionTree(ctx, sessionId),
         listModes: async () => {
           try {
             const registry = ctx.get('agentPresets') as { list?: () => Promise<Array<Record<string, unknown>>> } | undefined

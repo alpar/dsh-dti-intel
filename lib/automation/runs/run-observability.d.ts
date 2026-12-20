@@ -24,6 +24,10 @@ export interface RunObservabilityContext {
     sessionId: string;
     readonly trackedSessionIds: Set<string>;
     readonly roleSessions: Map<string, RoleSessionAccumulator>;
+    onUsage?: (usage: {
+        steps: number;
+        toolCalls: number;
+    }) => void;
 }
 /** Normalize the optional `session-` prefix shared by main and subagent ids. */
 export declare function normalizeSessionId(value: unknown): string;

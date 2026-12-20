@@ -5,6 +5,8 @@
 | 文档 | 内容 |
 | :-- | :-- |
 | [layout.md](layout.md) | 目录地图、模块归属、依赖方向与新增目录门槛（现行规范） |
+| [refactor-plan.md](refactor-plan.md) | DTi 插件分阶段重构目标、实施落点、风险与验收指标 |
+| [dsh-compatibility.md](dsh-compatibility.md) | 实际 DSH/profile 检查记录与版本认证边界 |
 | [deprecations.md](deprecations.md) | 兼容代码的弃用时间表：每条移除项的可测量前置条件与安全删除时机 |
 | [report-format-and-error-pipeline.md](report-format-and-error-pipeline.md) | 报告格式契约与运行错误管线（现行规范） |
 | [release-qa.md](release-qa.md) | GitHub Release 前 QA 闸门：三种动作边界、六段报告与回执记录 |

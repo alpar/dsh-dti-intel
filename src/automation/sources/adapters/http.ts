@@ -8,6 +8,8 @@
  */
 import { lookup as dnsLookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import { request as httpsRequest } from 'node:https'
+import { Readable } from 'node:stream'
 import type { SourceErrorKind } from '../types.js'
 
 export interface FetchTextDeps {
@@ -73,24 +75,104 @@ async function defaultLookup(hostname: string): Promise<readonly string[]> {
   return rows.map(r => r.address)
 }
 
-async function checkHost(url: URL, allowedHosts: readonly string[], lookupHost: (h: string) => Promise<readonly string[]>): Promise<{ ok: true } | { ok: false; kind: SourceErrorKind; message: string }> {
+async function checkHost(url: URL, allowedHosts: readonly string[], lookupHost: (h: string) => Promise<readonly string[]>): Promise<{ ok: true; address: string } | { ok: false; kind: SourceErrorKind; message: string }> {
+  const hostname = url.hostname.replace(/^\[|\]$/g, '')
   if (url.protocol !== 'https:') return { ok: false, kind: 'blocked', message: 'only https URLs are allowed' }
-  if (!hostAllowed(url.hostname, allowedHosts)) return { ok: false, kind: 'blocked', message: 'host not in allowedHosts: ' + url.hostname }
-  if (isPrivateAddress(url.hostname)) return { ok: false, kind: 'blocked', message: 'private/loopback host: ' + url.hostname }
-  if (isIP(url.hostname) === 0) {
+  if (!hostAllowed(hostname, allowedHosts)) return { ok: false, kind: 'blocked', message: 'host not in allowedHosts: ' + hostname }
+  if (isPrivateAddress(hostname)) return { ok: false, kind: 'blocked', message: 'private/loopback host: ' + hostname }
+  if (isIP(hostname) !== 0) return { ok: true, address: hostname }
+  {
     try {
-      const addresses = await lookupHost(url.hostname)
-      if (addresses.length === 0) return { ok: false, kind: 'network', message: 'DNS returned no address: ' + url.hostname }
-      if (addresses.some(a => isPrivateAddress(a))) return { ok: false, kind: 'blocked', message: 'DNS resolved to a private address: ' + url.hostname }
+      const addresses = await lookupHost(hostname)
+      if (addresses.length === 0) return { ok: false, kind: 'network', message: 'DNS returned no address: ' + hostname }
+      if (addresses.some(a => isPrivateAddress(a))) return { ok: false, kind: 'blocked', message: 'DNS resolved to a private address: ' + hostname }
+      return { ok: true, address: addresses[0]! }
     } catch {
-      return { ok: false, kind: 'network', message: 'DNS lookup failed: ' + url.hostname }
+      return { ok: false, kind: 'network', message: 'DNS lookup failed: ' + hostname }
     }
   }
-  return { ok: true }
+}
+
+function pinnedFetch(url: URL, address: string, init: RequestInit): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const controllerSignal = init.signal
+    let settled = false
+    const headers = init.headers instanceof Headers
+      ? Object.fromEntries(init.headers.entries())
+      : (init.headers ?? {}) as Record<string, string>
+    const request = httpsRequest(url, {
+      method: 'GET',
+      headers,
+      ...(isIP(url.hostname) === 0 ? { servername: url.hostname } : {}),
+      lookup: (_hostname, options, callback) => {
+        const family = isIP(address)
+        if (options.all === true) callback(null, [{ address, family }])
+        else callback(null, address, family)
+      },
+    }, response => {
+      const responseHeaders = new Headers()
+      for (const [name, value] of Object.entries(response.headers)) {
+        if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, item)
+        else if (typeof value === 'string') responseHeaders.set(name, value)
+      }
+      const status = response.statusCode || 502
+      const body = [204, 205, 304].includes(status)
+        ? null
+        : Readable.toWeb(response) as unknown as BodyInit
+      resolve(new Response(body, { status, headers: responseHeaders }))
+      settled = true
+      response.once('end', cleanup)
+      response.once('close', cleanup)
+    })
+    const abort = (): void => { request.destroy(new Error('request aborted')) }
+    const cleanup = (): void => controllerSignal?.removeEventListener('abort', abort)
+    if (controllerSignal?.aborted) abort()
+    else controllerSignal?.addEventListener('abort', abort, { once: true })
+    request.once('error', error => {
+      cleanup()
+      if (!settled) reject(error)
+    })
+    request.end()
+  })
+}
+
+async function readBoundedText(response: Response, maxChars: number): Promise<string> {
+  if (response.body === null || response.body === undefined) {
+    const text = await response.text()
+    if (text.length > maxChars) throw new RangeError('response too large')
+    return text
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let text = ''
+  try {
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      bytes += chunk.value.byteLength
+      // UTF-8 uses at most four bytes per Unicode scalar. Cancel before a
+      // hostile response can be fully buffered, then apply the exact char cap.
+      if (bytes > maxChars * 4) {
+        await reader.cancel()
+        throw new RangeError('response too large')
+      }
+      text += decoder.decode(chunk.value, { stream: true })
+      if (text.length > maxChars) {
+        await reader.cancel()
+        throw new RangeError('response too large')
+      }
+    }
+    text += decoder.decode()
+    if (text.length > maxChars) throw new RangeError('response too large')
+    return text
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 export async function fetchText(urlString: string, options: FetchTextOptions, deps: FetchTextDeps = {}): Promise<FetchTextResult> {
-  const fetchImpl = deps.fetchImpl ?? fetch
+  const fetchImpl = deps.fetchImpl
   const lookupHost = deps.lookupHost ?? defaultLookup
   const timeoutMs = options.timeoutMs ?? deps.timeoutMs ?? 10_000
   const maxChars = options.maxChars ?? deps.maxChars ?? 2_000_000
@@ -102,36 +184,59 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
     try { url = new URL(current) } catch { return { ok: false, kind: 'invalid_args', message: 'invalid URL' } }
     const allowed = await checkHost(url, options.allowedHosts, lookupHost)
     if (!allowed.ok) return allowed
+    if (options.signal?.aborted === true) return { ok: false, kind: 'timeout', message: 'request aborted' }
 
     const controller = new AbortController()
     let timedOut = false
+    let externallyAborted = false
     const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
-    const onAbort = (): void => controller.abort()
+    const onAbort = (): void => { externallyAborted = true; controller.abort() }
     options.signal?.addEventListener('abort', onAbort, { once: true })
     let response: Response
     try {
-      response = await fetchImpl(url.toString(), { method: 'GET', redirect: 'manual', headers: options.headers, signal: controller.signal })
+      const init = { method: 'GET', redirect: 'manual' as const, headers: options.headers, signal: controller.signal }
+      response = fetchImpl
+        ? await fetchImpl(url.toString(), init)
+        : await pinnedFetch(url, allowed.address, init)
     } catch (error) {
       clearTimeout(timer)
       options.signal?.removeEventListener('abort', onAbort)
-      return { ok: false, kind: timedOut ? 'timeout' : 'network', message: error instanceof Error ? error.message : String(error) }
+      return { ok: false, kind: timedOut || externallyAborted ? 'timeout' : 'network', message: error instanceof Error ? error.message : String(error) }
     }
-    clearTimeout(timer)
-    options.signal?.removeEventListener('abort', onAbort)
-
     if ([301, 302, 303, 307, 308].includes(response.status)) {
+      clearTimeout(timer)
+      options.signal?.removeEventListener('abort', onAbort)
       const location = response.headers.get('location')
-      if (location === null) return { ok: false, kind: 'bad_response', message: 'redirect without location' }
-      current = new URL(location, url).toString()
+      if (location === null) {
+        await response.body?.cancel().catch(() => undefined)
+        return { ok: false, kind: 'bad_response', message: 'redirect without location' }
+      }
+      let nextUrl: URL
+      try { nextUrl = new URL(location, url) } catch {
+        await response.body?.cancel().catch(() => undefined)
+        return { ok: false, kind: 'invalid_args', message: 'invalid redirect URL' }
+      }
+      if (nextUrl.origin !== url.origin && options.headers !== undefined) options = { ...options, headers: undefined }
+      await response.body?.cancel().catch(() => undefined)
+      current = nextUrl.toString()
       continue
     }
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
+      clearTimeout(timer)
+      options.signal?.removeEventListener('abort', onAbort)
       const kind: SourceErrorKind = response.status === 429 ? 'rate_limited' : response.status === 404 ? 'not_found' : response.status === 401 || response.status === 403 ? 'auth' : 'bad_response'
       return { ok: false, kind, message: 'HTTP ' + String(response.status) }
     }
     let text: string
-    try { text = await response.text() } catch (error) { return { ok: false, kind: 'network', message: error instanceof Error ? error.message : String(error) } }
-    if (text.length > maxChars) return { ok: false, kind: 'bad_response', message: 'response too large (' + String(text.length) + ' chars)' }
+    try { text = await readBoundedText(response, maxChars) } catch (error) {
+      clearTimeout(timer)
+      options.signal?.removeEventListener('abort', onAbort)
+      if (error instanceof RangeError) return { ok: false, kind: 'bad_response', message: 'response too large' }
+      return { ok: false, kind: timedOut || externallyAborted ? 'timeout' : 'network', message: error instanceof Error ? error.message : String(error) }
+    }
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', onAbort)
     const hs = response.headers as Headers & { getSetCookie?: () => string[] }
     const setCookie = typeof hs.getSetCookie === 'function' ? hs.getSetCookie() : undefined
     return { ok: true, text, status: response.status, url: current, ...(setCookie === undefined ? {} : { setCookie }) }
