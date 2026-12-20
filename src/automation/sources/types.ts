@@ -34,6 +34,8 @@ export type TransitionBy = 'auto' | 'probe' | 'manual' | 'half-open' | 'switch'
 
 export interface ProbeSpec {
   readonly label: string
+  /** Fixed URL for fetch-only sources (webfetch): the prober has no url otherwise. */
+  readonly url?: string
 }
 
 export interface SourceAdapterSpec {

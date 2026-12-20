@@ -30,6 +30,9 @@ export type FetchTextResult =
   | { ok: false; kind: SourceErrorKind; message: string }
 
 export function hostAllowed(hostname: string, allowedHosts: readonly string[]): boolean {
+  // '*' is the webfetch source's deliberate "any public host" gate; the
+  // https-only and DNS/private-address checks in checkHost still apply.
+  if (allowedHosts.includes('*')) return true
   const host = hostname.toLowerCase().replace(/\.$/, '')
   for (const a of allowedHosts) {
     const allowed = a.toLowerCase().replace(/\.$/, '')
