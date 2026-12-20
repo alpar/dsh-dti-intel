@@ -7,6 +7,7 @@ import { DOMAIN_NAME, domainSpec } from '../lib/automation/storage/storage-domai
 import { openMemoryDomain } from '../lib/automation/storage/memory-domain.js'
 import { createSourceStore } from '../lib/automation/sources/source-store.js'
 import { createPageHandler } from '../plugin-page/index.js'
+import { createSourceGateway } from '../lib/automation/sources/source-gateway.js'
 
 function setup(overrides = {}) {
   const domain = openMemoryDomain(DOMAIN_NAME, Object.keys(domainSpec.tables))
@@ -162,4 +163,30 @@ test('source console config-ui wiring: sources tab first, no credentials panel, 
   assert.ok(consoleSrc.includes('dti-src-list'))
   const credentials = await readFile(new URL('../src/plugin-page/service/credentials.ts', import.meta.url), 'utf8')
   for (const ref of ['ANYSEARCH_API_KEY', 'TAVILY_API_KEY', 'EXA_API_KEY']) assert.ok(credentials.includes(ref), 'search key missing from credential fields: ' + ref)
+})
+
+test('config-ui source changes are live for the subagent gateway (same store)', async () => {
+  const h = setup()
+  try {
+    await h.store.ensureSeeded()
+    const gateway = createSourceGateway({ store: h.store, hasCredential: () => true, callAdapter: async () => ({ ok: true, items: [], ms: 1 }) })
+    let r = await gateway.call('dti-collector-en', { source: 'github', action: 'latest' }, { runId: 'ui-e2e' })
+    assert.equal(r.ok, true)
+
+    await call(h.handler, 'POST', '/dti-page/sources/set', { id: 'github', enabled: false })
+    r = await gateway.call('dti-collector-en', { source: 'github', action: 'latest' }, { runId: 'ui-e2e' })
+    assert.equal(r.ok, false)
+    assert.equal(r.error.kind, 'disabled')
+
+    await call(h.handler, 'POST', '/dti-page/sources/set', { id: 'github', enabled: true })
+    await call(h.handler, 'POST', '/dti-page/sources/roles', { id: 'github', roles: ['dti-collector-cn'] })
+    r = await gateway.call('dti-collector-en', { source: 'github', action: 'latest' }, { runId: 'ui-e2e' })
+    assert.equal(r.ok, false)
+    assert.equal(r.error.kind, 'role_not_granted')
+
+    const view = await gateway.state('dti-collector-en')
+    assert.ok(view.blocked.some(b => b.id === 'github' && b.reason === 'role_not_granted'))
+    r = await gateway.call('dti-collector-cn', { source: 'github', action: 'latest' }, { runId: 'ui-e2e' })
+    assert.equal(r.ok, true)
+  } finally { rmSync(h.dir, { recursive: true, force: true }) }
 })
