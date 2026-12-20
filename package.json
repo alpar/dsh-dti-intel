@@ -30,6 +30,11 @@
       "types": "./lib/run-tools-entry.d.ts",
       "import": "./lib/run-tools-entry.js",
       "default": "./lib/run-tools-entry.js"
+    },
+    "./source-gateway": {
+      "types": "./lib/source-gateway-entry.d.ts",
+      "import": "./lib/source-gateway-entry.js",
+      "default": "./lib/source-gateway-entry.js"
     }
   },
   "files": [

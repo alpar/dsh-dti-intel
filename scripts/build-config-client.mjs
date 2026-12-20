@@ -16,7 +16,9 @@ const SOURCE = join(ROOT, 'config-ui', 'src', 'client.js')
 const TARGET = join(ROOT, 'config-ui', 'client.js')
 const COMPAT = join(ROOT, 'lib', 'client.js')
 
-const source = await readFile(SOURCE, 'utf8')
+const rawSource = await readFile(SOURCE, 'utf8')
+if (!rawSource.includes('/* __DTI_SOURCE_CONSOLE__ */')) throw new Error('config-ui source-console marker is missing')
+const source = rawSource.replace('/* __DTI_SOURCE_CONSOLE__ */', await readFile(join(ROOT, 'config-ui', 'src', 'source-console.js'), 'utf8'))
 const result = await build({
   stdin: { contents: source, loader: 'js', sourcefile: 'config-ui/src/client.js' },
   write: false,

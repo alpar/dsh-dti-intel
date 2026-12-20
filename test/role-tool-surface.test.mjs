@@ -39,7 +39,7 @@ test('every role has an allow list and every preset id is covered', () => {
       assert.ok(allow.includes(name), `${role} must keep ${name}`)
     }
     // Read-only file access plus host-side run tools; no bash and no write/edit.
-    for (const name of ['read', 'readImage', 'dti_artifact_write', 'dti_script_run']) {
+    for (const name of ['read', 'read_image', 'dti_artifact_write', 'dti_script_run']) {
       assert.ok(allow.includes(name), `${role} must keep ${name}`)
     }
     for (const name of ['bash', 'write', 'edit', 'apply_patch']) {
@@ -297,7 +297,7 @@ test('preset switch lifts the old restriction and converges the new role', async
 test('DSH 0.3 host without view() uses getAll(agent) and denies every visible non-allowed name', async () => {
   resetRoleToolSurfaceProbes()
   const calls = []
-  const visible = ['read', 'send_message', 'dti_script_run', 'readImage', 'bash', 'codebuddy_ask', 'run_code']
+  const visible = ['read', 'send_message', 'dti_script_run', 'read_image', 'bash', 'codebuddy_ask', 'run_code']
   const agent = {
     ctx: {
       tools: {

@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import type { IncomingMessage } from 'node:http'
 
 import { createTaskStore, type TaskStore } from '../../automation/tasks/task-store.js'
+import type { SourceStore } from '../../automation/sources/source-store.js'
+import type { ProbeResult } from '../../automation/sources/types.js'
 import { createPageStorage } from './page-storage.js'
 import { bindReportIndex } from '../../automation/runs/session-runner-support.js'
 import { taskSettingsFromRuntime } from '../../config/index.js'
@@ -114,6 +116,10 @@ export interface PageHandlerOptions {
    */
   stopSession?: (sessionId: string) => Promise<boolean> | boolean
   getSchedulerStatus?: () => unknown
+  /** Source console store, shared with the automation plane's source gateway. */
+  sourceStore?: unknown
+  /** Runs one adapter probe for the console's probe route. */
+  probeSource?: (sourceId: string) => Promise<ProbeResult | undefined>
   [key: string]: unknown
 }
 
@@ -203,6 +209,10 @@ export interface PageContext {
   getSchedulerStatus?(): unknown
   getDefaultSchedule?(): { daily: string; weekly: string }
   readonly defaultSchedule: { daily: string; weekly: string }
+  /** Source console store (shared with the source gateway). */
+  readonly sourceStore?: SourceStore
+  /** Runs one source probe via its adapter; undefined when no probe exists. */
+  probeSource?(sourceId: string): Promise<ProbeResult | undefined>
 }
 
 /** Human-readable trigger, reusing the page's one formatter. */
@@ -340,6 +350,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const getCredentials = typeof options.getCredentials === 'function'
     ? options.getCredentials
     : () => undefined
+  const sourceStore = options.sourceStore as SourceStore | undefined
+  const probeSourceOption = typeof options.probeSource === 'function' ? options.probeSource : undefined
   // A minimal host (or a test fixture) may expose no Agent registry; then there
   // is no way to stop descendants, and the cancel route falls back to the root.
   const stopSessionOption = typeof options.stopSession === 'function'
@@ -571,6 +583,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     getSessionController,
     getCostMeter,
     getCredentials,
+    ...(sourceStore === undefined ? {} : { sourceStore }),
+    ...(probeSourceOption === undefined ? {} : { probeSource: probeSourceOption }),
     stopSession: async (sessionId: string): Promise<boolean> => {
       try { return (await stopSessionOption(sessionId)) === true } catch { return false }
     },
