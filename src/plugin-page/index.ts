@@ -9,7 +9,12 @@
 import z from '@deepseek-ai/schemastery'
 
 import { notConfigured } from '../automation/errors.js'
-import { openDomainAccess } from '../automation/storage/domain-access.js'
+import { openDomainAccess, type DomainTable } from '../automation/storage/domain-access.js'
+import { createSourceStore } from '../automation/sources/source-store.js'
+import { createSourceAdapters } from '../automation/sources/adapters/index.js'
+import { createSourceProber } from '../automation/sources/source-probe.js'
+import { sourceById } from '../automation/sources/registry.js'
+import { asResolver, resolveSecret } from '../automation/tools/collector-credentials.js'
 import { getRuntimeConfig } from '../config/index.js'
 import { bundledTemplateDir } from '../paths.js'
 import { PANEL_ID, PAGE_ROUTE, PLUGIN_NAME } from './contract.js'
@@ -23,6 +28,7 @@ import { createReportsService } from './service/reports.js'
 import { createRunsService } from './service/runs.js'
 import { createSystemService } from './service/system.js'
 import { createTasksService } from './service/tasks.js'
+import { createSourcesService } from './service/sources.js'
 import { createTemplatesService } from './service/templates.js'
 import type { ResolvedTask } from '../automation/tasks/task-model.js'
 
@@ -77,6 +83,7 @@ export function createPageHandler(options: PageHandlerOptions = {}): ReturnType<
     ...createBoardService(context),
     ...createFeishuHandlers(context),
     ...createCredentialHandlers(context),
+    ...createSourcesService(context),
   }
   return createDispatcher({
     handlers,
@@ -159,6 +166,16 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
   // plane uses. Two stores over two files would let the page and the scheduler
   // disagree about which tasks exist — the exact split this refactor removes.
   const domain = openDomainAccess(ctx as unknown as { get?: (name: string) => unknown })
+  const sourceStore = createSourceStore({ table: name => domain.tableOrUndefined(name) as DomainTable | undefined })
+  const sourceAdapters = createSourceAdapters({
+    getSecret: async (ref: string) => resolveSecret(asResolver(ctx.get('credentials') as never), ref),
+  })
+  const sourceProber = createSourceProber(sourceAdapters)
+  const probeSource = async (sourceId: string) => {
+    const def = sourceById(sourceId)
+    if (def === undefined || def.probe === null) return undefined
+    return sourceProber(def)
+  }
   /**
    * One table proxy, opened on demand.
    *
@@ -273,6 +290,8 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         getCredentials: () => {
           try { return ctx.get('credentials') as never } catch { return undefined }
         },
+        sourceStore,
+        probeSource,
         // One user action ("cancel run") must stop the run, and a run is a session
         // tree: lead session plus its subagent sessions. Cancel the root, then
         // drain the tree exactly as CapGen's runner does. Draining closes tree

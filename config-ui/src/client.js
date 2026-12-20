@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     zh: {
       tabGeneral: '通用',
       tabEnv: '环境检测',
+      tabSources: '数据源',
       tabCredentials: '凭据',
       autoSaveHint: '修改后自动保存',
       limitsTitle: '单次运行上限',
@@ -55,7 +56,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       defaultWorkspaceHint: '任务模板创建任务时使用；留空则跟随默认工作区。',
       workspaceFollowDefault: '跟随默认工作区',
       chatIdLabel: '飞书群 ID', chatIdHint: '飞书推送发送到的群，oc_ 开头。留空则用 feishu-im 插件默认绑定的群。',
-      envTitle: '环境依赖检测', envHint: '以下插件分别负责推送、费用计量与联网检索；缺失时对应功能会降级或失败。',
+      envTitle: '环境依赖检测', envHint: '以下插件分别负责推送与费用计量；缺失时对应功能会降级或失败。',
       pluginInstallDocs: '查看安装说明', pluginRecheck: '重新检测', pluginChecking: '检测中…',
       depDetected: '已检测到', depMissing: '未检测到',
       recheckAllOk: '依赖检测完成，所需插件均已就绪',
@@ -82,6 +83,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     en: {
       tabGeneral: 'General',
       tabEnv: 'Environment check',
+      tabSources: 'Data sources',
       tabCredentials: 'Credentials',
       autoSaveHint: 'Changes save automatically',
       limitsTitle: 'Per-run limits',
@@ -97,7 +99,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
       defaultWorkspaceHint: 'Used when a task is created from a template; blank follows the default workspace.',
       workspaceFollowDefault: 'Follow the default workspace',
       chatIdLabel: 'Feishu chat ID', chatIdHint: 'The chat that receives Feishu pushes, starting with oc_. Leave blank to use the feishu-im plugin default chat.',
-      envTitle: 'Dependency check', envHint: 'These plugins power push, cost metering and web search; when one is missing its feature degrades or fails.',
+      envTitle: 'Dependency check', envHint: 'These plugins power push and cost metering; when one is missing its feature degrades or fails.',
       pluginInstallDocs: 'Installation guide', pluginRecheck: 'Recheck', pluginChecking: 'Checking…',
       depDetected: 'Detected', depMissing: 'Not detected',
       recheckAllOk: 'Dependency check passed: all required plugins are present',
@@ -270,6 +272,8 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     return String(raw ?? '');
   }
 
+  /* __DTI_SOURCE_CONSOLE__ */
+
   function DtiCard(props) {
     ensureStyle();
     const state = props.useDtiCard(snapshot => snapshot);
@@ -278,7 +282,7 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
     // The dependency check owns its own result line: it belongs inside the
     // Environment-check card, not at the card's bottom with the save hints.
     const [envMessage, setEnvMessage] = React.useState({ text: '', tone: 'plain' });
-    const [tab, setTab] = React.useState('general');
+    const [tab, setTab] = React.useState('sources');
     const [pluginState, setPluginState] = React.useState({ status: 'loading', installed: {} });
     const [pushOn, setPushOn] = React.useState(cfg.pushEnabled !== false);
     const [chatId, setChatId] = React.useState(cfg.feishuHomeChatId || '');
@@ -516,10 +520,10 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
 
     const withCount = (label, count) => Number.isInteger(count) ? label + ' ' + count : label;
     const tabOptions = [
+      { value: 'sources', label: ct('tabSources') },
       { value: 'general', label: ct('tabGeneral') },
-      { value: 'env', label: ct('tabEnv') },
-      { value: 'credentials', label: ct('tabCredentials') },
       { value: 'components', label: withCount(t('card.componentsTitle'), rowCount) },
+      { value: 'env', label: ct('tabEnv') },
     ];
     const panel = (value, children) => h('section', {
       id: TABS_ID + '-' + value + '-panel',
@@ -543,27 +547,13 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
         onChange: next => {
           setTab(next);
           if (next === 'components') void reloadRowCount();
-          // The credential rows are status-only reads; refresh them on entry so
-          // the page never shows a stale "configured" after another window saved.
-          if (next === 'credentials') void loadCredentials();
         },
       }),
 
-      panel('credentials', [
-        h('div', { className: 'dti-block' },
-          h('div', { className: 'dti-section-head' }, ct('credTitle')),
-          h('p', { className: 'dti-field-hint' }, ct('credHint')),
-          credRows.length === 0
-            ? h('p', { className: 'dti-field-hint' }, ct('credLoading'))
-            : credRows.map(credentialRow),
-          credMsg.text
-            ? h('div', { className: 'dti-message', 'data-tone': credMsg.tone }, credMsg.text)
-            : null),
-      ]),
+      panel('sources', [h(SourceConsole, { key: 'sources' })]),
       panel('env', [
-        h('div', { className: 'dti-conn-card' },
-          h('div', { className: 'dti-conn-head' },
-            h('span', { className: 'dti-conn-title' }, ct('envTitle'))),
+        h('div', { className: 'dti-block' },
+          h('div', { className: 'dti-section-head' }, ct('envTitle')),
           h('p', { className: 'dti-field-hint' }, ct('envHint')),
           h('div', { className: 'dti-dep-list' },
             DEPENDENCIES.map(entry => {

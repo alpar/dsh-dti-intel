@@ -313,7 +313,7 @@ test('the credentials route lists status only, and writes go through one seam', 
 
   const list = await call(handler, 'GET', '/dti-page/credentials')
   assert.equal(list.status, 200)
-  assert.equal(list.body.rows.length, 1)
+  assert.equal(list.body.rows.length, 4)
   assert.equal(list.body.rows[0].ref, 'GITHUB_TOKEN')
   assert.equal(list.body.rows[0].configured, false)
   // A read must never carry the value, only a mask.

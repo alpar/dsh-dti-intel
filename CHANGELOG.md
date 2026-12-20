@@ -12,6 +12,8 @@
 
 **首批 source adapter。** 接入 Google News、Bing News、Hacker News、arXiv、GitHub、微信公众号、Reddit、Bilibili；统一 SSRF 校验、超时与响应大小限制、日期过滤和字段归一。旧 `web_search` / `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research` 移出角色白名单，collector preset 的 `tool-web` 与 `dti_script_run` 的 `collect_github` 同步下线。
 
+**数据源配置页。** config-ui 的「数据源」页签对接 Source Store：列表/筛选、开关、角色授权、检测与恢复、详情抽屉与凭据输入；凭据随 SourceDef.credentials 动态列表，并接管原 dsh-free-search 的搜索 key（ANYSEARCH_API_KEY、TAVILY_API_KEY、EXA_API_KEY）。「通用」「环境检测」沿用，环境检测页去灰框。
+
 **文档同步。** `dti-news-protocol` 增 §0 Source Gateway 入口规范并改写 §1–§9；README 配置卡改四页签，环境检测去掉 `dsh-free-search` 依赖。
 
 ## [1.10.0] - 2026-12-19

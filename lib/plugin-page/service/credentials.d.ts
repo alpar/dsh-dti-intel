@@ -13,9 +13,10 @@ export interface CredentialField {
 /**
  * Every credential this plugin resolves on its own.
  *
- * Deliberately one row: Feishu (IM plugin state), AnySearch/Wind/Fuyao (CapGen)
- * and the CX MCP header belong to the plugins that own them, so listing them
- * here would invite the page to overwrite another plugin's secret.
+ * GITHUB_TOKEN is DTi's own. The three search keys belonged to dsh-free-search;
+ * that plugin is being removed after this round, so the Data Sources tab takes
+ * over their write path before the old settings UI is gone. Other plugins'
+ * secrets (Feishu, MCP, Wind/Fuyao, Magpie) stay out of this list.
  */
 export declare const CREDENTIAL_FIELDS: readonly CredentialField[];
 export declare function createCredentialHandlers(ctx: PageContext): PageHandlers;
