@@ -15,6 +15,9 @@ import { migrateWorkspaceRecords } from './storage/workspace-migration.js'
 import { consolidateReports, legacyReportSources } from './reports/report-consolidate.js'
 import type { TaskTable } from './tasks/task-store.js'
 import { openDomainAccess } from './storage/domain-access.js'
+import type { DomainTable } from './storage/domain-access.js'
+import { createSourceStore } from './sources/source-store.js'
+import type { SourceStore } from './sources/source-store.js'
 import { createTaskService } from './tasks/task-service.js'
 import { createOwnerLease } from './scheduling/owner-lease.js'
 import { writeRun } from './runs/run-record.js'
@@ -61,6 +64,8 @@ export interface AutomationRuntime {
    * read and write this table instead of scanning workspaces for JSONL files.
    */
   runTable: () => RunTableLike
+  /** Source tool-system store over the same storage domain (Phase 1/2). */
+  sourceStore: () => SourceStore
 }
 
 type AutomationTask = TaskRecord
@@ -81,6 +86,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   // keeps `capital_automation`. Opening is async, so it starts here and every
   // reader awaits `ready()` through the accessors below.
   const domain = openDomainAccess(ctx as unknown as { get?: (name: string) => unknown; logger?: never })
+  const sourceStore = createSourceStore({ table: name => domain.tableOrUndefined(name) as DomainTable | undefined })
   const t = translator(resolveLocale(resolved.locale))
   // ctx.logger may be absent in minimal hosts; never let logging break a tool call.
   const log = (level: string, message: string, detail?: unknown): void => {
@@ -548,6 +554,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
     servesDomain: () => domain.served,
     readyDomain: () => domain.ready(),
     runTable,
+    sourceStore: () => sourceStore,
     deps: {
       t,
       log,
