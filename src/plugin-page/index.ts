@@ -13,7 +13,6 @@ import { openDomainAccess, type DomainTable } from '../automation/storage/domain
 import { createSourceStore } from '../automation/sources/source-store.js'
 import { createSourceAdapters } from '../automation/sources/adapters/index.js'
 import { createSourceProber } from '../automation/sources/source-probe.js'
-import { readHostWebTools } from './service/host-tools.js'
 import { sourceById } from '../automation/sources/registry.js'
 import { asResolver, resolveSecret } from '../automation/tools/collector-credentials.js'
 import { getRuntimeConfig } from '../config/index.js'
@@ -293,11 +292,6 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         },
         sourceStore,
         probeSource,
-        readHostTools: () => {
-          let web: unknown
-          try { web = ctx.get('web') } catch { web = undefined }
-          return readHostWebTools(web)
-        },
         // One user action ("cancel run") must stop the run, and a run is a session
         // tree: lead session plus its subagent sessions. Cancel the root, then
         // drain the tree exactly as CapGen's runner does. Draining closes tree

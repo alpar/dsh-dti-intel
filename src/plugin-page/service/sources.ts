@@ -110,7 +110,7 @@ export function createSourcesService(ctx: PageContext): PageHandlers {
     return ctx.sourceStore
   }
 
-  async function snapshot(): Promise<{ revision: number; rows: Record<string, unknown>[]; counts: Record<string, number>; hostTools: unknown[] }> {
+  async function snapshot(): Promise<{ revision: number; rows: Record<string, unknown>[]; counts: Record<string, number> }> {
     const store = requireStore()
     await store.ensureSeeded()
     const settingsBy = new Map(store.listSettings().map(s => [s.sourceId, s]))
@@ -128,8 +128,7 @@ export function createSourcesService(ctx: PageContext): PageHandlers {
       if (tone === 'degraded') degraded += 1
       if (tone === 'off') off += 1
     }
-    const hostTools = typeof ctx.readHostTools === 'function' ? await ctx.readHostTools() : []
-    return { revision: store.getMeta().revision, rows, counts: { all: rows.length, bad, degraded, off }, hostTools }
+    return { revision: store.getMeta().revision, rows, counts: { all: rows.length, bad, degraded, off } }
   }
 
   async function credentialRows(def: SourceDef): Promise<Array<{ ref: string; configured: boolean; mask: string }>> {

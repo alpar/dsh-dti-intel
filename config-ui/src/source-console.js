@@ -20,11 +20,7 @@
       desc: '说明', channel: '渠道', need: '所需能力', aliases: '归并别名', successRate: '成功率',
       howTitle: '状态怎么判定？', how: '已停用：总开关关闭。故障：<50% 或最近检测失败。降级：50–80% 或最近失败。正常：≥80% 且最近成功。skip 不计入成功率分母。',
       credHint: '密钥经 DSH 凭据库加密存储，只写不回读；配置保存在宿主凭据中心，删除 dsh-free-search 前在这里完成搜索 token 配置。',
-      saving: '保存中…', saved: '已保存', clickProbe: '检测完成', opFailed: '操作失败',
-      hostToolsTitle: '宿主工具（web_search / web_fetch）',
-      hostToolsHint: '直接挂给子智能体的宿主工具，不经 gateway、不计 gateway 预算。显示可用性、已注册 provider 和可用角色。',
-      hostToolsReady: '可用', hostToolsUnready: '不可用', hostToolsUnknown: '未知',
-      hostToolProviders: 'Provider', hostToolRoles: '可用角色'
+      saving: '保存中…', saved: '已保存', clickProbe: '检测完成', opFailed: '操作失败'
     },
     en: {
       tabSources: 'Data sources', title: 'Data sources',
@@ -43,11 +39,7 @@
       desc: 'Description', channel: 'Channel', need: 'Need', aliases: 'Aliases', successRate: 'Success rate',
       howTitle: 'How is state decided?', how: 'Disabled: switch off. Failed: <50% or last probe failed. Degraded: 50–80% or latest failure. OK: ≥80% and latest success. skip is excluded.',
       credHint: 'Secrets live in the encrypted DSH credential store (write-only); configure search tokens here before removing dsh-free-search.',
-      saving: 'Saving…', saved: 'Saved', clickProbe: 'Probe finished', opFailed: 'Operation failed',
-      hostToolsTitle: 'Host tools (web_search / web_fetch)',
-      hostToolsHint: 'Host tools given directly to subagents; they bypass the gateway and its budget. Shows availability, registered providers and allowed roles.',
-      hostToolsReady: 'Available', hostToolsUnready: 'Unavailable', hostToolsUnknown: 'Unknown',
-      hostToolProviders: 'Providers', hostToolRoles: 'Roles'
+      saving: 'Saving…', saved: 'Saved', clickProbe: 'Probe finished', opFailed: 'Operation failed'
     }
   };
   const SOURCE_TONE_COPY = { ok: 'ok', degraded: 'degradedTone', fail: 'fail', off: 'offTone', unknown: 'unknown' };
@@ -231,7 +223,6 @@
     if (snap === null) return h('div', { className: 'dti-block' }, h('p', { className: 'dti-field-hint' }, error ? sct('loadFailed') + ': ' + error : sct('loading')));
     const rows = Array.isArray(snap.rows) ? snap.rows : [];
     const counts = snap.counts || { all: rows.length, bad: 0, degraded: 0, off: 0 };
-    const hostTools = Array.isArray(snap.hostTools) ? snap.hostTools : [];
     const shown = rows.filter(function (r) {
       if (filter === 'bad') return r.tone === 'fail' || r.tone === 'degraded';
       if (filter === 'degraded') return r.tone === 'degraded';
@@ -341,23 +332,6 @@
         notice ? h('p', { className: 'dti-field-hint', role: 'status' }, notice) : null,
         h('div', { className: 'dti-src-list', role: 'list' }, shown.length === 0 ? h('div', { className: 'dti-src-empty' }, sct('empty')) : rowViews),
         h('details', { className: 'dti-src-legend' }, h('summary', null, sct('howTitle')), h('p', null, sct('how')))
-      ),
-      h('div', { className: 'dti-block dti-host-tools' },
-        h('div', { className: 'dti-section-head' }, sct('hostToolsTitle')),
-        h('p', { className: 'dti-field-hint' }, sct('hostToolsHint')),
-        hostTools.map(function (t) {
-          const st = t.available === true ? sct('hostToolsReady') : (t.available === false ? sct('hostToolsUnready') : sct('hostToolsUnknown'));
-          const pillClass = t.available === true ? 'ok' : (t.available === false ? 'fail' : 'skip');
-          return h('div', { key: t.id, className: 'dti-host-tool', 'data-id': t.id },
-            h('div', { className: 'dti-host-tool-head' },
-              h('strong', null, t.name || t.id),
-              h('span', { className: 'dti-src-pill ' + pillClass }, st),
-              h('code', null, t.tool || t.id)),
-            h('div', { className: 'dti-field-hint' }, t.description || ''),
-            h('div', { className: 'dti-field-hint' }, sct('hostToolProviders') + ': ' + ((t.providers || []).join(', ') || '—')),
-            h('div', { className: 'dti-field-hint' }, sct('hostToolRoles') + ': ' + ((t.roles || []).map(sourceRoleName).join('、') || '—')),
-            t.error ? h('div', { className: 'dti-field-hint' }, t.error) : null);
-        })
       ),
       detailNode === null ? null : h('div', { className: 'dti-src-scrim', onClick: closeDetail }),
       detailNode
