@@ -35,8 +35,10 @@ import { isObjectLike } from '../../shared/guards.js'
 
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js'
 
-/** Read-only file access every role keeps; writes go through the host tools. */
-const READ_TOOLS = ['read', 'readImage'] as const
+/** Read-only file access every role keeps; writes go through the host tools. The
+ * host row is named `read_image` — the old camelCase spelling never matched a
+ * visible tool, so the allow-list quietly kept no image reader at all. */
+const READ_TOOLS = ['read', 'read_image'] as const
 /** Full file capabilities of the lead (root); subagents never get bash or write/edit. */
 const LEAD_FILE_TOOLS = ['bash', 'read', 'write', 'edit'] as const
 /** Host-side run tools replacing subagent file writes and shell script calls. */

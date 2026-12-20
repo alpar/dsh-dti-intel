@@ -16,6 +16,8 @@
 
 **文档同步。** `dti-news-protocol` 增 §0 Source Gateway 入口规范并改写 §1–§9；README 配置卡改四页签，环境检测去掉 `dsh-free-search` 依赖。
 
+**子角色 gateway 工具面修复。** `dti_source_*` 原由根预设的 `dti-automation` 注册，子角色预设不继承另一预设的作用域，三个取数角色的白名单里有工具名、请求头里却没有工具（实际采集退回直连）。新增 `@alpar/dsh-dti-intel/source-gateway` 预设入口，挂到 collector-cn、collector-en、verifier 三个取数预设，按同一 storageDomain 的 source store 注册 gateway 三工具；同时把只读白名单的 `readImage` 改为宿主真实工具名 `read_image`。
+
 ## [1.10.0] - 2026-12-19
 
 画报摘要与分块修正、配图格式放开，GitHub 采集接入宿主凭据库。

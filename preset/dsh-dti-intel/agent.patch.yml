@@ -91,6 +91,8 @@
                   tailChars: 1024
           - id: dti-run-tools
             name: '@alpar/dsh-dti-intel/run-tools'
+          - id: dti-source-gateway
+            name: '@alpar/dsh-dti-intel/source-gateway'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -187,6 +189,8 @@
                   tailChars: 1024
           - id: dti-run-tools
             name: '@alpar/dsh-dti-intel/run-tools'
+          - id: dti-source-gateway
+            name: '@alpar/dsh-dti-intel/source-gateway'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
@@ -282,6 +286,8 @@
                   tailChars: 1024
           - id: dti-run-tools
             name: '@alpar/dsh-dti-intel/run-tools'
+          - id: dti-source-gateway
+            name: '@alpar/dsh-dti-intel/source-gateway'
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
