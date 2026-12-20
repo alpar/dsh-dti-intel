@@ -120,6 +120,8 @@ export interface PageHandlerOptions {
   sourceStore?: unknown
   /** Runs one adapter probe for the console's probe route. */
   probeSource?: (sourceId: string) => Promise<ProbeResult | undefined>
+  /** Host web tool readout for the source console's host-tools block. */
+  readHostTools?: () => Promise<unknown[]>
   [key: string]: unknown
 }
 
@@ -213,6 +215,8 @@ export interface PageContext {
   readonly sourceStore?: SourceStore
   /** Runs one source probe via its adapter; undefined when no probe exists. */
   probeSource?(sourceId: string): Promise<ProbeResult | undefined>
+  /** Host web tools (web_search / web_fetch): availability, providers and roles. */
+  readHostTools?(): Promise<unknown[]>
 }
 
 /** Human-readable trigger, reusing the page's one formatter. */
@@ -352,6 +356,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     : () => undefined
   const sourceStore = options.sourceStore as SourceStore | undefined
   const probeSourceOption = typeof options.probeSource === 'function' ? options.probeSource : undefined
+  const readHostToolsOption = typeof options.readHostTools === 'function'
+    ? options.readHostTools as () => Promise<unknown[]>
+    : undefined
   // A minimal host (or a test fixture) may expose no Agent registry; then there
   // is no way to stop descendants, and the cancel route falls back to the root.
   const stopSessionOption = typeof options.stopSession === 'function'
@@ -585,6 +592,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     getCredentials,
     ...(sourceStore === undefined ? {} : { sourceStore }),
     ...(probeSourceOption === undefined ? {} : { probeSource: probeSourceOption }),
+    ...(readHostToolsOption === undefined ? {} : { readHostTools: readHostToolsOption }),
     stopSession: async (sessionId: string): Promise<boolean> => {
       try { return (await stopSessionOption(sessionId)) === true } catch { return false }
     },

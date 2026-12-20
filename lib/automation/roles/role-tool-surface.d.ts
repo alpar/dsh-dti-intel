@@ -27,6 +27,8 @@ export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
 export declare const SOURCE_GATEWAY_TOOLS: readonly ["dti_source_state", "dti_source_call", "dti_source_call_batch"];
 /** Host web search (dsh-tool-web) is given directly to retrieval roles, not via the gateway. */
 export declare const HOST_WEB_TOOLS: readonly ["web_search"];
+/** collector-cn also gets the host web_fetch tool (dsh-tool-web fetch:true on its preset). */
+export declare const HOST_WEB_FETCH_TOOLS: readonly ["web_fetch"];
 /**
  * Intended surface per role, derived from each persona's DUTIES section:
  *   - collectors gather candidates from both language pools;

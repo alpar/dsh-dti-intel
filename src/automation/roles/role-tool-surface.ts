@@ -48,6 +48,8 @@ const MESSAGING_TOOLS = ['send_message', 'skill'] as const
 export const SOURCE_GATEWAY_TOOLS = ['dti_source_state', 'dti_source_call', 'dti_source_call_batch'] as const
 /** Host web search (dsh-tool-web) is given directly to retrieval roles, not via the gateway. */
 export const HOST_WEB_TOOLS = ['web_search'] as const
+/** collector-cn also gets the host web_fetch tool (dsh-tool-web fetch:true on its preset). */
+export const HOST_WEB_FETCH_TOOLS = ['web_fetch'] as const
 
 /**
  * Intended surface per role, derived from each persona's DUTIES section:
@@ -59,7 +61,7 @@ export const HOST_WEB_TOOLS = ['web_search'] as const
  *     it gets the file+message face without retrieval, like the writers.
  */
 export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>> = Object.freeze({
-  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...HOST_WEB_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
+  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...HOST_WEB_TOOLS, ...HOST_WEB_FETCH_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
   'dti-collector-en': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...HOST_WEB_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
   'dti-verifier': Object.freeze([
     ...READ_TOOLS,
