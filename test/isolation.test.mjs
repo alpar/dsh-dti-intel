@@ -15,13 +15,12 @@ function blockFor(text, id) {
   return next < 0 ? text.slice(start) : text.slice(start, next)
 }
 
-test('only collectors have web tools', async () => {
+test('no preset mounts dsh-tool-web any more (gateway replaced old web tools)', async () => {
   const text = await readFile(PATCH, 'utf8')
   const ids = ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']
   for (const id of ids) {
     const block = blockFor(text, id)
-    const hasWeb = block.includes("name: '@deepseek-ai/dsh-tool-web'")
-    assert.equal(hasWeb, id.startsWith('dti-collector-'), 'web tool policy mismatch for ' + id)
+    assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-web'"), false, id + ' must not mount dsh-tool-web')
   }
 })
 

@@ -42,18 +42,7 @@ const LEAD_FILE_TOOLS = ['bash', 'read', 'write', 'edit'] as const
 /** Host-side run tools replacing subagent file writes and shell script calls. */
 const RUN_TOOLS = ['dti_artifact_write', 'dti_script_run', 'dti_report_publish'] as const
 const MESSAGING_TOOLS = ['send_message', 'skill'] as const
-/** Retrieval capabilities: only roles whose duty includes collecting or checking sources. */
-const RETRIEVAL_TOOLS = [
-  'web_search',
-  'web_fetch',
-  'advanced_search',
-  'multi_search',
-  'platform_search',
-  'domain_search',
-  'research',
-] as const
-
-/** Phase 2 gateway gateways: retrieval roles get these three (old tools stay until the final switch). */
+/** Retrieval capability is the Source Gateway trio only (Phase 3 switch: old tools removed). */
 export const SOURCE_GATEWAY_TOOLS = ['dti_source_state', 'dti_source_call', 'dti_source_call_batch'] as const
 
 /**
@@ -66,17 +55,12 @@ export const SOURCE_GATEWAY_TOOLS = ['dti_source_state', 'dti_source_call', 'dti
  *     it gets the file+message face without retrieval, like the writers.
  */
 export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>> = Object.freeze({
-  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
-  'dti-collector-en': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
+  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
+  'dti-collector-en': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
   'dti-verifier': Object.freeze([
     ...READ_TOOLS,
     ...RUN_TOOLS,
     ...MESSAGING_TOOLS,
-    'web_search',
-    'web_fetch',
-    'advanced_search',
-    'domain_search',
-    'research',
     ...SOURCE_GATEWAY_TOOLS,
   ]),
   'dti-analyst': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),

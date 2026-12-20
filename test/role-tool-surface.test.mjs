@@ -61,25 +61,17 @@ test('no allow list names a host-global integration tool', () => {
   }
 })
 
-test('only retrieval roles keep web tools; the analyst is forbidden to fetch', () => {
-  const collectorWeb = ['web_search', 'web_fetch', 'advanced_search', 'multi_search', 'platform_search', 'domain_search', 'research']
-  const verifierWeb = ['web_search', 'web_fetch', 'advanced_search', 'domain_search', 'research']
-  for (const role of ['dti-collector-cn', 'dti-collector-en']) {
-    for (const name of collectorWeb) {
-      assert.ok(ROLE_TOOL_ALLOW[role].includes(name), `${role} should keep ${name}`)
-    }
+test('old retrieval tools are gone; only collectors and verifier get the gateway trio', () => {
+  const oldTools = ['web_search', 'web_fetch', 'advanced_search', 'multi_search', 'platform_search', 'domain_search', 'research']
+  const gateway = ['dti_source_state', 'dti_source_call', 'dti_source_call_batch']
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
+    for (const name of oldTools) assert.equal(ROLE_TOOL_ALLOW[role].includes(name), false, role + ' must not keep old ' + name)
   }
-  // The verifier re-checks sources; it does not run broad multi-engine aggregation.
-  for (const name of verifierWeb) {
-    assert.ok(ROLE_TOOL_ALLOW['dti-verifier'].includes(name), `dti-verifier should keep ${name}`)
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier']) {
+    for (const name of gateway) assert.ok(ROLE_TOOL_ALLOW[role].includes(name), role + ' must keep ' + name)
   }
-  for (const name of ['multi_search', 'platform_search']) {
-    assert.ok(!ROLE_TOOL_ALLOW['dti-verifier'].includes(name), `dti-verifier should not keep ${name}`)
-  }
-  for (const role of ['dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
-    for (const name of collectorWeb) {
-      assert.ok(!ROLE_TOOL_ALLOW[role].includes(name), `${role} must not keep ${name}`)
-    }
+  for (const role of ['dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
+    for (const name of gateway) assert.equal(ROLE_TOOL_ALLOW[role].includes(name), false, role + ' must not keep ' + name)
   }
 })
 

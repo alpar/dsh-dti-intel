@@ -23,7 +23,7 @@
  */
 import { type DtiRolePresetId, type GuardContextLike } from './role-guard.js';
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
-/** Phase 2 gateway gateways: retrieval roles get these three (old tools stay until the final switch). */
+/** Retrieval capability is the Source Gateway trio only (Phase 3 switch: old tools removed). */
 export declare const SOURCE_GATEWAY_TOOLS: readonly ["dti_source_state", "dti_source_call", "dti_source_call_batch"];
 /**
  * Intended surface per role, derived from each persona's DUTIES section:

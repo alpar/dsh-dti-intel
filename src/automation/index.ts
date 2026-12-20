@@ -15,8 +15,7 @@ import { registerTaskTools } from './tools/task.js'
 import { registerSecretTools } from './tools/secret.js'
 import { registerSchedulerTools } from './tools/scheduler.js'
 import { registerWaitForAgentsTool } from './tools/wait-agents.js'
-import { registerSourceGatewayTools } from './sources/source-gateway-tools.js'
-import { createSourceGateway } from './sources/source-gateway.js'
+import { registerSourceGatewayForRuntime } from './sources/register-source-gateway.js'
 import type { AutomationConfig, PluginContext } from './tools/types.js'
 
 export type {
@@ -85,18 +84,7 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
   registerTaskTools(ctx, runtime.deps)
   registerSecretTools(ctx, runtime.deps)
   registerSchedulerTools(ctx, runtime.deps)
-  registerSourceGatewayTools(ctx, createSourceGateway({
-    store: runtime.sourceStore(),
-    hasCredential: async (refs: readonly string[]) => {
-      for (const ref of refs) {
-        try {
-          const info = await ctx.credentials.describe(ref) as Record<string, unknown> | undefined
-          if (info !== undefined && info !== null && info.configured === true) return true
-        } catch { /* unreadable credential = not configured */ }
-      }
-      return false
-    },
-  }))
+  registerSourceGatewayForRuntime(runtime.sourceStore(), ctx)
   // Root-only ordering barrier: the lead waits on its whole child tree in one
   // turn. Subagent presets never mount dti-automation, and the tool also
   // rejects a delegated caller at call time.

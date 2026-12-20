@@ -1,0 +1,151 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+import { fetchText, hostAllowed, isPrivateAddress } from '../lib/automation/sources/adapters/http.js'
+import { parseRssItems, parseAtomEntries } from '../lib/automation/sources/adapters/feed.js'
+import { createSourceAdapters } from '../lib/automation/sources/adapters/index.js'
+import { sourceById } from '../lib/automation/sources/registry.js'
+
+const PUBLIC_IP = ['93.184.216.34']
+const lookupHost = async () => PUBLIC_IP
+
+function resp(text, opts = {}) {
+  const status = opts.status ?? 200
+  return { ok: status >= 200 && status < 300, status, headers: new Headers(opts.headers ?? {}), text: async () => text }
+}
+function mock(handler) {
+  const calls = []
+  const fetchImpl = async (url, init) => { calls.push({ url: String(url), init }); return handler(String(url), init) }
+  return { calls, fetchImpl }
+}
+
+const RSS = '<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>'
+  + '<item><title><![CDATA[T1 &amp; stuff]]></title><link>https://example.com/a</link><pubDate>Fri, 19 Dec 2026 00:00:00 GMT</pubDate><description><![CDATA[<b>Hello</b> world]]></description><source url="https://bloomberg.com">Bloomberg</source></item>'
+  + '<item><title>T2</title><link>https://example.com/b</link><pubDate>Thu, 18 Dec 2026 00:00:00 GMT</pubDate></item>'
+  + '</channel></rss>'
+
+const ATOM = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A paper</title><id>http://arxiv.org/abs/1234.5678v1</id><published>2026-12-19T10:00:00Z</published><summary>Abstract text</summary><link rel="alternate" href="http://arxiv.org/abs/1234.5678v1"/><author><name>Ada</name></author></entry></feed>'
+
+test('fetchText blocks disallowed hosts, http and private DNS without calling fetch', async () => {
+  let called = 0
+  let r = await fetchText('https://evil.example/x', { allowedHosts: ['news.google.com'] }, { fetchImpl: async () => { called += 1; return resp('x') }, lookupHost })
+  assert.equal(r.ok, false)
+  assert.equal(r.kind, 'blocked')
+  assert.equal(called, 0)
+
+  r = await fetchText('http://news.google.com/x', { allowedHosts: ['news.google.com'] }, { fetchImpl: async () => { called += 1; return resp('x') }, lookupHost })
+  assert.equal(r.kind, 'blocked')
+  r = await fetchText('https://news.google.com/x', { allowedHosts: ['news.google.com'] }, { fetchImpl: async () => { called += 1; return resp('x') }, lookupHost: async () => ['127.0.0.1'] })
+  assert.equal(r.kind, 'blocked')
+  assert.equal(called, 0)
+  assert.equal(hostAllowed('sub.news.google.com', ['news.google.com']), true)
+  assert.equal(hostAllowed('news.google.com.evil.com', ['news.google.com']), false)
+  assert.equal(isPrivateAddress('10.0.0.1'), true)
+  assert.equal(isPrivateAddress('8.8.8.8'), false)
+})
+
+test('fetchText follows validated redirects, rejects foreign redirect, enforces size, and times out', async () => {
+  let n = 0
+  const { fetchImpl, calls } = mock(() => (n++ === 0 ? resp('', { status: 302, headers: { location: '/new' } }) : resp('hello')))
+  let r = await fetchText('https://news.google.com/x', { allowedHosts: ['news.google.com'] }, { fetchImpl, lookupHost })
+  assert.equal(r.ok, true)
+  assert.equal(r.url, 'https://news.google.com/new')
+  assert.equal(calls.length, 2)
+
+  const foreign = mock(() => resp('', { status: 302, headers: { location: 'https://evil.example/x' } }))
+  r = await fetchText('https://news.google.com/x', { allowedHosts: ['news.google.com'] }, { fetchImpl: foreign.fetchImpl, lookupHost })
+  assert.equal(r.kind, 'blocked')
+  assert.equal(foreign.calls.length, 1)
+
+  const big = mock(() => resp('1234567890'))
+  r = await fetchText('https://news.google.com/x', { allowedHosts: ['news.google.com'], maxChars: 5 }, { fetchImpl: big.fetchImpl, lookupHost })
+  assert.equal(r.kind, 'bad_response')
+
+  const slow = async (_url, init) => new Promise((_resolve, reject) => { init.signal.addEventListener('abort', () => reject(new Error('aborted'))) })
+  r = await fetchText('https://news.google.com/x', { allowedHosts: ['news.google.com'], timeoutMs: 10 }, { fetchImpl: slow, lookupHost })
+  assert.equal(r.ok, false)
+  assert.equal(r.kind, 'timeout')
+})
+
+test('parseRssItems and parseAtomEntries decode CDATA/entities, dates and source names', () => {
+  const rows = parseRssItems(RSS)
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].title, 'T1 & stuff')
+  assert.equal(rows[0].link, 'https://example.com/a')
+  assert.equal(rows[0].publishedAt, '2026-12-19T00:00:00.000Z')
+  assert.ok(rows[0].summary.includes('Hello world'))
+  assert.equal(rows[0].sourceName, 'Bloomberg')
+  const atom = parseAtomEntries(ATOM)
+  assert.equal(atom.length, 1)
+  assert.equal(atom[0].title, 'A paper')
+  assert.ok(atom[0].link.includes('arxiv.org/abs/1234.5678v1'))
+  assert.equal(atom[0].publishedAt, '2026-12-19T10:00:00.000Z')
+})
+
+test('Google News + wechat adapters build the RSS query and return normalized items', async () => {
+  const { fetchImpl, calls } = mock(() => resp(RSS))
+  const adapter = createSourceAdapters({ fetchImpl, lookupHost })
+  const res = await adapter(sourceById('googlenews'), { source: 'googlenews', action: 'search', query: 'AI', limit: 1 }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.items.length, 1)
+  assert.equal(res.items[0].source, 'googlenews')
+  assert.ok(calls[0].url.startsWith('https://news.google.com/rss/search?q=AI'))
+  assert.ok(calls[0].url.includes('hl=en-US'))
+
+  const w = await adapter(sourceById('wechat'), { source: 'wechat', action: 'search', query: '大模型', limit: 2 }, {})
+  assert.equal(w.ok, true)
+  assert.ok(calls[1].url.includes('site%3Amp.weixin.qq.com'))
+  assert.ok(calls[1].url.includes('hl=zh-CN'))
+})
+
+test('Bing News, Hacker News, and arXiv adapters parse their payloads', async () => {
+  const bing = mock(() => resp(RSS))
+  const b = createSourceAdapters({ fetchImpl: bing.fetchImpl, lookupHost })
+  let res = await b(sourceById('bingnews'), { source: 'bingnews', action: 'search', query: 'AI', limit: 5 }, {})
+  assert.equal(res.ok, true)
+  assert.ok(bing.calls[0].url.includes('www.bing.com/news/search?q=AI'))
+  assert.ok(bing.calls[0].url.includes('format=rss'))
+  assert.ok(bing.calls[0].url.includes('setlang=en-us'))
+
+  const hn = mock(() => resp(JSON.stringify({ hits: [{ objectID: '1', title: 'HN story', url: null, created_at: '2026-12-19T00:00:00.000Z', author: 'bob', points: 10, num_comments: 2 }] })))
+  const h = createSourceAdapters({ fetchImpl: hn.fetchImpl, lookupHost })
+  res = await h(sourceById('hackernews'), { source: 'hackernews', action: 'search', query: 'AI', limit: 5 }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.items[0].url, 'https://news.ycombinator.com/item?id=1')
+  assert.equal(res.items[0].author, 'bob')
+  assert.ok(hn.calls[0].url.includes('hn.algolia.com/api/v1/search_by_date'))
+
+  const ax = mock(() => resp(ATOM))
+  const a = createSourceAdapters({ fetchImpl: ax.fetchImpl, lookupHost })
+  res = await a(sourceById('arxiv'), { source: 'arxiv', action: 'search', query: 'agents', limit: 5 }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.items[0].title, 'A paper')
+  assert.ok(res.items[0].url.startsWith('https://arxiv.org'))
+  assert.ok(ax.calls[0].url.includes('export.arxiv.org/api/query'))
+})
+
+test('GitHub adapter sends the token header and maps search repositories to SourceItems', async () => {
+  const gh = mock(() => resp(JSON.stringify({ items: [{ full_name: 'alpar/dsh-dti-intel', html_url: 'https://github.com/alpar/dsh-dti-intel', updated_at: '2026-12-19T01:00:00.000Z', description: 'DTi', owner: { login: 'alpar' } }] })))
+  const secrets = []
+  const a = createSourceAdapters({ fetchImpl: gh.fetchImpl, lookupHost, getSecret: async ref => { secrets.push(ref); return 'tok-123' } })
+  const res = await a(sourceById('github'), { source: 'github', action: 'latest', query: 'dti', limit: 1 }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.items[0].title, 'alpar/dsh-dti-intel')
+  assert.equal(res.items[0].author, 'alpar')
+  assert.equal(gh.calls[0].init.headers.authorization, 'Bearer tok-123')
+  assert.deepEqual(secrets, ['GITHUB_TOKEN'])
+  assert.ok(gh.calls[0].url.includes('api.github.com/search/repositories'))
+})
+
+test('unimplemented adapters return config error; the preset no longer mounts tool-web', async () => {
+  const a = createSourceAdapters({ fetchImpl: async () => resp(''), lookupHost })
+  const res = await a(sourceById('reddit'), { source: 'reddit', action: 'search', query: 'AI' }, {})
+  assert.equal(res.ok, false)
+  assert.equal(res.error.kind, 'config')
+
+  const here = dirname(fileURLToPath(import.meta.url))
+  const patch = readFileSync(join(here, '..', 'preset', 'dsh-dti-intel', 'agent.patch.yml'), 'utf8')
+  assert.equal(patch.includes('tool-web'), false, 'collector presets must no longer mount dsh-tool-web')
+})
