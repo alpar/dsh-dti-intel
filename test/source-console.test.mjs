@@ -127,7 +127,7 @@ test('probe caches for 10 minutes, records probe/state, and recover forces a ret
     assert.equal(h.store.getState('github').state, 'ok')
     assert.equal(h.store.getState('github').recovering, true)
 
-    const unsupported = await call(h.handler, 'POST', '/dti-page/sources/probe', { id: 'hackernews' })
+    const unsupported = await call(h.handler, 'POST', '/dti-page/sources/probe', { id: 'sogou' })
     assert.equal(unsupported.status, 400)
     assert.equal(unsupported.body.reason, 'probe_unsupported')
   } finally { rmSync(h.dir, { recursive: true, force: true }) }
@@ -140,9 +140,12 @@ test('probe-all runs enabled probe-capable sources, reports summary, and rate li
     const r = await call(h.handler, 'POST', '/dti-page/sources/probe-all', {})
     assert.equal(r.status, 200)
     assert.equal(r.body.ok, true)
-    assert.ok(r.body.summary.total > 0)
+    assert.equal(r.body.summary.total, 8, 'eight sources now have a probe (5 before)')
     assert.equal(r.body.results.length, r.body.summary.total)
     assert.equal(r.body.summary.ok, r.body.summary.total)
+    assert.equal(r.body.summary.skipped, 5, 'the five non-probeable sources are reported separately')
+    const probedIds = r.body.results.map(x => x.id).sort()
+    for (const id of ['hackernews', 'wechat', 'bilibili']) assert.ok(probedIds.includes(id), 'probe-all must cover ' + id)
     const again = await call(h.handler, 'POST', '/dti-page/sources/probe-all', {})
     assert.equal(again.status, 429)
     assert.equal(again.body.reason, 'probe_all_rate_limited')

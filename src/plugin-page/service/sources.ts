@@ -272,7 +272,7 @@ export function createSourcesService(ctx: PageContext): PageHandlers {
       await Promise.all([worker(), worker()])
       const ok = results.filter(r => r.ok === true).length
       const cached = results.filter(r => r.cached === true).length
-      request.json(200, { ok: true, results, summary: { total: results.length, ok, fail: results.length - ok, cached }, revision: store.getMeta().revision })
+      request.json(200, { ok: true, results, summary: { total: results.length, ok, fail: results.length - ok, cached, skipped: enabled.size - targets.length }, revision: store.getMeta().revision })
     },
 
     'sources.recover': async request => {

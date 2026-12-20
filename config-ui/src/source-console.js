@@ -8,6 +8,7 @@
       hint: '采集通道的健康状态、检测结果与开关。停用的源不再交给采集员；点击一行看详情、可用子智能体与凭据。',
       all: '全部', bad: '异常', degraded: '降级', off: '已停用',
       window: '近 7 天 · 实测归并', probeAll: '全部检测', probing: '检测中…',
+      probeAllHint: '只检测有直连检测方式的数据源；没有检测通道的源会停在未检测',
       empty: '这个筛选下没有数据源', loading: '正在读取数据源…', loadFailed: '数据源读取失败',
       ok: '正常', degradedTone: '降级', fail: '故障', offTone: '已停用', unknown: '未检测',
       success: '成功', skip: '跳过', failed: '失败',
@@ -26,6 +27,7 @@
       hint: 'Health, probe results and switches for collection channels. Disabled sources are not offered to collectors; click a row for details, roles and credentials.',
       all: 'All', bad: 'Issues', degraded: 'Degraded', off: 'Disabled',
       window: '7 days · live aggregation', probeAll: 'Check all', probing: 'Checking…',
+      probeAllHint: 'Only probes sources with a direct probe channel; the rest stay untested',
       empty: 'No sources in this filter', loading: 'Loading data sources…', loadFailed: 'Failed to load data sources',
       ok: 'OK', degradedTone: 'Degraded', fail: 'Failed', offTone: 'Disabled', unknown: 'Untested',
       success: 'OK', skip: 'Skipped', failed: 'Failed',
@@ -190,7 +192,7 @@
     };
     const probeAll = async function () {
       setProbeAllBusy(true); setNotice('');
-      try { const r = await sourceApi('/sources/probe-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); setNotice('已检测 ' + r.summary.total + ' 个源 · ' + r.summary.ok + ' 成功 · ' + r.summary.fail + ' 失败'); await refresh(); if (openId) await loadDetail(openId); }
+      try { const r = await sourceApi('/sources/probe-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); setNotice('已检测 ' + r.summary.total + ' 个可检测源 · ' + r.summary.ok + ' 成功 · ' + r.summary.fail + ' 失败' + (r.summary.skipped ? ' · 另有 ' + r.summary.skipped + ' 个未检测（无直连检测方式）' : '')); await refresh(); if (openId) await loadDetail(openId); }
       catch (e) { setNotice(sct('opFailed') + ': ' + String((e && e.message) || e)); }
       finally { setProbeAllBusy(false); }
     };
@@ -326,7 +328,7 @@
         h('p', { className: 'dti-field-hint' }, sct('hint')),
         h('div', { className: 'dti-src-toolbar' },
           h('div', { className: 'dti-src-filters', role: 'group', 'aria-label': sct('title') }, filterButton('all', sct('all'), counts.all), filterButton('bad', sct('bad'), counts.bad), filterButton('degraded', sct('degraded'), counts.degraded), filterButton('off', sct('off'), counts.off)),
-          h('span', { className: 'dti-src-toolbar-right' }, h('span', { className: 'dti-field-hint' }, sct('window')), h('button', { type: 'button', className: 'dti-btn', disabled: probeAllBusy, onClick: function () { void probeAll(); } }, probeAllBusy ? sct('probing') : sct('probeAll')))),
+          h('span', { className: 'dti-src-toolbar-right' }, h('span', { className: 'dti-field-hint' }, sct('window')), h('button', { type: 'button', className: 'dti-btn', disabled: probeAllBusy, title: sct('probeAllHint'), onClick: function () { void probeAll(); } }, probeAllBusy ? sct('probing') : sct('probeAll')))),
         notice ? h('p', { className: 'dti-field-hint', role: 'status' }, notice) : null,
         h('div', { className: 'dti-src-list', role: 'list' }, shown.length === 0 ? h('div', { className: 'dti-src-empty' }, sct('empty')) : rowViews),
         h('details', { className: 'dti-src-legend' }, h('summary', null, sct('howTitle')), h('p', null, sct('how')))
