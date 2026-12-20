@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.13.0] - 2026-12-21
+
+运行限额按 session tree 强制生效，数据源 HTTP 取数加固，/health 暴露宿主能力状态，运行页错误详情改为按需加载。
+
+**运行限额树级取消。** 步数（maxSteps）与工具调用数（maxToolCalls）现按主 Agent 与子 Agent 的 session tree 合计；超限时记录 RUN_STEP_LIMIT / RUN_TOOL_CALL_LIMIT，取消根 session 并 drain 所有后代，运行记为失败且不再被迟到子结果唤醒。会话树停止逻辑抽到 session-tree.ts，手动取消与超限复用同一条路径；超限的取消结果与错误进入运行记录。
+
+**数据源 HTTP 取数加固。** http.ts 现在把每个请求钉在已做 SSRF 校验的 DNS 地址上连接，重定向到其他 origin 时清除自定义请求头；响应体按流式读取，字节数超出上限即取消流并拒绝，不再整包缓冲后才判断大小，超时信号在整个 body 读取阶段持续生效，畸形重定向按无效参数拒绝。
+
+**宿主能力诊断与数据源优化。** 运行页 `/health` 返回必需与可选宿主能力状态（configuredProfileHint、ok、required、optional），区分插件数据为空与宿主服务缺失；/health 不暴露服务内容。Source Gateway 健康率计算只读取并统计相关 source 的观测记录，避免每次成功调用排序全部历史。运行列表响应不再内嵌错误详情，错误面板展开时按 `runId` 请求 `/run/detail` 加载；`runDetail` 的查找键补上 `runId`。文档补充 [重构计划](docs/refactor-plan.md) 与 [DSH 宿主兼容性记录](docs/dsh-compatibility.md)。
+
 ## [1.12.0] - 2026-12-20
 
 数据源配置页、source adapter 扩展与宿主 web 工具切换；修复 gateway 工具面与 source_state schema 造成的启动无数据。
