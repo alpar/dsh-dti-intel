@@ -29,7 +29,7 @@ import { createBundleEnabledProbe } from './scheduling/bundle-probe.js'
 import { runTaskInNewSession, isTaskRunning, taskRunState, bindSchedulerState } from './runs/session-runner.js'
 import { runWorkspaceFor, schedulerTaskView } from './runs/session-runner-support.js'
 import type { TaskRecord } from './runs/session-runner.js'
-import { nextFireAt, isDue } from './scheduling/schedule-calc.js'
+import { previousFireAt, isDue } from './scheduling/schedule-calc.js'
 import { notConfigured } from './errors.js'
 import { translator, resolveLocale } from './i18n.js'
 import { getRuntimeConfig, taskSettingsFromRuntime } from '../config/index.js'
@@ -449,7 +449,7 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   })
   const scheduler: Scheduler = createScheduler({
     listTasks: schedulerTasks,
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: () => new Date(),

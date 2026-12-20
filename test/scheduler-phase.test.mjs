@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createScheduler, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
-import { nextFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
+import { nextFireAt, previousFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
  * Batch-2 structure guards for `scheduler.ts`.
@@ -76,7 +76,7 @@ test('the readiness gate runs before the occurrence is claimed', async () => {
     state,
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', createdAt: LAST_FIRED }],
     listCarriers: async () => [{ id: 'car1', scheduledAt: nextFireAt(trigger, new Date(LAST_FIRED)).toISOString() }],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: () => new Date(NOW_MS),
     runTask: async () => { reached.push('runTask'); return { runId: 'run-1' } },

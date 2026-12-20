@@ -404,6 +404,36 @@ test('buildNotices reports a failed last run as an error', () => {
   assert.ok(notices[0].detail.includes('2'))
 })
 
+test('buildNotices keeps the failed notice when a skipped_overlap row has a future startedAt', () => {
+  // REL-QA-01: the scheduler's skipped_overlap accounting row used to be
+  // stamped with the NEXT future firing instant as startedAt. Because
+  // buildNotices picked the row with the greatest startedAt as "the latest
+  // run", that skipped row masked the real failure and the notice centre was
+  // empty. Order of the two rows must not matter.
+  const task = { id: 't1', title: 'QA timeout', status: 'active', notifications: { inApp: true, onFailure: true } }
+  const failed = { runId: 'r1', taskId: 't1', status: 'failed', startedAt: '2026-12-20T18:00:03.460Z', finishedAt: '2026-12-20T18:01:23.531Z', errorCount: 1 }
+  const skipped = { runId: 's1', taskId: 't1', status: 'skipped_overlap', startedAt: '2026-12-21T01:00:00.000Z', finishedAt: '2026-12-20T18:00:40.033Z', errorCount: 1 }
+  const now = { now: '2026-12-20T18:05:00.000Z' }
+  for (const runs of [[failed, skipped], [skipped, failed]]) {
+    const notices = buildNotices(runs, [task], now)
+    assert.equal(notices.length, 1)
+    assert.equal(notices[0].kind, 'failed')
+    assert.equal(notices[0].level, 'error')
+    assert.equal(notices[0].errorCount, 1)
+    assert.equal(notices[0].runAt, failed.finishedAt)
+  }
+})
+
+test('buildNotices treats a skipped_overlap row as accounting, not as the latest run', () => {
+  // A task whose only row is a skipped occurrence has no real run to report:
+  // no failed notice, and the "never run" state is derived from real runs only.
+  const task = { id: 't2', title: 'QA skip', status: 'active', notifications: { inApp: true, onFailure: true, onSuccess: true } }
+  const skipped = { runId: 's2', taskId: 't2', status: 'skipped_overlap', startedAt: '2026-12-21T01:00:00.000Z', finishedAt: '2026-12-20T18:00:40.033Z', errorCount: 1 }
+  const notices = buildNotices([skipped], [task], { now: '2026-12-20T18:05:00.000Z' })
+  assert.equal(notices.some(n => n.kind === 'failed' || n.kind === 'succeeded'), false)
+  assert.ok(notices.some(n => n.kind === 'never'), 'a skipped accounting row is not a run, so the task still reads as never run')
+})
+
 test('buildNotices flags a task that stopped running', () => {
   // 100h with a daily cadence clears the cycle (24h) plus the grace (48h).
   const notices = buildNotices(
