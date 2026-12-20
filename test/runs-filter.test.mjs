@@ -61,7 +61,8 @@ test('each run row owns its error panel', async () => {
   const source = await readFile(join(ROOT, 'plugin-page/client-src/runs.js'), 'utf8')
   const runRow = source.slice(source.indexOf('function RunRow'), source.indexOf('/** Paged list state'))
   assert.ok(runRow.includes('const [errorsOpen, setErrorsOpen] = React.useState(false)'), 'each row needs its own error panel state')
-  assert.ok(runRow.includes('const toggleErrors = event => { if (event) event.stopPropagation(); setErrorsOpen(value => !value); };'), 'error panel must toggle independently')
+  assert.ok(runRow.includes('const toggleErrors = event => {'), 'error panel must toggle independently')
+  assert.ok(runRow.includes("fetchPage('/run/detail?key=' + encodeURIComponent(String(run.runId"), 'error details load on demand')
   assert.equal(runRow.includes('setOpen'), false, 'there is no detail card state to coordinate with')
 })
 

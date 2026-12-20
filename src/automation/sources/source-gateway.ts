@@ -169,12 +169,12 @@ function validLimit(limit: unknown): number | undefined {
   return limit
 }
 
-function rateFromObservations(rows: ReturnType<SourceStore['listObservations']>, sourceId: string, at: string): number | null {
+function rateFromObservations(rows: ReturnType<SourceStore['listObservations']>, at: string): number | null {
   const now = Date.parse(at)
   let ok = 0
   let fail = 0
   for (const row of rows) {
-    if (row.sourceId !== sourceId || row.origin === 'legacy') continue
+    if (row.origin === 'legacy') continue
     const t = Date.parse(row.at)
     if (!Number.isFinite(t) || (Number.isFinite(now) && now - t > OBSERVATION_WINDOW_MS)) continue
     ok += Number(row.ok) || 0
@@ -345,7 +345,7 @@ export function createSourceGateway(deps: SourceGatewayDeps): SourceGateway {
     if (halfOpen) {
       await store.applyStateEvent(def.id, { type: 'half-open-result', at, ok: success })
     } else {
-      const rate = rateFromObservations(store.listObservations(), def.id, at)
+      const rate = rateFromObservations(store.listObservations(def.id), at)
       await store.applyStateEvent(def.id, { type: 'observation', at, outcome, rate })
     }
 

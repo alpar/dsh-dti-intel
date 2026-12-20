@@ -116,6 +116,7 @@ export interface PageHandlerOptions {
    */
   stopSession?: (sessionId: string) => Promise<boolean> | boolean
   getSchedulerStatus?: () => unknown
+  getHostCapabilities?: () => Record<string, unknown>
   /** Source console store, shared with the automation plane's source gateway. */
   sourceStore?: unknown
   /** Runs one adapter probe for the console's probe route. */
@@ -170,6 +171,7 @@ export interface PageContext {
   readonly bundledTemplateRoot: string
   readonly runScanLimit: number
   readonly profileName: string
+  hostCapabilities(): Record<string, unknown>
   readonly taskStore: TaskStore
   getTaskService(): Promise<TaskService>
   listPageTasks(): Promise<PageTaskRow[]>
@@ -559,6 +561,9 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     bundledTemplateRoot,
     runScanLimit,
     profileName,
+    hostCapabilities: () => {
+      try { return options.getHostCapabilities?.() ?? {} } catch { return {} }
+    },
     defaultSchedule,
     taskStore,
     getTaskService,

@@ -56,8 +56,8 @@ export function registerSourceGatewayTools(ctx: PluginContext, gateway: SourceGa
   ctx.tools.register(defineTool({
     name: 'dti_source_state',
     description:
-      '列出当前角色本轮可用的数据源（可以调用的 actions、state、budget）与 blocked 原因，并返回 settings revision。'
-      + '每轮取数前先调它；不要用硬编码的源列表。',
+      '列出当前角色可用的数据源（actions、state、budget）、blocked 原因与 settings revision。'
+      + '每个运行会话首次取数前调用一次；设置未变时沿用结果，不要每次调用前重复查询。',
     parameters: {},
     output: { render: renderJson, schema: looseOutput },
     async execute(_args, rawExec) {
@@ -70,7 +70,7 @@ export function registerSourceGatewayTools(ctx: PluginContext, gateway: SourceGa
     name: 'dti_source_call',
     description:
       '经 Source Gateway 调用一个数据源（唯一取数入口）。role 来自会话 preset，不接受参数。'
-      + '返回统一 items / error.kind（rate_limited、timeout 等）；先调 dti_source_state 看可用源。',
+      + '返回统一 items / error.kind（rate_limited、timeout 等）；首次取数前先调 dti_source_state。',
     parameters: {
       source: { type: 'string', required: true, description: 'dti_source_state 给出的 source id。' },
       action: { type: 'string', required: true, enum: ['search', 'fetch', 'latest'], description: '该源支持的 action。' },

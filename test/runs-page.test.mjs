@@ -287,6 +287,10 @@ test('/runs preserves runner execution fields for the expanded view', async () =
     assert.equal(run.roles.length, 1)
     assert.equal(run.runtime.reportLimit, 20)
     assert.equal(run.delivery.code, 'send_failed')
+    assert.deepEqual(run.errors, [], 'list response omits verbose error details')
+    const detail = res()
+    await h({ method: 'GET', url: '/dti-page/run/detail?key=run-1', headers: {} }, detail)
+    assert.equal(JSON.parse(detail.body).run.runId, 'run-1')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

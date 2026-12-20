@@ -43,7 +43,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       const counts = runCounts(all, { taskId, days })
       const rows = await attachRoleCosts(ctx, page.items as unknown as RunRow[])
       request.json(200, {
-        runs: rows, total: page.total, limit: paging.limit, counts,
+        runs: rows.map(row => ({ ...row, errors: [] })), total: page.total, limit: paging.limit, counts,
         nextBefore: page.nextBefore,
         hasMore: page.hasMore,
         invalidCursor: page.invalidCursor,

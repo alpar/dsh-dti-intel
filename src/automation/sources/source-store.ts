@@ -85,7 +85,7 @@ export interface SourceStore {
   getState(sourceId: string): SourceStateRecord | undefined
   applyStateEvent(sourceId: string, event: SourceStateEvent): Promise<{ state: SourceStateRecord; changed: boolean }>
   recordObservation(delta: ObservationDelta): Promise<SourceObservationRecord>
-  listObservations(): SourceObservationRecord[]
+  listObservations(sourceId?: string): SourceObservationRecord[]
   listStateLog(sourceId: string, limit?: number): SourceStateLogRecord[]
   importLegacyRun(input: { runId: string; doc: unknown; at?: string }): Promise<{ imported: number; skipped: boolean }>
 }
@@ -314,12 +314,14 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
       })
     },
 
-    listObservations(): SourceObservationRecord[] {
+    listObservations(sourceId?: string): SourceObservationRecord[] {
       const rows: SourceObservationRecord[] = []
       for (const [, value] of table('source_observations').entries()) {
-        if (isRecord(value)) rows.push(value as unknown as SourceObservationRecord)
+        if (isRecord(value) && (sourceId === undefined || value.sourceId === sourceId)) rows.push(value as unknown as SourceObservationRecord)
       }
-      return rows.sort((a, b) => String(a.at).localeCompare(String(b.at)))
+      // Gateway health calculations only need one source and do not depend on
+      // order. Avoid sorting the complete history on every successful call.
+      return sourceId === undefined ? rows.sort((a, b) => String(a.at).localeCompare(String(b.at))) : rows
     },
 
     listStateLog(sourceId: string, limit = 100): SourceStateLogRecord[] {

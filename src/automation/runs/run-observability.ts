@@ -34,6 +34,7 @@ export interface RunObservabilityContext {
   sessionId: string
   readonly trackedSessionIds: Set<string>
   readonly roleSessions: Map<string, RoleSessionAccumulator>
+  onUsage?: (usage: { steps: number; toolCalls: number }) => void
 }
 
 /** Normalize the optional `session-` prefix shared by main and subagent ids. */
@@ -63,6 +64,8 @@ function callSummaryOf(data: Record<string, unknown>): string {
  */
 export function subscribeRunEvents(context: RunObservabilityContext): unknown {
   if (typeof context.ctx.on !== 'function') return undefined
+  let totalSteps = 0
+  let totalToolCalls = 0
   const trackSession = (session: unknown): boolean => {
     if (!isObjectLike(session)) return false
     const selfId = normalizeSessionId(context.sessionId)
@@ -135,6 +138,11 @@ export function subscribeRunEvents(context: RunObservabilityContext): unknown {
     // sealing a healthy delegated run as idle_timeout.
     context.watchdog.armIdle()
     if (isObjectLike(session)) noteRoleEvent(session, event)
+    if (event.type === 'step/start' || event.type === 'tool/call') {
+      if (event.type === 'step/start') totalSteps += 1
+      else totalToolCalls += 1
+      context.onUsage?.({ steps: totalSteps, toolCalls: totalToolCalls })
+    }
     const data = isObjectLike(event.data) ? event.data : undefined
     if ((event.type === 'tool/call' || event.type === 'tool/ptc-dispatch') && data !== undefined) {
       const callId = String(data.callId || '')

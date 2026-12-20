@@ -181,6 +181,47 @@ test('runTaskInNewSession records per-role wall time from session events', async
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('run limits stop the session tree when aggregate step or tool-call counts exceed the cap', async t => {
+  for (const kind of ['steps', 'toolCalls']) {
+    await t.test(kind, async () => {
+      const root = mkdtempSync(join(tmpdir(), 'dti-run-limit-'))
+      try {
+        const { ctx, emit } = fakeContext()
+        const cancelled = []
+        const drained = []
+        const baseGet = ctx.get
+        ctx.get = key => {
+          if (key === 'agents') return { get: () => ({ cancel: cause => cancelled.push(cause.kind) }) }
+          if (key === 'subagents') return { drainDescendants: async agents => { drained.push(agents.length) } }
+          if (key !== 'sessionController') return baseGet(key)
+          const service = baseGet(key)
+          return {
+            ...service,
+            prompt: async (request, signal) => {
+              signal.throwIfAborted()
+              const session = { id: 'session-1', header: { agentPreset: 'dsh-dti-intel' } }
+              const type = kind === 'steps' ? 'step/start' : 'tool/call'
+              emit(session, { type, time: 1000, data: { callId: 'c1', name: 'test' } })
+              emit(session, { type, time: 2000, data: { callId: 'c2', name: 'test' } })
+              signal.throwIfAborted()
+              return { accepted: true }
+            },
+          }
+        }
+        const limits = { runTimeoutMinutes: 60, idleTimeoutMinutes: 5, maxSteps: 1, maxToolCalls: 1 }
+        const record = await runTaskInNewSession(ctx, {
+          id: 'limit-' + kind, title: '限额任务', instruction: 'x', category: 'daily',
+          workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' }, effectiveLimits: limits,
+        }, { runRoot: memoryRunTable(), trigger: 'manual' })
+        assert.equal(record.status, 'failed')
+        assert.ok(record.errors.some(error => error.code === (kind === 'steps' ? 'RUN_STEP_LIMIT' : 'RUN_TOOL_CALL_LIMIT')))
+        assert.deepEqual(cancelled, ['limit'])
+        assert.deepEqual(drained, [1])
+      } finally { rmSync(root, { recursive: true, force: true }) }
+    })
+  }
+})
+
 test('runTaskInNewSession settles a user-cancelled turn as canceled, never succeeded', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-session-cancel-'))
   try {

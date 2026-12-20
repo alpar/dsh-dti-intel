@@ -83,6 +83,22 @@ function boardFixture() {
   return { dir, runs }
 }
 
+test('/health reports host capability status without exposing service contents', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-health-capabilities-'))
+  try {
+    const capabilities = {
+      profile: 'dti-web', ok: false,
+      required: { storageDomain: true, sessionController: false },
+      optional: { subagents: true },
+    }
+    const handler = createPageHandler({ workspaceRoot: dir, getHostCapabilities: () => capabilities })
+    const response = await call(handler, 'GET', '/dti-page/health')
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.body.host, capabilities)
+    assert.equal(response.body.reportCount, 0)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('dispatcher returns 404 for unknown routes and 405 for unsupported methods', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {

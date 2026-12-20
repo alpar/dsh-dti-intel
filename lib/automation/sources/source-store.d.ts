@@ -46,7 +46,7 @@ export interface SourceStore {
         changed: boolean;
     }>;
     recordObservation(delta: ObservationDelta): Promise<SourceObservationRecord>;
-    listObservations(): SourceObservationRecord[];
+    listObservations(sourceId?: string): SourceObservationRecord[];
     listStateLog(sourceId: string, limit?: number): SourceStateLogRecord[];
     importLegacyRun(input: {
         runId: string;

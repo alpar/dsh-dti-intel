@@ -29,6 +29,7 @@ import { markAutomationSession, unmarkAutomationSession } from './automation-ses
 import { scriptRuntimeFacts } from './script-fingerprint.js'
 import { markDispatchPhase, notConfigured, upstream } from '../errors.js'
 import { normalizeSessionId, roleMetricsOf, subscribeRunEvents, warnTerminalWriteFailed, type RoleSessionAccumulator } from './run-observability.js'
+import { stopSessionTree } from './session-tree.js'
 import {
   appendError,
   sendOverrunNudge,
@@ -134,6 +135,8 @@ interface RunContext {
   readonly limitBlocks: readonly unknown[]
   readonly runTimeoutMinutes: number
   readonly watchdog: RunWatchdog
+  readonly maxSteps: number
+  readonly maxToolCalls: number
   // ── mutable, written by whichever phase owns it ──
   sessionId: string
   failure: string
@@ -152,6 +155,8 @@ interface RunContext {
   readonly toolCalls: Map<string, string>
   readonly trackedSessionIds: Set<string>
   readonly roleSessions: Map<string, RoleSessionAccumulator>
+  limitStopPromise: Promise<void> | undefined
+  wakeOnAbort: () => void
 }
 
 /**
@@ -249,6 +254,8 @@ async function prepareRun(
   let wakeOnAbort: () => void = () => {}
   const aborted = new Promise<void>(resolve => { wakeOnAbort = resolve })
   const runTimeoutMinutes = minutesFromLimits(limitBlocks, 'runTimeoutMinutes', 60)
+  const maxSteps = minutesFromLimits(limitBlocks, 'maxSteps', 300)
+  const maxToolCalls = minutesFromLimits(limitBlocks, 'maxToolCalls', 1200)
   // Assigned a few lines below; the watchdog's callback runs only after the run
   // is under way, so reading it lazily through the closure is safe and keeps one
   // source of truth for the nudge target instead of a shadowed local.
@@ -293,6 +300,8 @@ async function prepareRun(
     limitBlocks,
     runTimeoutMinutes,
     watchdog,
+    maxSteps,
+    maxToolCalls,
     sessionId: '',
     failure: '',
     forcedStatus: '',
@@ -306,6 +315,8 @@ async function prepareRun(
     toolCalls: new Map(),
     trackedSessionIds: new Set(),
     roleSessions: new Map(),
+    limitStopPromise: undefined,
+    wakeOnAbort,
     }
     return context
   } catch (error) {
@@ -405,7 +416,29 @@ async function superviseRun(context: RunContext): Promise<void> {
     context.trackedSessionIds.add(normalizeSessionId(context.sessionId))
     // Make the unattended guard treat this session (and its children) as a run.
     markAutomationSession(context.sessionId)
-    context.stopSessionEvents = subscribeRunEvents(context)
+    context.stopSessionEvents = subscribeRunEvents({
+      ...context,
+      onUsage: usage => {
+        if (context.forcedStatus !== '') return
+        const exceeded = usage.steps > context.maxSteps
+          ? { kind: 'step', count: usage.steps, limit: context.maxSteps }
+          : usage.toolCalls > context.maxToolCalls
+            ? { kind: 'tool_call', count: usage.toolCalls, limit: context.maxToolCalls }
+            : undefined
+        if (exceeded === undefined) return
+        const code = exceeded.kind === 'step' ? 'RUN_STEP_LIMIT' : 'RUN_TOOL_CALL_LIMIT'
+        context.failure = `运行${exceeded.kind === 'step' ? '步骤' : '工具调用'}数超过上限（${exceeded.count}/${exceeded.limit}）`
+        context.forcedStatus = 'failed'
+        addError(context, context.failure, code)
+        try { context.lifetime.abort(new Error(code)) } catch { /* already aborted */ }
+        context.wakeOnAbort()
+        context.limitStopPromise = stopSessionTree(ctx, context.sessionId, context.agent, 'limit')
+          .then(stopped => {
+            if (!stopped) addError(context, '宿主未提供可取消的运行 session，无法确认子 Agent 已停止', 'RUN_LIMIT_CANCEL_UNAVAILABLE', 'warn')
+          })
+          .catch(error => addError(context, '停止超限运行失败：' + messageOf(error), 'RUN_LIMIT_CANCEL_FAILED', 'warn'))
+      },
+    })
     // Publish the live phase before the prompt. The page dedupes by runId and
     // keeps the last row, so this enables live polling and the cancel action;
     // the terminal record appended below replaces it in the view.
@@ -460,8 +493,9 @@ async function superviseRun(context: RunContext): Promise<void> {
         armIdle: () => context.watchdog.armIdle(),
       })
       await Promise.race([(agent.whenIdle as () => Promise<unknown>)(), context.aborted])
+      if (context.limitStopPromise !== undefined) await context.limitStopPromise
       const subagents = serviceOf(ctx, 'subagents')
-      if (isObjectLike(subagents) && typeof subagents.waitForTreeWork === 'function') {
+      if (context.forcedStatus === '' && isObjectLike(subagents) && typeof subagents.waitForTreeWork === 'function') {
         // Keep the receiver: waitForTreeWork reads `this.manager`; a detached
         // function call throws "Cannot read properties of undefined
         // (reading 'manager')" even though the service is healthy.
@@ -484,8 +518,10 @@ async function superviseRun(context: RunContext): Promise<void> {
       for (const id of context.trackedSessionIds) unmarkAutomationSession(id)
     }
   } catch (error) {
-    context.failure = messageOf(error)
-    addError(context, context.failure, codeOf(error))
+    if (context.forcedStatus === '') {
+      context.failure = messageOf(error)
+      addError(context, context.failure, codeOf(error))
+    }
   } finally {
     context.watchdog.clear()
   }
