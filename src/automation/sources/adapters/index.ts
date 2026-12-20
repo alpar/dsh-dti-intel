@@ -61,6 +61,28 @@ function objectOf(v: unknown): Record<string, unknown> | undefined {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : undefined
 }
 
+const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
+function decodeHtmlEntities(s: string): string {
+  return s
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+}
+
+/** Strip script/style/tags and collapse whitespace: a compact text view of an HTML page. */
+function htmlToText(html: string): string {
+  return decodeHtmlEntities(html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 async function fetchRss(def: SourceDef, url: string, input: SourceCallInput, deps: AdapterDeps, source: string, lang?: string): Promise<SourceAdapterResult> {
   const got = await fetchText(url, { allowedHosts: def.allowedHosts, signal: undefined }, {
     ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
@@ -272,6 +294,93 @@ export function createSourceAdapters(deps: AdapterDeps = {}): SourceAdapter {
           })
         }
         return finish({ ok: true, items: withinWindow(items, input.since, input.until).slice(0, limit), ms: 0 })
+      }
+      if (def.id === 'sogou') {
+        const q = String(input.query ?? '').trim()
+        if (q.length === 0) return fail('invalid_args', 'sogou requires query')
+        const url = 'https://www.sogou.com/web?query=' + encodeURIComponent(q)
+        const got = await fetchText(url, { allowedHosts: def.allowedHosts, headers: { 'user-agent': BROWSER_UA } }, {
+          ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+          ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
+          ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+        })
+        if (!got.ok) return finish({ ok: false, error: { kind: got.kind, message: got.message } })
+        if (/验证码|antispider|访问过于频繁/.test(got.text.slice(0, 4000))) return fail('blocked', 'sogou returned a captcha page')
+        const chunks = got.text.split(/(?=<div[^>]*class="[^"]*vrwrap)/i).slice(1)
+        const items: SourceItem[] = []
+        const seen = new Set<string>()
+        for (const chunk of chunks) {
+          const blockHead = chunk.slice(0, chunk.indexOf('>') + 1)
+          if (/ad_result|广告/.test(blockHead)) continue
+          const h3 = /<h3[^>]*>([\s\S]*?)<\/h3>/i.exec(chunk)
+          const holder = h3 === null ? chunk : h3[1]
+          const anchor = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(holder)
+          if (anchor === null) continue
+          const title = htmlToText(anchor[2])
+          if (title.length === 0) continue
+          let link: string
+          try { link = new URL(anchor[1].replace(/&amp;/g, '&'), 'https://www.sogou.com/').toString() } catch { continue }
+          if (seen.has(link)) continue
+          seen.add(link)
+          items.push({ title, url: link, source: 'sogou', lang: 'zh' })
+          if (items.length >= limit) break
+        }
+        if (items.length === 0) return fail('bad_response', 'sogou returned no parseable results')
+        return finish({ ok: true, items, ms: 0 })
+      }
+      if (def.id === 'toutiao') {
+        const q = String(input.query ?? '').trim()
+        if (q.length === 0) return fail('invalid_args', 'toutiao requires query')
+        const url = 'https://so.toutiao.com/search?keyword=' + encodeURIComponent(q)
+        const got = await fetchText(url, { allowedHosts: def.allowedHosts, headers: { 'user-agent': BROWSER_UA }, maxChars: 4_000_000 }, {
+          ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+          ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
+          ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+        })
+        if (!got.ok) return finish({ ok: false, error: { kind: got.kind, message: got.message } })
+        const items: SourceItem[] = []
+        const seen = new Set<string>()
+        const re = /cr-params="([^"]*)"/g
+        let m: RegExpExecArray | null
+        while ((m = re.exec(got.text)) !== null) {
+          let parsed: unknown
+          try { parsed = JSON.parse(decodeHtmlEntities(m[1])) } catch { continue }
+          const obj = objectOf(parsed)
+          if (obj === undefined) continue
+          if (String(obj.cell_type) === '26' || Number(obj.vendor) === 1) continue // video card: article URL would not resolve
+          const gid = typeof obj.gid === 'string' ? obj.gid : String(obj.gid ?? '')
+          const title = htmlToText(typeof obj.title === 'string' ? obj.title : '')
+          if (gid.length === 0 || title.length === 0 || seen.has(gid)) continue
+          seen.add(gid)
+          items.push({ title, url: 'https://www.toutiao.com/article/' + encodeURIComponent(gid) + '/', source: 'toutiao', lang: 'zh' })
+          if (items.length >= limit) break
+        }
+        if (items.length === 0) return fail('bad_response', 'toutiao returned no parseable results')
+        return finish({ ok: true, items, ms: 0 })
+      }
+      if (def.id === 'webfetch') {
+        const target = String(input.url ?? '').trim()
+        if (target.length === 0) return fail('invalid_args', 'webfetch requires url')
+        const got = await fetchText(target, { allowedHosts: def.allowedHosts }, {
+          ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+          ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
+          ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
+        })
+        if (!got.ok) return finish({ ok: false, error: { kind: got.kind, message: got.message } })
+        const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(got.text)
+        const text = htmlToText(got.text)
+        const title = titleMatch === null ? '' : htmlToText(titleMatch[1])
+        return finish({
+          ok: true,
+          items: [{
+            title: title.length > 0 ? title.slice(0, 200) : got.url,
+            url: got.url,
+            source: 'webfetch',
+            summary: text.slice(0, 3000),
+            lang: /[\u4e00-\u9fff]/.test(text) ? 'zh' : 'en',
+          }],
+          ms: 0,
+        })
       }
       return fail('config', 'adapter not implemented for source: ' + def.id)
     } catch (error) {

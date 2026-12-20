@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { fetchText, hostAllowed, isPrivateAddress } from '../lib/automation/sources/adapters/http.js'
 import { parseRssItems, parseAtomEntries } from '../lib/automation/sources/adapters/feed.js'
 import { createSourceAdapters } from '../lib/automation/sources/adapters/index.js'
+import { createSourceProber } from '../lib/automation/sources/source-probe.js'
 import { sourceById } from '../lib/automation/sources/registry.js'
 
 const PUBLIC_IP = ['93.184.216.34']
@@ -141,7 +142,7 @@ test('GitHub adapter sends the token header and maps search repositories to Sour
 
 test('unimplemented adapters return config error; the preset no longer mounts tool-web', async () => {
   const a = createSourceAdapters({ fetchImpl: async () => resp(''), lookupHost })
-  const res = await a(sourceById('toutiao'), { source: 'toutiao', action: 'search', query: 'AI' }, {})
+  const res = await a(sourceById('weibo'), { source: 'weibo', action: 'search', query: 'AI' }, {})
   assert.equal(res.ok, false)
   assert.equal(res.error.kind, 'config')
 
@@ -200,4 +201,69 @@ test('bilibili adapter primes buvid3 cookie from homepage, calls search API and 
   const bad = await blocked(sourceById('bilibili'), { source: 'bilibili', action: 'search', query: 'AI' }, {})
   assert.equal(bad.ok, false)
   assert.equal(bad.error.kind, 'blocked')
+})
+
+test('sogou adapter parses vrwrap results, skips ads, and reports captcha as blocked', async () => {
+  const html = '<html><body>'
+    + '<div class="vrwrap" id="s1"><h3 class="vr-title"><a href="/link?url=abc">新闻 <em>AI</em></a></h3></div>'
+    + '<div class="vrwrap ad_result"><h3 class="vr-title"><a href="https://ad.example/">广告</a></h3></div>'
+    + '<div class="vrwrap"><h3 class="vr-title"><a href="https://mp.weixin.qq.com/s/xyz">微信文章</a></h3></div>'
+    + '</body></html>'
+  const m = mock(() => resp(html))
+  const a = createSourceAdapters({ fetchImpl: m.fetchImpl, lookupHost })
+  const got = await a(sourceById('sogou'), { source: 'sogou', action: 'search', query: 'AI', limit: 5 }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 2)
+  assert.equal(got.items[0].title, '新闻 AI')
+  assert.equal(got.items[0].url, 'https://www.sogou.com/link?url=abc')
+  assert.equal(got.items[1].url, 'https://mp.weixin.qq.com/s/xyz')
+  assert.ok(m.calls[0].url.includes('sogou.com/web?query=AI'))
+  assert.ok(String(m.calls[0].init.headers['user-agent']).includes('Chrome'))
+  const cap = createSourceAdapters({ fetchImpl: async () => resp('<html><title>验证码</title></html>'), lookupHost })
+  const b = await cap(sourceById('sogou'), { source: 'sogou', action: 'search', query: 'AI' }, {})
+  assert.equal(b.ok, false)
+  assert.equal(b.error.kind, 'blocked')
+})
+
+test('toutiao adapter builds article urls from cr-params and skips video cards', async () => {
+  const cp = obj => 'cr-params="' + JSON.stringify(obj).replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '"'
+  const html = '<html><body>'
+    + '<div ' + cp({ gid: '7720245128112734746', title: '<em>AI</em> 新进展', vendor: 0, cell_type: 'undefined' }) + '></div>'
+    + '<div ' + cp({ gid: '148244454', title: 'AI -视频', vendor: 1, cell_type: '26' }) + '></div>'
+    + '<div ' + cp({ gid: '7720245128112734746', title: 'duplicate', vendor: 0 }) + '></div>'
+    + '</body></html>'
+  const m = mock(() => resp(html))
+  const a = createSourceAdapters({ fetchImpl: m.fetchImpl, lookupHost })
+  const got = await a(sourceById('toutiao'), { source: 'toutiao', action: 'search', query: 'AI', limit: 5 }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 1)
+  assert.equal(got.items[0].title, 'AI 新进展')
+  assert.equal(got.items[0].url, 'https://www.toutiao.com/article/7720245128112734746/')
+})
+
+test('webfetch adapter fetches a url and returns its title and text; wildcard host allows a public host', async () => {
+  const html = '<html><head><title>Example page</title><style>p{}</style></head><body><script>secret()</script><p>Hello <b>world</b></p></body></html>'
+  const m = mock(() => resp(html))
+  const a = createSourceAdapters({ fetchImpl: m.fetchImpl, lookupHost })
+  const got = await a(sourceById('webfetch'), { source: 'webfetch', action: 'fetch', url: 'https://news.example.com/a' }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items[0].title, 'Example page')
+  assert.ok(got.items[0].summary.includes('Hello world'))
+  assert.equal(got.items[0].summary.includes('secret'), false)
+  assert.equal(got.items[0].url, 'https://news.example.com/a')
+  assert.equal(hostAllowed('any.example.com', ['*']), true)
+  const noUrl = await a(sourceById('webfetch'), { source: 'webfetch', action: 'fetch' }, {})
+  assert.equal(noUrl.ok, false)
+  assert.equal(noUrl.error.kind, 'invalid_args')
+})
+
+test('source prober passes a fetch source probe url to the adapter', async () => {
+  const seen = []
+  const prober = createSourceProber(async (def, input) => { seen.push({ id: def.id, input }); return { ok: true, items: [{ title: 't', url: 'https://example.com/' }], ms: 1 } })
+  const res = await prober(sourceById('webfetch'))
+  assert.equal(res.ok, true)
+  assert.equal(seen[0].input.action, 'fetch')
+  assert.equal(seen[0].input.url, 'https://example.com/')
+  await prober(sourceById('sogou'))
+  assert.equal(seen[1].input.query, 'AI')
 })
