@@ -153,6 +153,27 @@ test('state: degraded needs two consecutive ok; skip does not move; expired half
   assert.equal(expired.state, 'fail')
 })
 
+test('state: reducer output validates against the storage-domain schema (nullable halfOpenOwner)', () => {
+  const schema = domainSpec.tables.source_state.valueSchema
+  const expectValid = (label, s) => {
+    const r = schema.safeParse(s)
+    assert.equal(r.success, true, label + ': ' + JSON.stringify(r.error?.issues ?? []).slice(0, 300))
+  }
+  let s = createUnknownSourceState('github', T0)
+  expectValid('initial', s)
+  s = reduceSourceState(s, { type: 'probe', at: T0, ok: false })
+  expectValid('probe-fail', s)
+  s = reduceSourceState(s, { type: 'half-open-start', at: at(FAIL_COOLDOWN_MS) })
+  expectValid('half-open-start', s)
+  s = reduceSourceState(s, { type: 'half-open-result', at: at(FAIL_COOLDOWN_MS + 10), ok: true })
+  expectValid('half-open-ok', s)
+  s = reduceSourceState(s, { type: 'observation', at: at(FAIL_COOLDOWN_MS + 1000), outcome: 'ok', rate: 0.6 })
+  expectValid('observation-ok', s)
+  // The 2026-12-20 outage shape: probe wrote halfOpenOwner:null, and the next
+  // domain open rejected the whole domain (invalid-record) → all pages read 0.
+  expectValid('null owner', { ...createUnknownSourceState('websearch', T0), halfOpenOwner: null })
+})
+
 function memoryDomain() {
   return openMemoryDomain(DOMAIN_NAME, Object.keys(domainSpec.tables))
 }

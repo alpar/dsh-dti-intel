@@ -144,7 +144,7 @@ export const SourceStateRecordSchema = z.looseObject({
   cooldownMs: z.number().min(0).optional(),
   recovering: z.boolean().optional(),
   halfOpenInFlight: z.boolean().optional(),
-  halfOpenOwner: z.string().max(120).optional(),
+  halfOpenOwner: z.string().max(120).nullable().optional(),
   halfOpenLeaseUntil: z.string().max(60).nullable().optional(),
   lastTransition: z.looseObject({ at: z.string(), from: z.string(), to: z.string(), by: z.string(), note: z.string().max(300).optional() }).nullable().optional(),
 })
