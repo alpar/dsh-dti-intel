@@ -7,17 +7,17 @@ description: DTi 新闻情报站采集与验收协议：来源分工、候选字
 
 ## 0. 取数入口（Source Gateway）
 
-- 每轮先调 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。**只用它列出的 source，不要用硬编码渠道。**
-- 唯一取数入口：`dti_source_call({source, action, query?, since?, until?, limit?})`；多主题用 `dti_source_call_batch({calls:[...], concurrency?})`（≤16 条、并发≤4、同源≤2、重复去重）。
-- 不再调用 `web_search` / `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research`——它们已从白名单移除。
+- 每轮先调 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。**gateway 源只用它列出的 source，不要用硬编码渠道。**
+- 综合网页检索直接调用宿主 `web_search` 工具（走宿主 web 服务，不占 gateway 预算，也不写 sourceObservation）。其余源走 gateway：`dti_source_call({source, action, query?, since?, until?, limit?})`；多主题用 `dti_source_call_batch({calls:[...], concurrency?})`（≤16 条、并发≤4、同源≤2、重复去重）。
+- 不要调用 `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research`——它们已从白名单移除（网页正文抓取用 gateway 的 `webfetch` source）。
 - 错误按 `error.kind` 处理：`disabled` / `role_not_granted` / `capability_denied` / `credential_missing` / `budget_exhausted` / `temporarily_blocked` → skip，不重试；`rate_limited` / `timeout` / `network` 可退避 1 次；`auth` / `quota` / `blocked` / `config` → 记 fail 并报告。
 - `source_health` 由 gateway 自动记录 observation，**不要再手写**。`items[]` 是 SourceItem：title、url、source、publishedAt、summary、lang、tier、author、firstPublish*、publishedAtConfidence、uncertainty。
 
 ## 1. 采集分工
 - collector-cn：微信公众号、B站、中文新闻线索（具体 source id 以 `dti_source_state` 返回为准）。
-- collector-en：Google News EN、Bing News RSS、Hacker News、GitHub、Reddit、英文科技媒体。
+- collector-en：Google News EN、Bing News RSS、Hacker News、GitHub、英文科技媒体。
 
-一个来源只能归一个采集角色，禁止重复抓取。Sogou 无直连 adapter，不用它；需要时用 `googlenews` 的 site: 查询代替。
+一个来源只能归一个采集角色，禁止重复抓取。Sogou 可作中文网页检索的备份（可能撞验证码）；主用 `googlenews` 的 site: 查询。
 
 ## 2. 候选字段
 candidate_id、title、url、source、published_at、first_publish_at、first_publish_url、first_publish_evidence、published_at_confidence、lang、snippet、query、fetched_at、source_health、source_tier、uncertainty、event_date、primary_url。
@@ -91,11 +91,10 @@ raw = dup + out_of_window + ineligible + eligible。
 
 | 通道 | 检索方式 | 失败处理 |
 |---|---|---|
-| 综合新闻 | `dti_source_call({source:"websearch", action:"search", query})`，`since`=运行日减一天；同一主题最多 2 次 | 换 `googlenews`；仍无结果记 fail |
-| Sogou 网页 | 无直连 adapter → skip；需要时用 `googlenews` 的 site: 查询 | 不要连续重试 |
+| 综合新闻 | 直接调宿主 `web_search` 工具（query=主题），同一主题最多 2 次 | 换 `googlenews`；仍无结果记 fail |
+| Sogou 网页 | `dti_source_call({source:"sogou", action:"search", query})`，可能撞验证码 → blocked | blocked 时换 `googlenews` 的 site: 查询，不要连续重试 |
 | 微信公众号 | `dti_source_call({source:"wechat", action:"search", query})`（Google News RSS site:mp.weixin.qq.com） | 无返回记 fail；不要把「微信未成条」写成线索缺口 |
 | 今日头条 | `dti_source_call({source:"toutiao", action:"search"})` | 只回旧文时记 skip 并注明首条日期 |
-| 微博 | 未授权时记 skip | 不把社媒链接升级为候选 |
 | B 站 | `dti_source_call({source:"bilibili", action:"search", query})`，只取有明确发布日期且在窗口内的视频 | 全是通识/教程类无日期视频 → skip；不当成事件缺口 |
 
 中文源 24 小时内无独立发布时，按第 5 节把窗口放宽到 48 至 72 小时，再判断是否真空窗。

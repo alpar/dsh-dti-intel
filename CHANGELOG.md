@@ -26,7 +26,7 @@
 
 **移除 reddit、weibo 两个数据源。** 数据源从 13 个定为 11 个：reddit 查询被 422 限流，微博无直连引擎且未授权。`probe-all` 的 skipped 改为基于 `listSources()` 统计，storage 中遗留的两条 source_settings 不再影响计数；11 个源全部有 probe。
 
-**综合检索（websearch）本地化实现。** `websearch` adapter 接入：优先调用宿主 `ctx.web.search()`（desktop 的 searchProvider 是 deepseek-search-api），失败时直连 AnySearch（POST api.anysearch.com/v1/search，可选 Bearer）与 Tavily（POST api.tavily.com/search）；仍失败就返回各 provider 的失败原因。`fetchText` 增加 POST/body 支持，websearch allowedHosts 增加 api.anysearch.com、api.tavily.com。隔离 QA 宿主实测 probe 通过（返回 1 条）。
+**综合检索改回宿主 web_search 工具直调。** 上一版的 `websearch` gateway source 撤回（数据源 11 → 10，全部保留 probe）：综合网页检索现在由子智能体直接调用宿主的 `web_search` 工具，不再经 `dti_source_state` / `dti_source_call`。三个取数角色预设重新挂 `@deepseek-ai/dsh-tool-web`（search:true、fetch:false，抓正文仍用 gateway 的 `webfetch` source），`web_search` 加回 ROLE_TOOL_ALLOW。WebFetch 的 POST/body 扩展、hostSearch 接线与 websearch adapter 一并移除。
 
 ## [1.10.0] - 2026-12-19
 

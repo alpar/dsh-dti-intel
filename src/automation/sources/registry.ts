@@ -14,15 +14,6 @@ const RETRIEVAL_ROLES: readonly string[] = [CN, EN, VERIFIER]
 const COLLECTOR_ROLES: readonly string[] = [CN, EN]
 const sources: SourceDef[] = [
   {
-    id: 'websearch', name: '综合检索', kind: 'search',
-    description: '综合检索：宿主 web_search → AnySearch → Tavily 依次尝试（依次降级）。',
-    need: 'retrieval', actions: ['search'], adapter: { kind: 'search', ref: 'websearch' },
-    credentials: ['ANYSEARCH_API_KEY', 'TAVILY_API_KEY', 'EXA_API_KEY'],
-    probe: { label: '综合检索固定查询' },
-    aliases: ['^综合检索', '^综合中文网页检索', '^advanced_search', '^web_search'],
-    defaultRoles: RETRIEVAL_ROLES, grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['api.anysearch.com', 'api.tavily.com'],
-  },
-  {
     id: 'googlenews', name: 'Google News EN', kind: 'news',
     description: 'Google News RSS；英文首发与主流媒体。',
     need: 'retrieval', actions: ['search'], adapter: { kind: 'rss', ref: 'news.google.com/rss/search' },

@@ -15,12 +15,16 @@ function blockFor(text, id) {
   return next < 0 ? text.slice(start) : text.slice(start, next)
 }
 
-test('no preset mounts dsh-tool-web any more (gateway replaced old web tools)', async () => {
+test('retrieval presets mount dsh-tool-web (web_search only); the other roles do not', async () => {
   const text = await readFile(PATCH, 'utf8')
-  const ids = ['dti-collector-cn','dti-collector-en','dti-verifier','dti-analyst','dti-daily-writer','dti-research-writer']
-  for (const id of ids) {
+  for (const id of ['dti-collector-cn','dti-collector-en','dti-verifier']) {
     const block = blockFor(text, id)
-    assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-web'"), false, id + ' must not mount dsh-tool-web')
+    assert.equal(block.includes("name: '@deepseek-ai/dsh-tool-web'"), true, id + ' must mount dsh-tool-web for host web_search')
+    assert.ok(/search: true/.test(block), id + ' enables web_search')
+    assert.ok(/fetch: false/.test(block), id + ' leaves web_fetch to the gateway webfetch source')
+  }
+  for (const id of ['dti-analyst','dti-daily-writer','dti-research-writer','dti-painter']) {
+    assert.equal(blockFor(text, id).includes("name: '@deepseek-ai/dsh-tool-web'"), false, id + ' must not mount dsh-tool-web')
   }
 })
 

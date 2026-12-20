@@ -20,9 +20,6 @@ export interface FetchTextDeps {
 export interface FetchTextOptions {
   allowedHosts: readonly string[]
   headers?: Record<string, string>
-  /** Defaults to GET. POST is for JSON search APIs (websearch). */
-  method?: 'GET' | 'POST'
-  body?: string
   signal?: AbortSignal
   timeoutMs?: number
   maxChars?: number
@@ -113,13 +110,7 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
     options.signal?.addEventListener('abort', onAbort, { once: true })
     let response: Response
     try {
-      response = await fetchImpl(url.toString(), {
-        method: options.method ?? 'GET',
-        redirect: 'manual',
-        headers: options.headers,
-        ...(options.body === undefined ? {} : { body: options.body }),
-        signal: controller.signal,
-      })
+      response = await fetchImpl(url.toString(), { method: 'GET', redirect: 'manual', headers: options.headers, signal: controller.signal })
     } catch (error) {
       clearTimeout(timer)
       options.signal?.removeEventListener('abort', onAbort)

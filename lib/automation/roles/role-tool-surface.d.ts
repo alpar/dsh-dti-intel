@@ -23,8 +23,10 @@
  */
 import { type DtiRolePresetId, type GuardContextLike } from './role-guard.js';
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
-/** Retrieval capability is the Source Gateway trio only (Phase 3 switch: old tools removed). */
+/** Retrieval capability is the Source Gateway trio. */
 export declare const SOURCE_GATEWAY_TOOLS: readonly ["dti_source_state", "dti_source_call", "dti_source_call_batch"];
+/** Host web search (dsh-tool-web) is given directly to retrieval roles, not via the gateway. */
+export declare const HOST_WEB_TOOLS: readonly ["web_search"];
 /**
  * Intended surface per role, derived from each persona's DUTIES section:
  *   - collectors gather candidates from both language pools;
