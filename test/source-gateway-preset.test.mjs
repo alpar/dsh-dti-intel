@@ -62,13 +62,19 @@ test('the preset gateway entry registers the trio and reads the shared source st
   }
   applySourceGateway(ctx)
   assert.deepEqual([...registered.keys()].sort(), ['dti_source_call', 'dti_source_call_batch', 'dti_source_state'])
-  assert.deepEqual(warnings, [])
+  assert.equal(warnings.some(message => message.includes('dti-source-gateway')), false,
+    'the entry must not report a registration failure')
 
-  // The entry opens the shared domain asynchronously and seeds on the same tick;
-  // gateway.state() awaits ensureSeeded, so wait for that open to settle first.
-  await new Promise(resolve => setTimeout(resolve, 25))
+  // The entry opens the shared domain asynchronously (runMigrations also logs
+  // warnings on a fresh CI machine, so warnings cannot be asserted empty).
+  // Poll gateway.state until the open settles instead of sleeping a fixed time.
   const agent = { ctx: {}, session: { id: 'gw-preset-sess', header: { cwd: '/tmp/ws/runs/run-preset-1' } } }
-  const view = await registered.get('dti_source_state').execute({}, { agent })
+  let view
+  for (let attempt = 0; attempt < 200 && view === undefined; attempt += 1) {
+    try { view = await registered.get('dti_source_state').execute({}, { agent }) }
+    catch { await new Promise(resolve => setTimeout(resolve, 5)) }
+  }
+  assert.ok(view, 'gateway state must resolve once the shared domain has opened')
   assert.equal(view.role, 'dti-collector-en')
   assert.ok(view.blocked.some(x => x.id === 'github' && x.reason === 'disabled'))
 
