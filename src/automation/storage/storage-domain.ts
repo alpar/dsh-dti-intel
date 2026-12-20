@@ -80,6 +80,84 @@ export const ReportRecordSchema = z.looseObject({
   file: z.string().min(1).max(400),
 })
 
+// ── Source tool system (Phase 1). All records are optional-tolerant on read,
+// like the task/run rows: a newer build's extra fields must survive a write.
+
+/** Per-source settings: enabled is user intent; roles is always a subset of grantableRoles. */
+export const SourceSettingsRecordSchema = z.looseObject({
+  sourceId: z.string().min(1).max(120).optional(),
+  enabled: z.boolean().optional(),
+  roles: z.array(z.string().max(120)).optional(),
+  budget: z.number().int().min(1).max(20).optional(),
+  updatedAt: z.string().max(60).optional(),
+})
+
+/** Revision / migration bookkeeping. One row, key "main". */
+export const SourceMetaRecordSchema = z.looseObject({
+  revision: z.number().int().min(0).optional(),
+  legacyImportedRunIds: z.array(z.string().max(200)).optional(),
+  updatedAt: z.string().max(60).optional(),
+})
+
+export const ProbeResultSchema = z.looseObject({
+  at: z.string().max(60).optional(),
+  ok: z.boolean().optional(),
+  ms: z.number().min(0).optional(),
+  detail: z.string().max(400).optional(),
+  kind: z.string().max(60).optional(),
+})
+
+/** Last probe + a bounded log, one row per source. Probe never feeds successRate. */
+export const SourceProbeRecordSchema = z.looseObject({
+  sourceId: z.string().max(120).optional(),
+  last: ProbeResultSchema.nullable().optional(),
+  log: z.array(ProbeResultSchema).optional(),
+})
+
+/** One aggregated observation bucket per run/source/role/settings revision. */
+export const SourceObservationRecordSchema = z.looseObject({
+  runId: z.string().min(1).max(200).optional(),
+  sourceId: z.string().min(1).max(120).optional(),
+  role: z.string().max(120).optional(),
+  settingsRevision: z.number().int().min(0).optional(),
+  at: z.string().max(60).optional(),
+  ok: z.number().int().min(0).optional(),
+  fail: z.number().int().min(0).optional(),
+  skip: z.number().int().min(0).optional(),
+  partial: z.number().int().min(0).optional(),
+  count: z.number().int().min(0).optional(),
+  calls: z.number().int().min(0).optional(),
+  msTotal: z.number().min(0).optional(),
+  errorKinds: z.record(z.string(), z.number().int().min(0)).optional(),
+  lastError: z.looseObject({ kind: z.string(), message: z.string().max(400), at: z.string().max(60) }).optional(),
+  origin: z.string().max(30).optional(),
+})
+
+/** Durable health state; recovering / half-open occupancy survive a restart. */
+export const SourceStateRecordSchema = z.looseObject({
+  sourceId: z.string().min(1).max(120).optional(),
+  state: z.string().max(20).optional(),
+  since: z.string().max(60).optional(),
+  consecutiveOk: z.number().int().min(0).optional(),
+  failStreak: z.number().int().min(0).optional(),
+  cooldownUntil: z.string().max(60).nullable().optional(),
+  cooldownMs: z.number().min(0).optional(),
+  recovering: z.boolean().optional(),
+  halfOpenInFlight: z.boolean().optional(),
+  halfOpenOwner: z.string().max(120).optional(),
+  halfOpenLeaseUntil: z.string().max(60).nullable().optional(),
+  lastTransition: z.looseObject({ at: z.string(), from: z.string(), to: z.string(), by: z.string(), note: z.string().max(300).optional() }).nullable().optional(),
+})
+
+export const SourceStateLogRecordSchema = z.looseObject({
+  sourceId: z.string().min(1).max(120).optional(),
+  at: z.string().max(60).optional(),
+  from: z.string().max(20).optional(),
+  to: z.string().max(20).optional(),
+  by: z.string().max(30).optional(),
+  note: z.string().max(300).optional(),
+})
+
 /** Domain declaration: the tables this plugin owns. */
 export const domainSpec = {
   name: DOMAIN_NAME,
@@ -94,5 +172,12 @@ export const domainSpec = {
     scheduler: { valueSchema: SchedulerStateSchema },
     /** Report index, keyed by report key; the body stays in its workspace. */
     reports: { valueSchema: ReportRecordSchema },
+    /** Source tool-system tables (additive; DOMAIN_VERSION stays 1). */
+    sourceSettings: { valueSchema: SourceSettingsRecordSchema },
+    sourceMeta: { valueSchema: SourceMetaRecordSchema },
+    sourceProbes: { valueSchema: SourceProbeRecordSchema },
+    sourceObservations: { valueSchema: SourceObservationRecordSchema },
+    sourceState: { valueSchema: SourceStateRecordSchema },
+    sourceStateLog: { valueSchema: SourceStateLogRecordSchema },
   },
 } as const

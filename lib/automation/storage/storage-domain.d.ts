@@ -71,6 +71,96 @@ export declare const ReportRecordSchema: z.ZodObject<{
     workspacePath: z.ZodString;
     file: z.ZodString;
 }, z.core.$loose>;
+/** Per-source settings: enabled is user intent; roles is always a subset of grantableRoles. */
+export declare const SourceSettingsRecordSchema: z.ZodObject<{
+    sourceId: z.ZodOptional<z.ZodString>;
+    enabled: z.ZodOptional<z.ZodBoolean>;
+    roles: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    budget: z.ZodOptional<z.ZodNumber>;
+    updatedAt: z.ZodOptional<z.ZodString>;
+}, z.core.$loose>;
+/** Revision / migration bookkeeping. One row, key "main". */
+export declare const SourceMetaRecordSchema: z.ZodObject<{
+    revision: z.ZodOptional<z.ZodNumber>;
+    legacyImportedRunIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    updatedAt: z.ZodOptional<z.ZodString>;
+}, z.core.$loose>;
+export declare const ProbeResultSchema: z.ZodObject<{
+    at: z.ZodOptional<z.ZodString>;
+    ok: z.ZodOptional<z.ZodBoolean>;
+    ms: z.ZodOptional<z.ZodNumber>;
+    detail: z.ZodOptional<z.ZodString>;
+    kind: z.ZodOptional<z.ZodString>;
+}, z.core.$loose>;
+/** Last probe + a bounded log, one row per source. Probe never feeds successRate. */
+export declare const SourceProbeRecordSchema: z.ZodObject<{
+    sourceId: z.ZodOptional<z.ZodString>;
+    last: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        at: z.ZodOptional<z.ZodString>;
+        ok: z.ZodOptional<z.ZodBoolean>;
+        ms: z.ZodOptional<z.ZodNumber>;
+        detail: z.ZodOptional<z.ZodString>;
+        kind: z.ZodOptional<z.ZodString>;
+    }, z.core.$loose>>>;
+    log: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        at: z.ZodOptional<z.ZodString>;
+        ok: z.ZodOptional<z.ZodBoolean>;
+        ms: z.ZodOptional<z.ZodNumber>;
+        detail: z.ZodOptional<z.ZodString>;
+        kind: z.ZodOptional<z.ZodString>;
+    }, z.core.$loose>>>;
+}, z.core.$loose>;
+/** One aggregated observation bucket per run/source/role/settings revision. */
+export declare const SourceObservationRecordSchema: z.ZodObject<{
+    runId: z.ZodOptional<z.ZodString>;
+    sourceId: z.ZodOptional<z.ZodString>;
+    role: z.ZodOptional<z.ZodString>;
+    settingsRevision: z.ZodOptional<z.ZodNumber>;
+    at: z.ZodOptional<z.ZodString>;
+    ok: z.ZodOptional<z.ZodNumber>;
+    fail: z.ZodOptional<z.ZodNumber>;
+    skip: z.ZodOptional<z.ZodNumber>;
+    partial: z.ZodOptional<z.ZodNumber>;
+    count: z.ZodOptional<z.ZodNumber>;
+    calls: z.ZodOptional<z.ZodNumber>;
+    msTotal: z.ZodOptional<z.ZodNumber>;
+    errorKinds: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+    lastError: z.ZodOptional<z.ZodObject<{
+        kind: z.ZodString;
+        message: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$loose>>;
+    origin: z.ZodOptional<z.ZodString>;
+}, z.core.$loose>;
+/** Durable health state; recovering / half-open occupancy survive a restart. */
+export declare const SourceStateRecordSchema: z.ZodObject<{
+    sourceId: z.ZodOptional<z.ZodString>;
+    state: z.ZodOptional<z.ZodString>;
+    since: z.ZodOptional<z.ZodString>;
+    consecutiveOk: z.ZodOptional<z.ZodNumber>;
+    failStreak: z.ZodOptional<z.ZodNumber>;
+    cooldownUntil: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    cooldownMs: z.ZodOptional<z.ZodNumber>;
+    recovering: z.ZodOptional<z.ZodBoolean>;
+    halfOpenInFlight: z.ZodOptional<z.ZodBoolean>;
+    halfOpenOwner: z.ZodOptional<z.ZodString>;
+    halfOpenLeaseUntil: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    lastTransition: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        at: z.ZodString;
+        from: z.ZodString;
+        to: z.ZodString;
+        by: z.ZodString;
+        note: z.ZodOptional<z.ZodString>;
+    }, z.core.$loose>>>;
+}, z.core.$loose>;
+export declare const SourceStateLogRecordSchema: z.ZodObject<{
+    sourceId: z.ZodOptional<z.ZodString>;
+    at: z.ZodOptional<z.ZodString>;
+    from: z.ZodOptional<z.ZodString>;
+    to: z.ZodOptional<z.ZodString>;
+    by: z.ZodOptional<z.ZodString>;
+    note: z.ZodOptional<z.ZodString>;
+}, z.core.$loose>;
 /** Domain declaration: the tables this plugin owns. */
 export declare const domainSpec: {
     readonly name: "dti_automation";
@@ -112,6 +202,97 @@ export declare const domainSpec: {
                 bytes: z.ZodOptional<z.ZodNumber>;
                 workspacePath: z.ZodString;
                 file: z.ZodString;
+            }, z.core.$loose>;
+        };
+        /** Source tool-system tables (additive; DOMAIN_VERSION stays 1). */
+        readonly sourceSettings: {
+            readonly valueSchema: z.ZodObject<{
+                sourceId: z.ZodOptional<z.ZodString>;
+                enabled: z.ZodOptional<z.ZodBoolean>;
+                roles: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                budget: z.ZodOptional<z.ZodNumber>;
+                updatedAt: z.ZodOptional<z.ZodString>;
+            }, z.core.$loose>;
+        };
+        readonly sourceMeta: {
+            readonly valueSchema: z.ZodObject<{
+                revision: z.ZodOptional<z.ZodNumber>;
+                legacyImportedRunIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                updatedAt: z.ZodOptional<z.ZodString>;
+            }, z.core.$loose>;
+        };
+        readonly sourceProbes: {
+            readonly valueSchema: z.ZodObject<{
+                sourceId: z.ZodOptional<z.ZodString>;
+                last: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+                    at: z.ZodOptional<z.ZodString>;
+                    ok: z.ZodOptional<z.ZodBoolean>;
+                    ms: z.ZodOptional<z.ZodNumber>;
+                    detail: z.ZodOptional<z.ZodString>;
+                    kind: z.ZodOptional<z.ZodString>;
+                }, z.core.$loose>>>;
+                log: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    at: z.ZodOptional<z.ZodString>;
+                    ok: z.ZodOptional<z.ZodBoolean>;
+                    ms: z.ZodOptional<z.ZodNumber>;
+                    detail: z.ZodOptional<z.ZodString>;
+                    kind: z.ZodOptional<z.ZodString>;
+                }, z.core.$loose>>>;
+            }, z.core.$loose>;
+        };
+        readonly sourceObservations: {
+            readonly valueSchema: z.ZodObject<{
+                runId: z.ZodOptional<z.ZodString>;
+                sourceId: z.ZodOptional<z.ZodString>;
+                role: z.ZodOptional<z.ZodString>;
+                settingsRevision: z.ZodOptional<z.ZodNumber>;
+                at: z.ZodOptional<z.ZodString>;
+                ok: z.ZodOptional<z.ZodNumber>;
+                fail: z.ZodOptional<z.ZodNumber>;
+                skip: z.ZodOptional<z.ZodNumber>;
+                partial: z.ZodOptional<z.ZodNumber>;
+                count: z.ZodOptional<z.ZodNumber>;
+                calls: z.ZodOptional<z.ZodNumber>;
+                msTotal: z.ZodOptional<z.ZodNumber>;
+                errorKinds: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+                lastError: z.ZodOptional<z.ZodObject<{
+                    kind: z.ZodString;
+                    message: z.ZodString;
+                    at: z.ZodString;
+                }, z.core.$loose>>;
+                origin: z.ZodOptional<z.ZodString>;
+            }, z.core.$loose>;
+        };
+        readonly sourceState: {
+            readonly valueSchema: z.ZodObject<{
+                sourceId: z.ZodOptional<z.ZodString>;
+                state: z.ZodOptional<z.ZodString>;
+                since: z.ZodOptional<z.ZodString>;
+                consecutiveOk: z.ZodOptional<z.ZodNumber>;
+                failStreak: z.ZodOptional<z.ZodNumber>;
+                cooldownUntil: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                cooldownMs: z.ZodOptional<z.ZodNumber>;
+                recovering: z.ZodOptional<z.ZodBoolean>;
+                halfOpenInFlight: z.ZodOptional<z.ZodBoolean>;
+                halfOpenOwner: z.ZodOptional<z.ZodString>;
+                halfOpenLeaseUntil: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                lastTransition: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+                    at: z.ZodString;
+                    from: z.ZodString;
+                    to: z.ZodString;
+                    by: z.ZodString;
+                    note: z.ZodOptional<z.ZodString>;
+                }, z.core.$loose>>>;
+            }, z.core.$loose>;
+        };
+        readonly sourceStateLog: {
+            readonly valueSchema: z.ZodObject<{
+                sourceId: z.ZodOptional<z.ZodString>;
+                at: z.ZodOptional<z.ZodString>;
+                from: z.ZodOptional<z.ZodString>;
+                to: z.ZodOptional<z.ZodString>;
+                by: z.ZodOptional<z.ZodString>;
+                note: z.ZodOptional<z.ZodString>;
             }, z.core.$loose>;
         };
     };

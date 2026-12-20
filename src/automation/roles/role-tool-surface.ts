@@ -16,9 +16,10 @@
  *   - `agent/created`: the session was created with its preset already composed;
  *   - `agent-preset/selected`: a session switched preset after creation.
  *
- * Failure posture: fail open. A host without the `restrict` face, or without the
- * pre-restriction `view`, keeps the full surface and records why, so a missing
- * optimization never breaks an unattended run.
+ * Failure posture: fail closed before the first model request. The `agent/pre-step`
+ * waterfall rejects a DTI-preset step unless that session converged cleanly
+ * (host `tools.restrict` + `view` present). A host without the restrict face is
+ * refused instead of silently keeping the full inherited surface.
  */
 
 import {
@@ -41,16 +42,8 @@ const LEAD_FILE_TOOLS = ['bash', 'read', 'write', 'edit'] as const
 /** Host-side run tools replacing subagent file writes and shell script calls. */
 const RUN_TOOLS = ['dti_artifact_write', 'dti_script_run', 'dti_report_publish'] as const
 const MESSAGING_TOOLS = ['send_message', 'skill'] as const
-/** Retrieval capabilities: only roles whose duty includes collecting or checking sources. */
-const RETRIEVAL_TOOLS = [
-  'web_search',
-  'web_fetch',
-  'advanced_search',
-  'multi_search',
-  'platform_search',
-  'domain_search',
-  'research',
-] as const
+/** Retrieval capability is the Source Gateway trio only (Phase 3 switch: old tools removed). */
+export const SOURCE_GATEWAY_TOOLS = ['dti_source_state', 'dti_source_call', 'dti_source_call_batch'] as const
 
 /**
  * Intended surface per role, derived from each persona's DUTIES section:
@@ -62,17 +55,13 @@ const RETRIEVAL_TOOLS = [
  *     it gets the file+message face without retrieval, like the writers.
  */
 export const ROLE_TOOL_ALLOW: Readonly<Record<DtiRolePresetId, readonly string[]>> = Object.freeze({
-  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
-  'dti-collector-en': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...RETRIEVAL_TOOLS]),
+  'dti-collector-cn': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
+  'dti-collector-en': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS, ...SOURCE_GATEWAY_TOOLS]),
   'dti-verifier': Object.freeze([
     ...READ_TOOLS,
     ...RUN_TOOLS,
     ...MESSAGING_TOOLS,
-    'web_search',
-    'web_fetch',
-    'advanced_search',
-    'domain_search',
-    'research',
+    ...SOURCE_GATEWAY_TOOLS,
   ]),
   'dti-analyst': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),
   'dti-daily-writer': Object.freeze([...READ_TOOLS, ...RUN_TOOLS, ...MESSAGING_TOOLS]),
@@ -132,6 +121,8 @@ interface ToolViewLike {
 interface RestrictedToolRuntime {
   restrict?(filter: ToolRestriction): unknown
   view?(scope?: unknown): ToolViewLike | undefined
+  /** DSH 0.3.0-rc.4 removed view(); the public replacement is getAll(scope). */
+  getAll?(scope?: unknown): readonly unknown[]
 }
 
 export interface RoleAgentLike {
@@ -161,12 +152,14 @@ function sessionIdOf(agent: RoleAgentLike | undefined): string | undefined {
 /**
  * Apply one role's allow-list to the agent's inherited tool layers.
  *
- * An empty intersection is expressed as a deny of every restrictable name:
- * `restrict({ allow: [] })` is rejected by the host as an empty filter.
+ * Legacy hosts with view() use an allow/deny intersection; DSH 0.3 uses
+ * getAll(agent) and denies every visible name outside the allow-list. Any
+ * missing/error face returns allowFailed and the pre-step gate rejects the step.
  */
 export function restrictRoleAgentTools(
   agent: RoleAgentLike | undefined,
   allowTools: readonly string[],
+  onRelease?: (release: () => void) => void,
 ): RoleToolSurfaceResult {
   const empty: RoleToolSurfaceResult = {
     outcome: 'unavailable',
@@ -183,6 +176,24 @@ export function restrictRoleAgentTools(
   } catch {
     restrictable = undefined
   }
+  // DSH 0.3.0-rc.4 has no view(agent).restrictableNames; it exposes getAll(agent).
+  // That list includes the role's own scoped rows, but restrict() only affects
+  // inherited rows and deny accepts any name — so denying (visible - allow) is
+  // correct and needs no guess about which names are inherited.
+  let visibleNames: string[] | undefined
+  if (restrictable === undefined && typeof tools.getAll === 'function') {
+    try {
+      const entries = tools.getAll(agent)
+      if (Array.isArray(entries)) {
+        visibleNames = entries
+          .map(entry => (isObjectLike(entry) && typeof entry.name === 'string' ? entry.name : ''))
+          .filter((name): name is string => name.length > 0)
+        restrictable = new Set(visibleNames)
+      }
+    } catch {
+      restrictable = undefined
+    }
+  }
   // Without the pre-restriction view we cannot tell inherited tools from the
   // role's own scoped rows; an allow-list built from the global view would hide
   // `send_message`. Record the miss and leave the surface untouched.
@@ -195,11 +206,22 @@ export function restrictRoleAgentTools(
 
   const allowedSet = new Set<string>(allowTools)
   const allowedGlobals = [...restrictable].filter(name => allowedSet.has(name)).sort()
-  const removedGlobals = [...restrictable].filter(name => !allowedSet.has(name)).sort()
+  // run_code cannot be named by restrict(); the root registry handles it.
+  const removedGlobals = [...restrictable].filter(name => !allowedSet.has(name) && name !== 'run_code').sort()
 
   try {
-    if (allowedGlobals.length === 0) tools.restrict({ deny: [...restrictable] })
-    else tools.restrict({ allow: allowedGlobals })
+    let release: unknown
+    if (visibleNames !== undefined) {
+      if (removedGlobals.length === 0) return { outcome: 'skipped', allowedGlobals, removedGlobals, allowFailed: false }
+      release = tools.restrict({ deny: removedGlobals })
+    } else if (allowedGlobals.length === 0) {
+      release = tools.restrict({ deny: [...restrictable] })
+    } else {
+      release = tools.restrict({ allow: allowedGlobals })
+    }
+    if (typeof release === 'function') {
+      try { onRelease?.(release as () => void) } catch { /* a listener error must not undo a good restriction */ }
+    }
   } catch {
     return { outcome: 'restricted', allowedGlobals, removedGlobals, allowFailed: true }
   }
@@ -208,11 +230,14 @@ export function restrictRoleAgentTools(
 
 /**
  * Converge the root (lead) session's inherited tool layer to the lead allow-list.
- * Same shape as the role path: an allow-list over `restrictableNames`, scoped
- * rows untouched, and a missing view/restrict face fails open with `allowFailed`.
+ * Same path as a role; a missing restrict/view/getAll face sets allowFailed so
+ * the pre-step gate refuses the step instead of running with the full surface.
  */
-export function restrictRootAgentTools(agent: RoleAgentLike | undefined): RoleToolSurfaceResult {
-  return restrictRoleAgentTools(agent, ROOT_TOOL_ALLOW)
+export function restrictRootAgentTools(
+  agent: RoleAgentLike | undefined,
+  onRelease?: (release: () => void) => void,
+): RoleToolSurfaceResult {
+  return restrictRoleAgentTools(agent, ROOT_TOOL_ALLOW, onRelease)
 }
 
 /** One convergence is recorded per session so tests and logs can assert what happened. */
@@ -224,6 +249,10 @@ export interface RoleToolSurfaceProbe extends RoleToolSurfaceResult {
 const probes: RoleToolSurfaceProbe[] = []
 const MAX_PROBES = 12
 const handled = new Set<string>()
+/** Sessions whose inherited surface converged cleanly; the pre-step gate allows these only. */
+const surfaceSafe = new Set<string>()
+/** Exact disposers returned by tools.restrict, so a preset switch can lift the old filter. */
+const surfaceReleases = new Map<string, () => void>()
 const installedRoots = new WeakSet<object>()
 
 export function roleToolSurfaceProbes(): RoleToolSurfaceProbe[] {
@@ -238,6 +267,8 @@ export function roleToolSurfaceProbes(): RoleToolSurfaceProbe[] {
 export function resetRoleToolSurfaceProbes(): void {
   probes.length = 0
   handled.clear()
+  surfaceSafe.clear()
+  surfaceReleases.clear()
 }
 
 export interface SurfaceContextLike extends GuardContextLike {
@@ -259,18 +290,37 @@ function presetIdOf(ctx: SurfaceContextLike | undefined, agent: RoleAgentLike | 
   return undefined
 }
 
-function converge(ctx: SurfaceContextLike, agent: RoleAgentLike | undefined, presetId: SurfacePresetId): void {
+function releaseSurface(id: string): void {
+  const release = surfaceReleases.get(id)
+  if (release !== undefined) {
+    surfaceReleases.delete(id)
+    try { release() } catch { /* best effort */ }
+  }
+  surfaceSafe.delete(id)
+}
+
+function converge(ctx: SurfaceContextLike, agent: RoleAgentLike | undefined, presetId: SurfacePresetId, force = false): void {
   const id = sessionIdOf(agent)
-  if (id !== undefined && handled.has(id)) return
+  if (force && id !== undefined) {
+    releaseSurface(id)
+    handled.delete(id)
+  } else if (id !== undefined && handled.has(id)) return
+  let release: (() => void) | undefined
+  const onRelease = (fn: () => void): void => { release = fn }
   const result = presetId === DTI_ROOT_PRESET_ID
-    ? restrictRootAgentTools(agent)
-    : restrictRoleAgentTools(agent, ROLE_TOOL_ALLOW[presetId])
-  if (id !== undefined) handled.add(id)
+    ? restrictRootAgentTools(agent, onRelease)
+    : restrictRoleAgentTools(agent, ROLE_TOOL_ALLOW[presetId], onRelease)
+  if (id !== undefined) {
+    handled.add(id)
+    if (release !== undefined) surfaceReleases.set(id, release)
+    if (!result.allowFailed && result.outcome !== 'unavailable') surfaceSafe.add(id)
+    else surfaceSafe.delete(id)
+  }
   probes.push({ agentId: id, presetId, ...result })
   if (probes.length > MAX_PROBES) probes.shift()
   if (result.allowFailed) {
     ctx.logger?.warn?.(
-      `dti-role-tool-surface: ${presetId === DTI_ROOT_PRESET_ID ? '主预设' : '角色 ' + presetId} 的全局工具白名单没装上（restrict/view 面不可用），该会话仍带完整工具面`,
+      `dti-role-tool-surface: ${presetId === DTI_ROOT_PRESET_ID ? '主预设' : '角色 ' + presetId} 的全局工具白名单没装上（restrict/view 面不可用），拒绝该会话的模型请求`,
     )
   }
 }
@@ -317,12 +367,22 @@ export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): bo
       const sessionId = typeof args[0] === 'string' ? args[0] : undefined
       const presetId = typeof args[1] === 'string' ? args[1] : undefined
       if (sessionId === undefined || presetId === undefined) return
-      if (!ROLE_SET.has(presetId) && presetId !== DTI_ROOT_PRESET_ID) return
+      if (!ROLE_SET.has(presetId) && presetId !== DTI_ROOT_PRESET_ID) {
+        // Switched away from a DTI preset: lift our filter and stop guarding this session.
+        releaseSurface(sessionId)
+        handled.delete(sessionId)
+        seen.delete(sessionId)
+        return
+      }
       try {
         const agents = ctx.get?.('agents') as { get?: (id: string) => RoleAgentLike | undefined } | undefined
         const agent = seen.get(sessionId) ?? agents?.get?.(sessionId)
-        if (agent === undefined) return
-        converge(ctx, agent, presetId as SurfacePresetId)
+        if (agent === undefined) {
+          releaseSurface(sessionId)
+          handled.delete(sessionId)
+          return
+        }
+        converge(ctx, agent, presetId as SurfacePresetId, true)
       } catch (error) {
         ctx.logger?.warn?.(`dti-role-tool-surface: preset 切换后收敛异常：${error instanceof Error ? error.message : String(error)}`)
       }
@@ -334,13 +394,27 @@ export function registerRoleToolSurface(ctx: SurfaceContextLike | undefined): bo
       const id = sessionIdOf(agent)
       if (id === undefined) return
       handled.delete(id)
+      releaseSurface(id)
       seen.delete(id)
+    })
+
+    // Request gate: a DTI-preset step may only proceed when its inherited surface
+    // converged. The loop treats `{ kind: "reject" }` as `blocked` without a request.
+    const stopPreStep = onAny('agent/pre-step', (payload: unknown, next: unknown) => {
+      const agent = isObjectLike(payload) ? payload.agent as RoleAgentLike | undefined : undefined
+      const presetId = presetIdOf(ctx, agent)
+      if (presetId === undefined) return typeof next === 'function' ? (next as () => unknown)() : undefined
+      const id = sessionIdOf(agent)
+      if (id !== undefined && surfaceSafe.has(id)) return typeof next === 'function' ? (next as () => unknown)() : undefined
+      ctx.logger?.warn?.(`dti-role-tool-surface: 拒绝 ${presetId} 的模型请求：工具白名单未收敛`)
+      return Promise.resolve({ kind: 'reject' as const })
     })
 
     return () => {
       try { if (typeof stopCreated === 'function') stopCreated() } catch { /* ignore */ }
       try { if (typeof stopSelected === 'function') stopSelected() } catch { /* ignore */ }
       try { if (typeof stopDisposed === 'function') stopDisposed() } catch { /* ignore */ }
+      try { if (typeof stopPreStep === 'function') stopPreStep() } catch { /* ignore */ }
     }
   }
 

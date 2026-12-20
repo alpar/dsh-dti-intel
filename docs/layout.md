@@ -21,6 +21,7 @@
 | `src/automation/tasks/` | 任务模型、任务服务、任务表、模板引擎 |
 | `src/automation/reports/` | 报告契约、验收闸门、汇总、飞书卡片、错误摘要 |
 | `src/automation/roles/` | 角色守卫、角色技能、工具面、提示词拼装 |
+| `src/automation/sources/` | 数据源注册表、source 存储、状态机、source_health 归一化 |
 | `src/automation/storage/` | storageDomain 访问、json 兜底、命名空间与工作区迁移 |
 | `src/plugin-page/` | 页面接口：contract、errors、route、dispatcher 与宿主入口 |
 | `src/plugin-page/server/` | 页面读模型与渲染纯函数：报告、运行、任务、模板、分页、缓存 |
@@ -49,6 +50,7 @@
 | 任务表 CRUD、触发器模型、模板解析与渲染 | `src/automation/tasks/` |
 | 报告格式规则、验收闸门、多报告合并、飞书卡片内容 | `src/automation/reports/` |
 | 角色边界、角色技能、可见工具面、运行提示词 | `src/automation/roles/` |
+| 数据源目录、取数状态机、错误归并、source_health 归一化 | `src/automation/sources/` |
 | storageDomain 适配、数据迁移、json 兜底 | `src/automation/storage/` |
 | 新 LLM 工具（工具名进工具表） | `src/automation/tools/`，并挂到 `src/automation/assembly.ts` |
 | 页面新路由 handler | `src/plugin-page/route.ts` 加表项，`src/plugin-page/service/` 实现 |
@@ -78,7 +80,7 @@
 
 `test/architecture.test.mjs` 锁定了以下事实：
 
-- `src/automation/` 顶层只有 `index.ts`、`assembly.ts`、`errors.ts`、`i18n.ts` 与 `tools/`、`scheduling/`、`runs/`、`tasks/`、`reports/`、`roles/`、`storage/`，不存在 `lib/`。
+- `src/automation/` 顶层只有 `index.ts`、`assembly.ts`、`errors.ts`、`i18n.ts` 与 `tools/`、`scheduling/`、`runs/`、`tasks/`、`reports/`、`roles/`、`sources/`、`storage/`，不存在 `lib/`。
 - 根目录不存在 `automation/`、`tools/`、`schemas/`。
 - 根目录目录集合只能是本文档登记的静态目录（本地运行产生的 `runs/`、`shadow/`、`node_modules/` 除外）。
 - 本文档必须说明每个静态顶层目录，且从 `CONTRIBUTING.md`、`AGENTS.md`、`docs/README.md` 可达。

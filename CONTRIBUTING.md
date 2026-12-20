@@ -87,6 +87,7 @@ test/                    node:test 用例
 | 运行执行 / 错误采集 | `src/automation/runs/session-runner.ts` 与 `session-runner-support.ts` |
 | 任务表 / 模板引擎 | `src/automation/tasks/*.ts` |
 | 角色守卫 / 提示词 | `src/automation/roles/*.ts` |
+| 数据源注册表 / 存储 / 状态机 | `src/automation/sources/*.ts` |
 | 存储访问 / 数据迁移 | `src/automation/storage/*.ts` |
 | 自动化工具 | `src/automation/tools/*.ts` |
 | Python 规范脚本 | `pipeline/*.py`（经宿主工具 `dti_script_run` 调用，不复制到工作区 `tools/`） |

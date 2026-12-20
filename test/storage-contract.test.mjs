@@ -23,7 +23,10 @@ import { openJsonDomain } from '../lib/automation/storage/json-domain.js'
 
 // The real domainSpec table names (storage-domain.ts). 'scheduler', not
 // 'schedules' — the minimal-host test caught that the hard way.
-const TABLES = ['tasks', 'runs', 'scheduler']
+const TABLES = [
+  'tasks', 'runs', 'scheduler',
+  'sourceSettings', 'sourceMeta', 'sourceProbes', 'sourceObservations', 'sourceState', 'sourceStateLog',
+]
 
 /**
  * Restore an env var without ever assigning `undefined`.

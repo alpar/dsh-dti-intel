@@ -185,7 +185,7 @@ test('automation source is grouped by responsibility, not a lib bucket', async (
   const entries = await readdir(automationDir, { withFileTypes: true })
   const dirs = entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
   const files = entries.filter(entry => entry.isFile()).map(entry => entry.name).sort()
-  assert.deepEqual(dirs, ['reports', 'roles', 'runs', 'scheduling', 'storage', 'tasks', 'tools'])
+  assert.deepEqual(dirs, ['reports', 'roles', 'runs', 'scheduling', 'sources', 'storage', 'tasks', 'tools'])
   assert.deepEqual(files, ['assembly.ts', 'errors.ts', 'i18n.ts', 'index.ts'])
 })
 

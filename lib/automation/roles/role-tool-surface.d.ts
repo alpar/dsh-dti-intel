@@ -16,12 +16,15 @@
  *   - `agent/created`: the session was created with its preset already composed;
  *   - `agent-preset/selected`: a session switched preset after creation.
  *
- * Failure posture: fail open. A host without the `restrict` face, or without the
- * pre-restriction `view`, keeps the full surface and records why, so a missing
- * optimization never breaks an unattended run.
+ * Failure posture: fail closed before the first model request. The `agent/pre-step`
+ * waterfall rejects a DTI-preset step unless that session converged cleanly
+ * (host `tools.restrict` + `view` present). A host without the restrict face is
+ * refused instead of silently keeping the full inherited surface.
  */
 import { type DtiRolePresetId, type GuardContextLike } from './role-guard.js';
 export { DTI_ROLE_PRESET_IDS } from './role-guard.js';
+/** Retrieval capability is the Source Gateway trio only (Phase 3 switch: old tools removed). */
+export declare const SOURCE_GATEWAY_TOOLS: readonly ["dti_source_state", "dti_source_call", "dti_source_call_batch"];
 /**
  * Intended surface per role, derived from each persona's DUTIES section:
  *   - collectors gather candidates from both language pools;
@@ -61,16 +64,17 @@ export interface RoleAgentLike {
 /**
  * Apply one role's allow-list to the agent's inherited tool layers.
  *
- * An empty intersection is expressed as a deny of every restrictable name:
- * `restrict({ allow: [] })` is rejected by the host as an empty filter.
+ * Legacy hosts with view() use an allow/deny intersection; DSH 0.3 uses
+ * getAll(agent) and denies every visible name outside the allow-list. Any
+ * missing/error face returns allowFailed and the pre-step gate rejects the step.
  */
-export declare function restrictRoleAgentTools(agent: RoleAgentLike | undefined, allowTools: readonly string[]): RoleToolSurfaceResult;
+export declare function restrictRoleAgentTools(agent: RoleAgentLike | undefined, allowTools: readonly string[], onRelease?: (release: () => void) => void): RoleToolSurfaceResult;
 /**
  * Converge the root (lead) session's inherited tool layer to the lead allow-list.
- * Same shape as the role path: an allow-list over `restrictableNames`, scoped
- * rows untouched, and a missing view/restrict face fails open with `allowFailed`.
+ * Same path as a role; a missing restrict/view/getAll face sets allowFailed so
+ * the pre-step gate refuses the step instead of running with the full surface.
  */
-export declare function restrictRootAgentTools(agent: RoleAgentLike | undefined): RoleToolSurfaceResult;
+export declare function restrictRootAgentTools(agent: RoleAgentLike | undefined, onRelease?: (release: () => void) => void): RoleToolSurfaceResult;
 /** One convergence is recorded per session so tests and logs can assert what happened. */
 export interface RoleToolSurfaceProbe extends RoleToolSurfaceResult {
     agentId: string | undefined;

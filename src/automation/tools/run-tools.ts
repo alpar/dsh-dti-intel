@@ -10,7 +10,6 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { invalidInput } from '../errors.js'
 import { writeArtifact, type ArtifactRef } from './artifact-write.js'
-import { asResolver, GITHUB_TOKEN_REF, resolveSecret } from './collector-credentials.js'
 import { runScript } from './script-run.js'
 import { renderJson } from './types.js'
 import type { PluginContext } from './types.js'
@@ -99,12 +98,12 @@ export function registerRunTools(ctx: PluginContext): void {
     name: 'dti_script_run',
     description:
       '在调用者工作区里运行白名单内的 DTi 规范脚本（verify_candidates、build_analysis、'
-      + 'lint_report、scan_ai_flavor、collect_github）。参数以 --flag 形式给出，不接受任意 shell 命令。'
+      + 'lint_report、scan_ai_flavor）。参数以 --flag 形式给出，不接受任意 shell 命令。'
       + '返回 ok/exitCode/stdout/stderr 与脚本写出的产物引用。不要再用 bash 调 python 跑这些脚本。',
     parameters: {
       script: {
         type: 'string', required: true,
-        enum: ['verify_candidates', 'build_analysis', 'lint_report', 'scan_ai_flavor', 'collect_github'],
+        enum: ['verify_candidates', 'build_analysis', 'lint_report', 'scan_ai_flavor'],
         description: '白名单脚本名（不含 .py）。',
       },
       args: {
@@ -130,22 +129,7 @@ export function registerRunTools(ctx: PluginContext): void {
       const script = String(args.script)
       const baseArgs = Array.isArray(args.args) ? args.args.map(String) : []
       const timeout = typeof args.timeoutMs === 'number' ? { timeoutMs: args.timeoutMs } : {}
-      // The GitHub collector is the one script that needs a token. Resolve it
-      // from encrypted storage, hand it over as a private file and delete that
-      // file before returning, so nothing long-lived holds the secret.
-      const result = script === 'collect_github'
-        ? await (async () => {
-            const token = await resolveSecret(asResolver(ctx.credentials), GITHUB_TOKEN_REF)
-            return runScript({
-              workspaceRoot: root,
-              script,
-              args: token ? [...baseArgs, '--token-stdin'] : baseArgs,
-              ...(token ? { stdin: token } : {}),
-              ...timeout,
-            })
-          })()
-        : await runScript({ workspaceRoot: root, script, args: baseArgs, ...timeout })
-      return result
+      return runScript({ workspaceRoot: root, script, args: baseArgs, ...timeout })
     },
   }))
 

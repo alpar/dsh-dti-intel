@@ -54,12 +54,12 @@ function runChild(
 
 /** Scripts a subagent may invoke through the tool. */
 export const ALLOWED_SCRIPTS = [
-  'verify_candidates', 'build_analysis', 'lint_report', 'scan_ai_flavor', 'collect_github',
+  'verify_candidates', 'build_analysis', 'lint_report', 'scan_ai_flavor',
 ] as const
 export type AllowedScript = (typeof ALLOWED_SCRIPTS)[number]
 
 /** Scripts that write files as a side effect (must run inside a real run). */
-export const WRITING_SCRIPTS: readonly AllowedScript[] = ['verify_candidates', 'build_analysis', 'collect_github']
+export const WRITING_SCRIPTS: readonly AllowedScript[] = ['verify_candidates', 'build_analysis']
 
 /** Per-script flags accepted from the model. Each flag is `--name` or `--name=value`; values must be plain. */
 export const SCRIPT_FLAGS: Readonly<Record<AllowedScript, readonly string[]>> = Object.freeze({
@@ -67,7 +67,6 @@ export const SCRIPT_FLAGS: Readonly<Record<AllowedScript, readonly string[]>> = 
   build_analysis: ['verified', 'out', 'limit'],
   lint_report: ['report', 'kind', 'bounds', 'json', 'dump-contract'],
   scan_ai_flavor: ['report', 'text', 'lang', 'threshold', 'strict', 'json'],
-  collect_github: ['run-id', 'repos', 'topics', 'paper', 'window-days', 'today', 'max-requests', 'out', 'fixture'],
 })
 
 export interface ScriptRunInput {
@@ -182,10 +181,6 @@ function expectedArtifacts(script: AllowedScript, args: readonly string[]): stri
     return out ? [out, join(dirname(out), 'verification_report.md')] : []
   }
   if (script === 'build_analysis') {
-    const out = find('out')
-    return out ? [out] : []
-  }
-  if (script === 'collect_github') {
     const out = find('out')
     return out ? [out] : []
   }

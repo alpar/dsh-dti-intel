@@ -1,3 +1,4 @@
+import type { SourceStore } from './sources/source-store.js';
 import type { RunTable as RunTableLike } from './runs/run-record.js';
 import type { AutomationConfig, PluginContext, ToolDeps } from './tools/types.js';
 export interface AutomationRuntime {
@@ -34,5 +35,7 @@ export interface AutomationRuntime {
      * read and write this table instead of scanning workspaces for JSONL files.
      */
     runTable: () => RunTableLike;
+    /** Source tool-system store over the same storage domain (Phase 1/2). */
+    sourceStore: () => SourceStore;
 }
 export declare function createAutomationRuntime(ctx: PluginContext, config: AutomationConfig): AutomationRuntime;

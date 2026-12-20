@@ -15,6 +15,7 @@ import { registerTaskTools } from './tools/task.js'
 import { registerSecretTools } from './tools/secret.js'
 import { registerSchedulerTools } from './tools/scheduler.js'
 import { registerWaitForAgentsTool } from './tools/wait-agents.js'
+import { registerSourceGatewayForRuntime } from './sources/register-source-gateway.js'
 import type { AutomationConfig, PluginContext } from './tools/types.js'
 
 export type {
@@ -72,6 +73,7 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
   // live install's file there would hand it production data.
   void (async () => {
     await runtime.readyDomain()
+    try { await runtime.sourceStore().ensureSeeded() } catch { /* source seed is best-effort */ }
     // A workspace move runs first: it only repoints records, and it is
     // idempotent, so running it before the legacy import cannot double-write.
     await runtime.migrateWorkspace().catch(() => 0)
@@ -82,6 +84,7 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
   registerTaskTools(ctx, runtime.deps)
   registerSecretTools(ctx, runtime.deps)
   registerSchedulerTools(ctx, runtime.deps)
+  registerSourceGatewayForRuntime(runtime.sourceStore(), ctx)
   // Root-only ordering barrier: the lead waits on its whole child tree in one
   // turn. Subagent presets never mount dti-automation, and the tool also
   // rejects a delegated caller at call time.

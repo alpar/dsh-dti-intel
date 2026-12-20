@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.11.0] - 2026-12-20
+
+数据源取数统一走 Source Gateway：新增 source 设置、状态与观测，上线 gateway 三工具与首批 source adapter，旧检索工具退出白名单。
+
+**Source Gateway 三工具。** 新增 `dti_source_state`、`dti_source_call`、`dti_source_call_batch`：按角色返回可用 source、预算与 blocked 原因；每次调用经 source/action/授权/凭据/预算/源健康闸门，成功与失败都写 observation 并驱动 source 状态机（冷却、半开、恢复）。sourceSettings、sourceObservations、sourceState 等存 storageDomain。
+
+**首批 source adapter。** 接入 Google News、Bing News、Hacker News、arXiv、GitHub、微信公众号、Reddit、Bilibili；统一 SSRF 校验、超时与响应大小限制、日期过滤和字段归一。旧 `web_search` / `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research` 移出角色白名单，collector preset 的 `tool-web` 与 `dti_script_run` 的 `collect_github` 同步下线。
+
+**文档同步。** `dti-news-protocol` 增 §0 Source Gateway 入口规范并改写 §1–§9；README 配置卡改四页签，环境检测去掉 `dsh-free-search` 依赖。
+
 ## [1.10.0] - 2026-12-19
 
 画报摘要与分块修正、配图格式放开，GitHub 采集接入宿主凭据库。

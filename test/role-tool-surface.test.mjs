@@ -61,25 +61,17 @@ test('no allow list names a host-global integration tool', () => {
   }
 })
 
-test('only retrieval roles keep web tools; the analyst is forbidden to fetch', () => {
-  const collectorWeb = ['web_search', 'web_fetch', 'advanced_search', 'multi_search', 'platform_search', 'domain_search', 'research']
-  const verifierWeb = ['web_search', 'web_fetch', 'advanced_search', 'domain_search', 'research']
-  for (const role of ['dti-collector-cn', 'dti-collector-en']) {
-    for (const name of collectorWeb) {
-      assert.ok(ROLE_TOOL_ALLOW[role].includes(name), `${role} should keep ${name}`)
-    }
+test('old retrieval tools are gone; only collectors and verifier get the gateway trio', () => {
+  const oldTools = ['web_search', 'web_fetch', 'advanced_search', 'multi_search', 'platform_search', 'domain_search', 'research']
+  const gateway = ['dti_source_state', 'dti_source_call', 'dti_source_call_batch']
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
+    for (const name of oldTools) assert.equal(ROLE_TOOL_ALLOW[role].includes(name), false, role + ' must not keep old ' + name)
   }
-  // The verifier re-checks sources; it does not run broad multi-engine aggregation.
-  for (const name of verifierWeb) {
-    assert.ok(ROLE_TOOL_ALLOW['dti-verifier'].includes(name), `dti-verifier should keep ${name}`)
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier']) {
+    for (const name of gateway) assert.ok(ROLE_TOOL_ALLOW[role].includes(name), role + ' must keep ' + name)
   }
-  for (const name of ['multi_search', 'platform_search']) {
-    assert.ok(!ROLE_TOOL_ALLOW['dti-verifier'].includes(name), `dti-verifier should not keep ${name}`)
-  }
-  for (const role of ['dti-analyst', 'dti-daily-writer', 'dti-research-writer']) {
-    for (const name of collectorWeb) {
-      assert.ok(!ROLE_TOOL_ALLOW[role].includes(name), `${role} must not keep ${name}`)
-    }
+  for (const role of ['dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
+    for (const name of gateway) assert.equal(ROLE_TOOL_ALLOW[role].includes(name), false, role + ' must not keep ' + name)
   }
 })
 
@@ -212,4 +204,121 @@ test('registerRoleToolSurface installs on a Cordis 4 context whose root is not r
   const proxied = cordis4Ctx(ctx)
   assert.equal(registerRoleToolSurface(proxied), true)
   assert.equal(registerRoleToolSurface(proxied), false, 'one listener set per application scope')
+})
+
+/** Invoke the registered pre-step
+ * waterfall with a next() spy; returns { decision, nextCalls }. */
+async function runPreStep(handlers, agent) {
+  const pre = handlers.get('agent/pre-step')
+  assert.equal(typeof pre, 'function', 'the gate must listen on agent/pre-step')
+  let nextCalls = 0
+  const decision = await pre({ agent }, () => {
+    nextCalls += 1
+    return Promise.resolve({ kind: 'enter', messages: [] })
+  })
+  return { decision, nextCalls }
+}
+
+test('pre-step lets a DTI role through only after its surface converged', async () => {
+  resetRoleToolSurfaceProbes()
+  const { ctx, handlers } = eventCtx(() => 'dti-analyst')
+  registerRoleToolSurface(ctx)
+  const { agent } = agentWith(['workbuddy_draw_image', 'read'], { sessionId: 'ps-1' })
+
+  const before = await runPreStep(handlers, agent)
+  assert.deepEqual(before.decision, { kind: 'reject' })
+  assert.equal(before.nextCalls, 0, 'an unconverged DTI session must not send a model request')
+
+  handlers.get('agent/created')({ agent })
+  const after = await runPreStep(handlers, agent)
+  assert.equal(after.decision.kind, 'enter')
+  assert.equal(after.nextCalls, 1)
+})
+
+test('pre-step rejects a DTI session whose restrict face is missing or throws', async () => {
+  for (const scenario of [
+    { name: 'no view', agent: agentWith(undefined, { sessionId: 'ps-2' }).agent },
+    { name: 'throwing restrict', agent: agentWith(['workbuddy_draw_image'], { sessionId: 'ps-3', throwsOnRestrict: true }).agent },
+    { name: 'no tools service', agent: { ctx: { tools: {} }, session: { id: 'ps-4' } } },
+  ]) {
+    resetRoleToolSurfaceProbes()
+    const { ctx, handlers } = eventCtx(() => 'dti-collector-cn')
+    registerRoleToolSurface(ctx)
+    handlers.get('agent/created')({ agent: scenario.agent })
+    const { decision, nextCalls } = await runPreStep(handlers, scenario.agent)
+    assert.deepEqual(decision, { kind: 'reject' }, scenario.name)
+    assert.equal(nextCalls, 0, scenario.name)
+  }
+})
+
+test('sessions on non-DTI presets are never gated', async () => {
+  resetRoleToolSurfaceProbes()
+  const { ctx, handlers } = eventCtx(() => 'other-preset')
+  registerRoleToolSurface(ctx)
+  const { agent } = agentWith(['bash'], { sessionId: 'ps-5' })
+  handlers.get('agent/created')({ agent })
+  const { decision, nextCalls } = await runPreStep(handlers, agent)
+  assert.equal(decision.kind, 'enter')
+  assert.equal(nextCalls, 1)
+})
+
+test('preset switch lifts the old restriction and converges the new role', async () => {
+  resetRoleToolSurfaceProbes()
+  let claim = 'dti-analyst'
+  const { ctx, handlers } = eventCtx(() => claim)
+  registerRoleToolSurface(ctx)
+  const calls = []
+  let released = 0
+  const tools = {
+    view: () => ({ restrictableNames: new Set(['read', 'send_message', 'workbuddy_draw_image', 'bash']) }),
+    restrict: filter => { calls.push(filter); return () => { released += 1 } },
+  }
+  const agent = { ctx: { tools }, session: { id: 'ps-6' } }
+  handlers.get('agent/created')({ agent })
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].allow.includes('send_message'))
+
+  claim = 'dti-verifier'
+  handlers.get('agent-preset/selected')('ps-6', 'dti-verifier')
+  assert.equal(released, 1, 'the old role restriction must be lifted first')
+  assert.equal(calls.length, 2)
+  const { decision, nextCalls } = await runPreStep(handlers, agent)
+  assert.equal(decision.kind, 'enter')
+  assert.equal(nextCalls, 1)
+
+  claim = 'general'
+  handlers.get('agent-preset/selected')('ps-6', 'general')
+  assert.equal(released, 2)
+  const ungated = await runPreStep(handlers, agent)
+  assert.equal(ungated.decision.kind, 'enter')
+  assert.equal(ungated.nextCalls, 1)
+})
+
+test('DSH 0.3 host without view() uses getAll(agent) and denies every visible non-allowed name', async () => {
+  resetRoleToolSurfaceProbes()
+  const calls = []
+  const visible = ['read', 'send_message', 'dti_script_run', 'readImage', 'bash', 'codebuddy_ask', 'run_code']
+  const agent = {
+    ctx: {
+      tools: {
+        getAll: scope => { assert.equal(scope, agent, 'getAll must be called with the viewing agent'); return visible.map(name => ({ name })) },
+        restrict: filter => { calls.push(filter); return () => {} },
+      },
+    },
+    session: { id: 'nv-1' },
+  }
+  const result = restrictRoleAgentTools(agent, ROLE_TOOL_ALLOW['dti-analyst'])
+  assert.equal(result.allowFailed, false)
+  assert.equal(result.outcome, 'restricted')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].allow, undefined)
+  assert.deepEqual([...calls[0].deny].sort(), ['bash', 'codebuddy_ask'])
+  assert.equal(calls[0].deny.includes('run_code'), false, 'restrict must never name run_code')
+
+  const { ctx, handlers } = eventCtx(() => 'dti-analyst')
+  registerRoleToolSurface(ctx)
+  handlers.get('agent/created')({ agent })
+  const { decision, nextCalls } = await runPreStep(handlers, agent)
+  assert.equal(decision.kind, 'enter', 'a clean getAll-based convergence passes the pre-step gate')
+  assert.equal(nextCalls, 1)
 })

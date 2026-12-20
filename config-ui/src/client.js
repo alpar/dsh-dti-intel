@@ -16,13 +16,12 @@ window.__ModuleLoader__.load({id: '@alpar/dsh-dti-intel', factory: require => {
   // The Feishu IM plugin that actually delivers pushes via its app mode.
   const FEISHU_IM_PACKAGE = 'dsh-plugin-feishu-im';
   const FEISHU_IM_REPO = 'https://github.com/drliuhuan/dsh-plugin-feishu-im#readme';
-  // Everything the runtime leans on at task time: push, cost metering and web
-  // search. Each entry carries its own docs link so a missing plugin points at
-  // that plugin's page, never at another plugin's.
+  // Everything the runtime leans on at task time: push and cost metering.
+  // Each entry carries its own docs link so a missing plugin points at that
+  // plugin's page, never at another plugin's.
   const DEPENDENCIES = [
     { pkg: FEISHU_IM_PACKAGE, repo: FEISHU_IM_REPO },
     { pkg: 'dsh-cost-meter', repo: 'https://github.com/Han-1413141/dsh-cost-meter#readme' },
-    { pkg: 'dsh-free-search', repo: 'https://github.com/DDDMUC/dsh-free-search#readme' },
   ];
   const DEPENDENCY_PACKAGES = DEPENDENCIES.map(entry => entry.pkg);
 
