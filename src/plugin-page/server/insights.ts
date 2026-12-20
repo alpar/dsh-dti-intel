@@ -377,6 +377,10 @@ export function buildNotices(runs: unknown, tasks: unknown, options: Record<stri
   for (const run of runRows) {
     const key = String(run?.taskId || '')
     if (!key) continue
+    // Skipped occurrences are accounting rows that explain a gap, not runs.
+    // They must not become the "latest run" and mask a real failure beneath
+    // them; the heatmap and runs list already exclude them the same way.
+    if (runStateOf(run).status === 'skipped_overlap') continue
     const at = String(run?.startedAt || '')
     const prev = latest.get(key)
     if (!prev || at > prev.startedAt) {

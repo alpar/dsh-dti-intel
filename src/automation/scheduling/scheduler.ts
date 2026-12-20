@@ -10,7 +10,7 @@
  *      the run settles or the lease goes stale after `leaseMs`.
  *
  * Everything is injected, so the module stays free of DSH imports and testable
- * with plain functions: listTasks, nextFireAt, isDue, log, now, runTask,
+ * with plain functions: listTasks, previousFireAt, isDue, log, now, runTask,
  * onStateChange, intervalMs, leaseMs, optional ownership/onSkipped/onDispatchFailed.
  */
 import { dispatchPhaseOf, invalidInput } from '../errors.js'
@@ -160,7 +160,8 @@ export interface RunTaskContext {
 /** Everything the scheduler consumes from its caller; all services are injected. */
 export interface SchedulerOptions {
   listTasks: () => unknown
-  nextFireAt: (trigger: unknown, from: Date) => unknown
+  /** Latest trigger instant not after `now`; null when there is none. */
+  previousFireAt: (trigger: unknown, now: Date) => unknown
   isDue: (trigger: unknown, lastFiredAt: Date | null, now: Date) => unknown
   log?: (level: string, message: string, detail?: unknown) => void
   now?: () => Date
@@ -250,7 +251,7 @@ function normalizeState(input: SchedulerStateInput): SchedulerState {
 export function createScheduler(options: SchedulerOptions = {} as SchedulerOptions): Scheduler {
   const {
     listTasks,
-    nextFireAt,
+    previousFireAt,
     isDue,
     log = () => {},
     now = () => new Date(),
@@ -269,7 +270,7 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
   } = options
 
   if (typeof listTasks !== 'function') throw invalidInput('scheduler: listTasks() is required')
-  if (typeof nextFireAt !== 'function') throw invalidInput('scheduler: nextFireAt() is required')
+  if (typeof previousFireAt !== 'function') throw invalidInput('scheduler: previousFireAt() is required')
   if (typeof isDue !== 'function') throw invalidInput('scheduler: isDue() is required')
 
   const normalizedMode: SchedulerMode = MODE_OWN
@@ -380,9 +381,14 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     const reference = referenceOf(task)
     if (reference == null) return undefined
 
-    let mine: unknown
+    // Name the occurrence that is actually due: the latest trigger instant not
+    // after now. `nextFireAt(reference)` would name the NEXT future instant,
+    // which for a never-fired catch-up lies after `now`: the skipped accounting
+    // row then carried a future startedAt, and the claimed occurrenceKey
+    // suppressed the real fire when that future instant finally arrived.
+    let occurrenceInstant: unknown
     try {
-      mine = nextFireAt(task.trigger, new Date(reference))
+      occurrenceInstant = previousFireAt(task.trigger, nowDate)
     } catch (error) {
       summary.errors += 1
       log('warn', 'trigger_calc_failed', { taskId: String(task.id), message: String((isObjectLike(error) && error.message) || error) })
@@ -401,11 +407,21 @@ export function createScheduler(options: SchedulerOptions = {} as SchedulerOptio
     }
 
     if (!due) return undefined
+    const scheduledFor = isoOf(asMs(occurrenceInstant))
+    if (scheduledFor == null) {
+      // A due occurrence always has an instant; an injected isDue that
+      // disagrees must not mint an empty occurrenceKey.
+      summary.errors += 1
+      log('warn', 'trigger_calc_failed', { taskId: String(task.id), message: 'occurrence instant missing' })
+      return undefined
+    }
     summary.due += 1
     state.counters.due += 1
 
-    // Occurrence identity: one scheduled instant of one task.
-    const scheduledFor = isoOf(asMs(mine)) ?? '';
+    // Occurrence identity: one scheduled instant of one task. With the instant
+    // taken from `previousFireAt`, it is never in the future: a skipped row's
+    // startedAt (scheduledFor) can no longer be later than its finishedAt, and
+    // the next real fire gets a different key instead of looking handled.
     const occurrenceKey = occurrenceKeyOf(keyPrefix, String(task.id), scheduleVersionOf(task.trigger), scheduledFor);
 
     return { task, key: String(task.id), occurrenceKey, scheduledFor }

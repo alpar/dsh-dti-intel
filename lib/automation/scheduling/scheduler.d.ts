@@ -99,7 +99,8 @@ export interface RunTaskContext {
 /** Everything the scheduler consumes from its caller; all services are injected. */
 export interface SchedulerOptions {
     listTasks: () => unknown;
-    nextFireAt: (trigger: unknown, from: Date) => unknown;
+    /** Latest trigger instant not after `now`; null when there is none. */
+    previousFireAt: (trigger: unknown, now: Date) => unknown;
     isDue: (trigger: unknown, lastFiredAt: Date | null, now: Date) => unknown;
     log?: (level: string, message: string, detail?: unknown) => void;
     now?: () => Date;

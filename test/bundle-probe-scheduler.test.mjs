@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBundleEnabledProbe } from '../lib/automation/scheduling/bundle-probe.js'
 import { createScheduler, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
-import { nextFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
+import { previousFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
  * The seam that bit us: each half was unit-tested against a hand-written
@@ -25,7 +25,7 @@ function schedulerWithProbe(bundles) {
     mode: MODE_OWN,
     listTasks: async () => [],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log: (level, message) => log.push(message),
     // Exactly how assembly.ts wires it: stop only when the probe says disabled.
@@ -62,7 +62,7 @@ test('a profile that cannot be read keeps the scheduler ticking', async () => {
     mode: MODE_OWN,
     listTasks: async () => [],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     shouldStop: () => probe() === false,
   })

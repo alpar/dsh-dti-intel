@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScheduler, MODE_OWN } from '../lib/automation/scheduling/scheduler.js'
 import { markDispatchPhase } from '../lib/automation/errors.js'
-import { nextFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
+import { nextFireAt, previousFireAt, isDue } from '../lib/automation/scheduling/schedule-calc.js'
 
 /**
  * C7: the S6 scheduler. The suite exercises the behaviours the dev plan §6-C7
@@ -47,7 +47,7 @@ test('uses own mode and exposes { tick, status, start, stop }', () => {
   const scheduler = createScheduler({
     listTasks: async () => [],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
   })
   assert.equal(scheduler.mode, MODE_OWN)
@@ -69,7 +69,7 @@ test('tick scans the task table and reports a summary', async () => {
       { id: 'car1', scheduledAt: EXPECTED_NEXT },
       { id: 'car2', scheduledAt: EXPECTED_NEXT },
     ],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -91,7 +91,7 @@ test('tick is not re-entrant: a second tick while one is running is skipped', as
   const scheduler = createScheduler({
     listTasks: async () => { listCalls += 1; await gate.promise; return [] },
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -120,7 +120,7 @@ test('own mode fires a due task, advances lastFiredAt and persists state', async
     mode: MODE_OWN,
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -148,7 +148,7 @@ test('own mode will not fire a task that already holds a live run lease', async 
     mode: MODE_OWN,
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -178,7 +178,7 @@ test('tick does not wait for a run: a long run must not stall later tasks', asyn
     mode: MODE_OWN,
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -202,7 +202,7 @@ test('own mode reclaims a stale lease and fires the task', async () => {
     mode: MODE_OWN,
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -228,7 +228,7 @@ test('paused tasks and tasks without a trigger are not due', async () => {
       { id: 'no-trigger', carrierId: 'car1', lastFiredAt: LAST_FIRED },
     ],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -248,7 +248,7 @@ test('a bad trigger is isolated: tick records the error and keeps going', async 
       { id: 'car1', scheduledAt: EXPECTED_NEXT },
       { id: 'car2', scheduledAt: EXPECTED_NEXT },
     ],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -264,7 +264,7 @@ test('status reflects own mode, counters and the last tick', async () => {
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: LAST_FIRED }],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -283,7 +283,7 @@ test('start is idempotent and stop clears the timer', () => {
   const scheduler = createScheduler({
     listTasks: async () => [],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -314,7 +314,7 @@ test('shouldStop stands the scheduler down on the first tick after disable', asy
     mode: MODE_OWN,
     listTasks: async () => [{ id: 't1', title: 'x', trigger, lastFiredAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -341,7 +341,7 @@ test('a probe that cannot tell keeps the scheduler running', async () => {
     mode: MODE_OWN,
     listTasks: async () => [],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     shouldStop: () => undefined,
@@ -357,7 +357,7 @@ test('own mode skips a due task already owned by another execution surface', asy
     mode: MODE_OWN,
     listTasks: async () => [{ id: 't1', trigger, carrierId: 'car1', lastFiredAt: '2026-12-02T00:00:00.000Z' }],
     listCarriers: async () => baseCarrier(EXPECTED_NEXT),
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -385,7 +385,7 @@ test('a standby process does not fire runs', async () => {
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't1', title: 'x', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     ownership,
@@ -412,7 +412,7 @@ test('one scheduled instant fires once, even if the fired timestamp is lost', as
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't1', title: 'x', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     mode: MODE_OWN,
@@ -436,7 +436,7 @@ test('a blocked occurrence is reported so the gap can be explained', async () =>
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't2', title: 'y', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     mode: MODE_OWN,
@@ -461,7 +461,7 @@ test('an occurrence is not claimed while the host is not ready', async () => {
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't3', title: 'z', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     mode: MODE_OWN,
@@ -485,7 +485,7 @@ test('a prepare failure releases the claim once and the same occurrence retries'
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't-retry', title: 'retry', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     mode: MODE_OWN,
@@ -528,7 +528,7 @@ test('three prepare failures stop retries, keep the claim, and expose a failed d
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't-exhaust', title: 'exhaust', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     log,
     now: fixedNow,
@@ -579,7 +579,7 @@ test('an unmarked failure after prepare keeps the claim and is never retried', a
   const scheduler = createScheduler({
     listTasks: async () => [{ id: 't-session', title: 'session', trigger, createdAt: LAST_FIRED }],
     listCarriers: async () => [],
-    nextFireAt,
+    previousFireAt,
     isDue,
     now: fixedNow,
     mode: MODE_OWN,
@@ -601,4 +601,91 @@ test('an unmarked failure after prepare keeps the claim and is never retried', a
   assert.equal(calls, 1, 'the same occurrence is never dispatched again')
   assert.equal(failedCallbacks, 0)
   assert.equal(state.lastFiredAt['t-session'], undefined)
+})
+
+test('a never-fired catch-up names the due instant, never the next future one', async () => {
+  // REL-QA-01: a task created just after its daily instant becomes due by
+  // catch-up. Its skipped occurrence used to be named after the NEXT fire
+  // (2026-12-05T00:00:00Z, in the future) while `finishedAt` was now, so a
+  // skipped_overlap row carried a future startedAt and hid the real failure.
+  const created = '2026-12-04T01:00:00.000Z'   // 09:00 Shanghai, after the 08:00 instant
+  const now = '2026-12-04T09:00:00.000Z'
+  const dueInstant = previousFireAt(trigger, new Date(now)).toISOString()
+  assert.equal(dueInstant, LAST_FIRED, 'the latest instant not after now is today 08:00 local')
+  const skipped = []
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't-catchup', title: 'catchup', trigger, createdAt: created }],
+    listCarriers: async () => [],
+    previousFireAt,
+    isDue,
+    now: () => new Date(now),
+    mode: MODE_OWN,
+    isTaskBlocked: () => true,
+    onSkipped: async (task, info) => { skipped.push(info) },
+    runTask: async () => { throw new Error('must not run while blocked') },
+  })
+  const summary = await scheduler.tick()
+  assert.equal(summary.due, 1)
+  assert.equal(skipped.length, 1)
+  assert.equal(skipped[0].reason, 'skipped_overlap')
+  assert.equal(skipped[0].scheduledFor, dueInstant)
+  assert.ok(skipped[0].scheduledFor <= now, 'scheduledFor must not lie in the future')
+  assert.ok(skipped[0].scheduledFor < '2026-12-05T00:00:00.000Z', 'not the next fire instant')
+  assert.ok(String(skipped[0].occurrenceKey).endsWith(':' + dueInstant), 'the occurrence key names the due instant too')
+})
+
+test('after a due catch-up, the next real instant still fires', async () => {
+  // The old future-named occurrenceKey stayed in lastHandled, so when the next
+  // instant actually arrived it matched and the fire was suppressed. With the
+  // due instant as the name, the next day is a different occurrence.
+  let clockMs = Date.parse('2026-12-04T09:00:00.000Z')
+  const state = { lastFiredAt: {}, leases: {}, lastHandled: {} }
+  let calls = 0
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't-next', title: 'next', trigger, createdAt: '2026-12-04T01:00:00.000Z' }],
+    listCarriers: async () => [],
+    previousFireAt,
+    isDue,
+    now: () => new Date(clockMs),
+    mode: MODE_OWN,
+    state,
+    runTask: async () => { calls += 1; return { runId: 'r' + calls } },
+  })
+  await scheduler.tick()
+  await flush()
+  assert.equal(calls, 1, 'the catch-up runs once')
+  clockMs = Date.parse('2026-12-05T00:00:30.000Z')
+  const next = await scheduler.tick()
+  await flush()
+  assert.equal(calls, 2, 'the next scheduled instant is not mistaken for an already-handled one')
+  assert.equal(next.fired, 1)
+  assert.equal(next.due, 1)
+})
+
+test('a skipped_overlap accounting row starts at the due instant, never after it finishes', async () => {
+  // The caller records startedAt = info.scheduledFor and finishedAt = now when
+  // onSkipped fires. The scheduledFor the scheduler hands over must be the
+  // due instant (<= now), so the row's times stay consistent and cannot sort
+  // ahead of a real failed run as REL-QA-02 observed.
+  const now = new Date('2026-12-20T18:00:40.033Z')
+  const daily = { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' }
+  let recorded
+  const scheduler = createScheduler({
+    listTasks: async () => [{ id: 't-overlap', title: 'overlap', trigger: daily, createdAt: '2026-12-20T18:00:03.443Z' }],
+    listCarriers: async () => [],
+    previousFireAt,
+    isDue,
+    now: () => new Date(now),
+    mode: MODE_OWN,
+    isTaskBlocked: () => true,
+    onSkipped: async (_task, info) => {
+      recorded = { startedAt: info.scheduledFor, finishedAt: new Date().toISOString() }
+    },
+    runTask: async () => { throw new Error('must not run while blocked') },
+  })
+  await scheduler.tick()
+  assert.ok(recorded, 'the skip was reported')
+  assert.equal(recorded.startedAt, '2026-12-20T01:00:00.000Z', 'the due 09:00 Shanghai instant')
+  assert.ok(recorded.startedAt <= recorded.finishedAt, 'startedAt must not be later than finishedAt')
+  assert.equal(Date.parse(recorded.startedAt), new Date(recorded.startedAt).getTime())
 })
