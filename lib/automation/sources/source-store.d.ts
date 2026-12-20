@@ -1,7 +1,7 @@
 import type { DomainTable } from '../storage/domain-access.js';
 import { type SourceStateEvent } from './source-state.js';
 import type { ObservationErrorKind, ObservationOrigin, ObservationOutcome, ProbeResult, SourceMetaRecord, SourceObservationRecord, SourceProbeRecord, SourceSettingsRecord, SourceStateLogRecord, SourceStateRecord } from './types.js';
-export declare const SOURCE_TABLES: readonly ["sourceSettings", "sourceMeta", "sourceProbes", "sourceObservations", "sourceState", "sourceStateLog"];
+export declare const SOURCE_TABLES: readonly ["source_settings", "source_meta", "source_probes", "source_observations", "source_state", "source_state_log"];
 export type SourceTableName = (typeof SOURCE_TABLES)[number];
 export interface SourceStoreDeps {
     table(name: SourceTableName): DomainTable | undefined;

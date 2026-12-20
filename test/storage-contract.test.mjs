@@ -25,7 +25,7 @@ import { openJsonDomain } from '../lib/automation/storage/json-domain.js'
 // 'schedules' — the minimal-host test caught that the hard way.
 const TABLES = [
   'tasks', 'runs', 'scheduler',
-  'sourceSettings', 'sourceMeta', 'sourceProbes', 'sourceObservations', 'sourceState', 'sourceStateLog',
+  'source_settings', 'source_meta', 'source_probes', 'source_observations', 'source_state', 'source_state_log',
 ]
 
 /**
@@ -207,4 +207,10 @@ test('the contract tables are the real ones the domain declares', async () => {
     declared.filter(name => name !== 'reports'),
     'the contract must exercise the run-path tables the domain really declares',
   )
+})
+
+test('every domain table name is legal for the host storageDomain (lower snake_case)', async () => {
+  const { domainSpec } = await import('../lib/automation/storage/storage-domain.js')
+  const bad = Object.keys(domainSpec.tables).filter(name => !/^[a-z][a-z0-9_]*$/.test(name))
+  assert.deepEqual(bad, [], 'host storageDomain UNIT_NAME_RE rejects: ' + bad.join(', '))
 })

@@ -126,3 +126,39 @@ test('the mode list drops presets the host marked broken', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a failed storage domain makes task create fail instead of claiming success', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-page-domain-down-'))
+  let handler
+  const storageDomain = { open: async () => { throw new Error('malformed-medium: invalid table name') } }
+  const ctx = {
+    get: name => (name === 'storageDomain' ? storageDomain : undefined),
+    inject: (deps, fn) => fn({
+      effect: fn2 => { fn2(); return () => {} },
+      webServer: { register: options => { handler = options.handler; return { dispose() {} } } },
+      get: name => (name === 'storageDomain' ? storageDomain : undefined),
+      inject: (d, f) => f({ get: () => undefined }),
+    }),
+    logger: { info: () => {} },
+  }
+  try {
+    apply(ctx, { workspaceRoot: dir })
+    const payload = JSON.stringify({
+      title: 'domain unavailable task', description: '', instruction: '只回复 pong',
+      category: 'research', trigger: { cadence: 'daily', time: '09:00', timeZone: 'Asia/Shanghai' },
+    })
+    const req = {
+      method: 'POST', url: '/dti-page/task/create',
+      headers: { 'content-length': String(payload.length) },
+      on(ev, fn) { if (ev === 'data') fn(Buffer.from(payload)); if (ev === 'end') fn() },
+    }
+    const response = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v }, end(b) { this.body = b } }
+    await handler(req, response)
+    const body = response.body ? JSON.parse(response.body) : {}
+    assert.notEqual(response.statusCode, 200, 'create must not claim success when the storage domain failed to open')
+    assert.equal(body.ok, undefined)
+    assert.equal(body.error, 'create_failed')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -1,7 +1,7 @@
 /**
  * Durable source health state machine (Phase 1, pure).
  *
- * sourceState is a persisted state, not recomputed from a window on every
+ * source_state is a persisted state, not recomputed from a window on every
  * event. successRate here is an input (ok/(ok+fail+partial), skip excluded);
  * probe results never enter successRate. A failed state blocks gateway calls
  * until its cooldown; one half-open call is then allowed and its result drives

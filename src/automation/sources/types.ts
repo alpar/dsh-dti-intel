@@ -54,7 +54,7 @@ export interface SourceDef {
   /** Regex (or literal fallback) matched against legacy source_health names. */
   readonly aliases: readonly string[]
   readonly defaultRoles: readonly string[]
-  /** Hard authorization ceiling: roles in sourceSettings.roles must be a subset. */
+  /** Hard authorization ceiling: roles in source_settings.roles must be a subset. */
   readonly grantableRoles: readonly string[]
   /** Hosts the source may contact; every fetch URL must stay inside this set. */
   readonly allowedHosts: readonly string[]
