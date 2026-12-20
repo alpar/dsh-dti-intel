@@ -100,8 +100,6 @@ export interface PageHandlerOptions {
     sourceStore?: unknown;
     /** Runs one adapter probe for the console's probe route. */
     probeSource?: (sourceId: string) => Promise<ProbeResult | undefined>;
-    /** Host web tool readout for the source console's host-tools block. */
-    readHostTools?: () => Promise<unknown[]>;
     [key: string]: unknown;
 }
 /** One dispatched request; `body()` is lazy so read-only routes never buffer. */
@@ -203,8 +201,6 @@ export interface PageContext {
     readonly sourceStore?: SourceStore;
     /** Runs one source probe via its adapter; undefined when no probe exists. */
     probeSource?(sourceId: string): Promise<ProbeResult | undefined>;
-    /** Host web tools (web_search / web_fetch): availability, providers and roles. */
-    readHostTools?(): Promise<unknown[]>;
 }
 /** Assemble the page context once; services never re-derive these paths. */
 export declare function createPageContext(options: PageHandlerOptions): PageContext;

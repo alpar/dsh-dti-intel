@@ -28,7 +28,7 @@
 
 **综合检索改回宿主 web_search 工具直调。** 上一版的 `websearch` gateway source 撤回（数据源 11 → 10，全部保留 probe）：综合网页检索现在由子智能体直接调用宿主的 `web_search` 工具，不再经 `dti_source_state` / `dti_source_call`。三个取数角色预设重新挂 `@deepseek-ai/dsh-tool-web`（search:true、fetch:false，抓正文仍用 gateway 的 `webfetch` source），`web_search` 加回 ROLE_TOOL_ALLOW。WebFetch 的 POST/body 扩展、hostSearch 接线与 websearch adapter 一并移除。
 
-**collector-cn 增加宿主 web_fetch，config-ui 展示宿主工具状态。** collector-cn 的 dsh-tool-web 开 fetch:true，ROLE_TOOL_ALLOW 加 web_fetch（其它取数角色仍只有 web_search）。config-ui「数据源」页新增「宿主工具」区块，用 ctx.web 的 searchReady/fetchReady 与 listProviders 展示 web_search / web_fetch 的可用性、已注册 provider 和可用角色；`/dti-page/sources` 增加 `hostTools` 字段。
+**collector-cn 增加宿主 web_fetch；config-ui 的宿主工具只读区块撤掉。** collector-cn 的 dsh-tool-web 开 fetch:true，ROLE_TOOL_ALLOW 加 web_fetch（其它取数角色仍只有 web_search）。config-ui 数据源页不展示宿主工具：web_search / web_fetch 由预设与 ROLE_TOOL_ALLOW 决定，不能配置也没有 probe，不属于可管理的数据源；之前临时加的 hostTools 只读区块与字段已撤。
 
 ## [1.10.0] - 2026-12-19
 
