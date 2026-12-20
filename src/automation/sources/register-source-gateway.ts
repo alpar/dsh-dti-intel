@@ -6,7 +6,7 @@ import type { PluginContext } from '../tools/types.js'
 import { asResolver, resolveSecret } from '../tools/collector-credentials.js'
 import { createSourceGateway } from './source-gateway.js'
 import { registerSourceGatewayTools } from './source-gateway-tools.js'
-import { createSourceAdapters, hostWebSearchOf } from './adapters/index.js'
+import { createSourceAdapters } from './adapters/index.js'
 import type { SourceStore } from './source-store.js'
 
 export function registerSourceGatewayForRuntime(store: SourceStore, ctx: PluginContext): void {
@@ -14,7 +14,6 @@ export function registerSourceGatewayForRuntime(store: SourceStore, ctx: PluginC
     store,
     callAdapter: createSourceAdapters({
       getSecret: async (ref: string) => resolveSecret(asResolver(ctx.credentials), ref),
-      hostSearch: hostWebSearchOf(ctx),
     }),
     hasCredential: async (refs: readonly string[]) => {
       for (const ref of refs) {

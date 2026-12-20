@@ -8,9 +8,6 @@ export interface FetchTextDeps {
 export interface FetchTextOptions {
     allowedHosts: readonly string[];
     headers?: Record<string, string>;
-    /** Defaults to GET. POST is for JSON search APIs (websearch). */
-    method?: 'GET' | 'POST';
-    body?: string;
     signal?: AbortSignal;
     timeoutMs?: number;
     maxChars?: number;

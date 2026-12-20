@@ -11,7 +11,7 @@ import z from '@deepseek-ai/schemastery'
 import { notConfigured } from '../automation/errors.js'
 import { openDomainAccess, type DomainTable } from '../automation/storage/domain-access.js'
 import { createSourceStore } from '../automation/sources/source-store.js'
-import { createSourceAdapters, hostWebSearchOf } from '../automation/sources/adapters/index.js'
+import { createSourceAdapters } from '../automation/sources/adapters/index.js'
 import { createSourceProber } from '../automation/sources/source-probe.js'
 import { sourceById } from '../automation/sources/registry.js'
 import { asResolver, resolveSecret } from '../automation/tools/collector-credentials.js'
@@ -169,7 +169,6 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
   const sourceStore = createSourceStore({ table: name => domain.tableOrUndefined(name) as DomainTable | undefined })
   const sourceAdapters = createSourceAdapters({
     getSecret: async (ref: string) => resolveSecret(asResolver(ctx.get('credentials') as never), ref),
-    hostSearch: hostWebSearchOf(ctx),
   })
   const sourceProber = createSourceProber(sourceAdapters)
   const probeSource = async (sourceId: string) => {

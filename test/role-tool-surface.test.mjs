@@ -61,16 +61,16 @@ test('no allow list names a host-global integration tool', () => {
   }
 })
 
-test('old retrieval tools are gone; only collectors and verifier get the gateway trio', () => {
-  const oldTools = ['web_search', 'web_fetch', 'advanced_search', 'multi_search', 'platform_search', 'domain_search', 'research']
+test('web_search is direct on retrieval roles; old extra retrieval tools are gone; gateway trio stays', () => {
+  const oldTools = ['web_fetch', 'advanced_search', 'multi_search', 'platform_search', 'domain_search', 'research']
   const gateway = ['dti_source_state', 'dti_source_call', 'dti_source_call_batch']
-  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier', 'dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier']) {
+    assert.ok(ROLE_TOOL_ALLOW[role].includes('web_search'), role + ' must get host web_search directly')
+    for (const name of gateway) assert.ok(ROLE_TOOL_ALLOW[role].includes(name), role + ' must keep ' + name)
     for (const name of oldTools) assert.equal(ROLE_TOOL_ALLOW[role].includes(name), false, role + ' must not keep old ' + name)
   }
-  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier']) {
-    for (const name of gateway) assert.ok(ROLE_TOOL_ALLOW[role].includes(name), role + ' must keep ' + name)
-  }
   for (const role of ['dti-analyst', 'dti-daily-writer', 'dti-research-writer', 'dti-painter']) {
+    assert.equal(ROLE_TOOL_ALLOW[role].includes('web_search'), false, role + ' must not keep web_search')
     for (const name of gateway) assert.equal(ROLE_TOOL_ALLOW[role].includes(name), false, role + ' must not keep ' + name)
   }
 })

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { fetchText, hostAllowed, isPrivateAddress } from '../lib/automation/sources/adapters/http.js'
 import { parseRssItems, parseAtomEntries } from '../lib/automation/sources/adapters/feed.js'
-import { createSourceAdapters, hostWebSearchOf } from '../lib/automation/sources/adapters/index.js'
+import { createSourceAdapters } from '../lib/automation/sources/adapters/index.js'
 import { createSourceProber } from '../lib/automation/sources/source-probe.js'
 import { sourceById } from '../lib/automation/sources/registry.js'
 
@@ -140,13 +140,10 @@ test('GitHub adapter sends the token header and maps search repositories to Sour
   assert.ok(gh.calls[0].url.includes('api.github.com/search/repositories'))
 })
 
-test('removed sources are gone; the preset no longer mounts tool-web', async () => {
+test('removed sources are gone', async () => {
   assert.equal(sourceById('weibo'), undefined)
   assert.equal(sourceById('reddit'), undefined)
-
-  const here = dirname(fileURLToPath(import.meta.url))
-  const patch = readFileSync(join(here, '..', 'preset', 'dsh-dti-intel', 'agent.patch.yml'), 'utf8')
-  assert.equal(patch.includes('tool-web'), false, 'collector presets must no longer mount dsh-tool-web')
+  assert.equal(sourceById('websearch'), undefined, 'websearch is a host tool now, not a gateway source')
 })
 
 test('bilibili adapter primes buvid3 cookie from homepage, calls search API and parses video items', async () => {
@@ -244,57 +241,4 @@ test('source prober passes a fetch source probe url to the adapter', async () =>
   assert.equal(seen[1].input.query, 'AI')
 })
 
-test('websearch prefers the host ctx.web.search result and normalizes its sources', async () => {
-  const calls = []
-  const hostSearch = async (req, signal) => { calls.push(req); return { sources: [{ url: 'https://a.example/x', title: 'Host hit', snippet: 'hello' }] } }
-  const a = createSourceAdapters({ hostSearch })
-  const res = await a(sourceById('websearch'), { source: 'websearch', action: 'search', query: 'AI', limit: 3 }, {})
-  assert.equal(res.ok, true)
-  assert.equal(res.items[0].title, 'Host hit')
-  assert.equal(res.items[0].url, 'https://a.example/x')
-  assert.equal(res.items[0].summary, 'hello')
-  assert.deepEqual(calls[0], { query: 'AI', maxResults: 3 })
-})
 
-test('websearch falls back to AnySearch then Tavily over HTTPS POST', async () => {
-  const calls = []
-  const okFetch = async (url, init) => {
-    calls.push({ url: String(url), init })
-    return resp(JSON.stringify({ code: 0, data: { results: [{ url: 'https://any.example', title: 'Any hit', snippet: 'as' }] } }))
-  }
-  const a = createSourceAdapters({ fetchImpl: okFetch, lookupHost, getSecret: async () => 'k' })
-  let res = await a(sourceById('websearch'), { source: 'websearch', action: 'search', query: 'AI', limit: 3 }, {})
-  assert.equal(res.ok, true)
-  assert.equal(res.items[0].title, 'Any hit')
-  assert.equal(calls[0].init.method, 'POST')
-  assert.equal(calls[0].init.headers.authorization, 'Bearer k')
-  assert.ok(calls[0].body === undefined || JSON.parse(calls[0].init.body).query === 'AI')
-
-  const tavilyFetch = async (url) => String(url).includes('anysearch')
-    ? resp('{"code":401}', { status: 403 })
-    : resp(JSON.stringify({ results: [{ url: 'https://tav.example', title: 'Tav hit', content: 'tc' }] }))
-  const b = createSourceAdapters({ fetchImpl: tavilyFetch, lookupHost, getSecret: async () => 'k' })
-  res = await b(sourceById('websearch'), { source: 'websearch', action: 'search', query: 'AI', limit: 3 }, {})
-  assert.equal(res.ok, true)
-  assert.equal(res.items[0].title, 'Tav hit')
-  assert.equal(res.items[0].summary, 'tc')
-})
-
-test('websearch reports every provider failure when host search is missing and direct APIs fail', async () => {
-  const a = createSourceAdapters({ fetchImpl: async () => resp('nope', { status: 403 }), lookupHost, getSecret: async () => 'k' })
-  const res = await a(sourceById('websearch'), { source: 'websearch', action: 'search', query: 'AI' }, {})
-  assert.equal(res.ok, false)
-  assert.match(res.error.message, /anysearch/)
-  assert.match(res.error.message, /tavily/)
-  const invalid = await a(sourceById('websearch'), { source: 'websearch', action: 'search' }, {})
-  assert.equal(invalid.error.kind, 'invalid_args')
-})
-
-test('hostWebSearchOf reads ctx.web.search and returns undefined without the service', async () => {
-  const web = { search: async (req, signal) => ({ sources: [{ url: 'https://x.example', title: 'x' }] }) }
-  const host = hostWebSearchOf({ get: name => name === 'web' ? web : undefined })
-  assert.equal(typeof host, 'function')
-  const got = await host({ query: 'q', maxResults: 2 })
-  assert.equal(got.sources[0].url, 'https://x.example')
-  assert.equal(hostWebSearchOf({ get: () => undefined }), undefined)
-})

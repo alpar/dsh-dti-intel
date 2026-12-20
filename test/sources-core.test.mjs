@@ -19,7 +19,7 @@ const T0 = '2026-12-20T01:00:00.000Z'
 const at = ms => new Date(Date.parse(T0) + ms).toISOString()
 
 test('registry: all sources use retrieval need and defaultRoles stay inside grantableRoles', () => {
-  assert.equal(SOURCES.length, 11)
+  assert.equal(SOURCES.length, 10)
   for (const def of SOURCES) {
     assert.equal(def.need, 'retrieval', def.id)
     for (const role of def.defaultRoles) assert.ok(def.grantableRoles.includes(role), def.id + ' default role outside grantable: ' + role)
@@ -29,14 +29,14 @@ test('registry: all sources use retrieval need and defaultRoles stay inside gran
   assert.deepEqual(sourceById('bilibili').grantableRoles, ['dti-collector-cn', 'dti-collector-en'])
   assert.equal(sourceById('weibo'), undefined, 'weibo was removed from the source list')
   assert.equal(sourceById('reddit'), undefined, 'reddit was removed from the source list')
-  assert.ok(sourceById('websearch').grantableRoles.includes('dti-verifier'))
+  assert.equal(sourceById('websearch'), undefined, 'websearch is no longer a gateway source: host web_search is a tool now')
 })
 
 test('registry: aliases resolve legacy source_health names including GitHub topics', () => {
   assert.equal(resolveSourceId('GitHub topic world-model'), 'github')
   assert.equal(resolveSourceId('GitHub owner/repo'), 'github')
   assert.equal(resolveSourceId('Google News EN RSS'), 'googlenews')
-  assert.equal(resolveSourceId('综合中文网页检索 magpie web_search'), 'websearch')
+  assert.equal(resolveSourceId('综合中文网页检索 magpie web_search'), null)
   assert.equal(resolveSourceId('B 站 视频'), 'bilibili')
   assert.equal(resolveSourceId('csrc.gov.cn（证监会）'), null)
   assert.equal(resolveSourceId(''), null)
