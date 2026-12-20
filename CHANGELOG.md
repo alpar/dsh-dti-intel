@@ -4,17 +4,11 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
-## [1.11.0] - 2026-12-20
+## [1.12.0] - 2026-12-20
 
-数据源取数统一走 Source Gateway：新增 source 设置、状态与观测，上线 gateway 三工具与首批 source adapter，旧检索工具退出白名单。
-
-**Source Gateway 三工具。** 新增 `dti_source_state`、`dti_source_call`、`dti_source_call_batch`：按角色返回可用 source、预算与 blocked 原因；每次调用经 source/action/授权/凭据/预算/源健康闸门，成功与失败都写 observation 并驱动 source 状态机（冷却、半开、恢复）。sourceSettings、sourceObservations、sourceState 等存 storageDomain。
-
-**首批 source adapter。** 接入 Google News、Bing News、Hacker News、arXiv、GitHub、微信公众号、Reddit、Bilibili；统一 SSRF 校验、超时与响应大小限制、日期过滤和字段归一。旧 `web_search` / `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research` 移出角色白名单，collector preset 的 `tool-web` 与 `dti_script_run` 的 `collect_github` 同步下线。
+数据源配置页、source adapter 扩展与宿主 web 工具切换；修复 gateway 工具面与 source_state schema 造成的启动无数据。
 
 **数据源配置页。** config-ui 的「数据源」页签对接 Source Store：列表/筛选、开关、角色授权、检测与恢复、详情抽屉与凭据输入；凭据随 SourceDef.credentials 动态列表，并接管原 dsh-free-search 的搜索 key（ANYSEARCH_API_KEY、TAVILY_API_KEY、EXA_API_KEY）。「通用」「环境检测」沿用，环境检测页去灰框。
-
-**文档同步。** `dti-news-protocol` 增 §0 Source Gateway 入口规范并改写 §1–§9；README 配置卡改四页签，环境检测去掉 `dsh-free-search` 依赖。
 
 **子角色 gateway 工具面修复。** `dti_source_*` 原由根预设的 `dti-automation` 注册，子角色预设不继承另一预设的作用域，三个取数角色的白名单里有工具名、请求头里却没有工具（实际采集退回直连）。新增 `@alpar/dsh-dti-intel/source-gateway` 预设入口，挂到 collector-cn、collector-en、verifier 三个取数预设，按同一 storageDomain 的 source store 注册 gateway 三工具；同时把只读白名单的 `readImage` 改为宿主真实工具名 `read_image`。
 
@@ -29,6 +23,16 @@
 **综合检索改回宿主 web_search 工具直调。** 上一版的 `websearch` gateway source 撤回（数据源 11 → 10，全部保留 probe）：综合网页检索现在由子智能体直接调用宿主的 `web_search` 工具，不再经 `dti_source_state` / `dti_source_call`。三个取数角色预设重新挂 `@deepseek-ai/dsh-tool-web`（search:true、fetch:false，抓正文仍用 gateway 的 `webfetch` source），`web_search` 加回 ROLE_TOOL_ALLOW。WebFetch 的 POST/body 扩展、hostSearch 接线与 websearch adapter 一并移除。
 
 **collector-cn 增加宿主 web_fetch；config-ui 的宿主工具只读区块撤掉。** collector-cn 的 dsh-tool-web 开 fetch:true，ROLE_TOOL_ALLOW 加 web_fetch（其它取数角色仍只有 web_search）。config-ui 数据源页不展示宿主工具：web_search / web_fetch 由预设与 ROLE_TOOL_ALLOW 决定，不能配置也没有 probe，不属于可管理的数据源；之前临时加的 hostTools 只读区块与字段已撤。
+
+## [1.11.0] - 2026-12-20
+
+数据源取数统一走 Source Gateway：新增 source 设置、状态与观测，上线 gateway 三工具与首批 source adapter，旧检索工具退出白名单。
+
+**Source Gateway 三工具。** 新增 `dti_source_state`、`dti_source_call`、`dti_source_call_batch`：按角色返回可用 source、预算与 blocked 原因；每次调用经 source/action/授权/凭据/预算/源健康闸门，成功与失败都写 observation 并驱动 source 状态机（冷却、半开、恢复）。sourceSettings、sourceObservations、sourceState 等存 storageDomain。
+
+**首批 source adapter。** 接入 Google News、Bing News、Hacker News、arXiv、GitHub、微信公众号、Reddit、Bilibili；统一 SSRF 校验、超时与响应大小限制、日期过滤和字段归一。旧 `web_search` / `web_fetch` / `advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research` 移出角色白名单，collector preset 的 `tool-web` 与 `dti_script_run` 的 `collect_github` 同步下线。
+
+**文档同步。** `dti-news-protocol` 增 §0 Source Gateway 入口规范并改写 §1–§9；README 配置卡改四页签，环境检测去掉 `dsh-free-search` 依赖。
 
 ## [1.10.0] - 2026-12-19
 
