@@ -20,6 +20,8 @@
 
 **重启后整页无数据的修复。** 源检测写入的 source_state 记录里 `halfOpenOwner: null`，而 domainSpec 的 schema 只接受 string。宿主下次启动时 storageDomain 对全部记录做 schema 校验（invalid-record），整份 dti_automation 域打不开，主页与配置页都读到空。现在 `halfOpenOwner` 允许 null（与 `halfOpenLeaseUntil` 对齐），并加回归测试断言状态机各步输出都能通过 domain schema。
 
+**数据源检测覆盖修复。** 「全部检测」原来只覆盖 `probe` 非空的 5 个源（其中 websearch 没有 adapter，必报失败）；hackernews、wechat、bilibili 有 adapter 却没挂 probe，所以列表 13 个里只测出 5 个。现在给这三个源补 probe（实测成功），probe-all 的 summary 增加 `skipped`，UI 提示「已检测 N 个可检测源 · 另有 M 个未检测（无直连检测方式）」，按钮加 tooltip。reddit（查询 422）和没有 adapter 的源仍未接检测。
+
 ## [1.10.0] - 2026-12-19
 
 画报摘要与分块修正、配图格式放开，GitHub 采集接入宿主凭据库。
