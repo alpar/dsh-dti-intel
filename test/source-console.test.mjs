@@ -31,15 +31,15 @@ async function call(handlerFn, method, url, body) {
   return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null }
 }
 
-test('sources list + detail return 13 rows, counts, stats and detail fields', async () => {
+test('sources list + detail return 11 rows, counts, stats and detail fields', async () => {
   const h = setup()
   try {
     await h.store.ensureSeeded()
     let r = await call(h.handler, 'GET', '/dti-page/sources')
     assert.equal(r.status, 200)
     assert.equal(r.body.ok, true)
-    assert.equal(r.body.rows.length, 13)
-    assert.equal(r.body.counts.all, 13)
+    assert.equal(r.body.rows.length, 11)
+    assert.equal(r.body.counts.all, 11)
     assert.equal(r.body.revision, 0)
     const gh = r.body.rows.find(x => x.id === 'github')
     assert.equal(gh.name, 'GitHub')
@@ -127,9 +127,9 @@ test('probe caches for 10 minutes, records probe/state, and recover forces a ret
     assert.equal(h.store.getState('github').state, 'ok')
     assert.equal(h.store.getState('github').recovering, true)
 
-    const unsupported = await call(h.handler, 'POST', '/dti-page/sources/probe', { id: 'weibo' })
-    assert.equal(unsupported.status, 400)
-    assert.equal(unsupported.body.reason, 'probe_unsupported')
+    const missing = await call(h.handler, 'POST', '/dti-page/sources/probe', { id: 'weibo' })
+    assert.equal(missing.status, 400)
+    assert.equal(missing.body.reason, 'unknown_source')
   } finally { rmSync(h.dir, { recursive: true, force: true }) }
 })
 
@@ -143,7 +143,7 @@ test('probe-all runs enabled probe-capable sources, reports summary, and rate li
     assert.equal(r.body.summary.total, 11, 'eleven sources have a probe after sogou/toutiao/webfetch')
     assert.equal(r.body.results.length, r.body.summary.total)
     assert.equal(r.body.summary.ok, r.body.summary.total)
-    assert.equal(r.body.summary.skipped, 2, 'reddit and weibo are the only non-probeable sources left')
+    assert.equal(r.body.summary.skipped, 0, 'all 11 sources now have a probe; removed-source settings must not leak into the count')
     const probedIds = r.body.results.map(x => x.id).sort()
     for (const id of ['hackernews', 'wechat', 'bilibili', 'sogou', 'toutiao', 'webfetch']) assert.ok(probedIds.includes(id), 'probe-all must cover ' + id)
     const again = await call(h.handler, 'POST', '/dti-page/sources/probe-all', {})

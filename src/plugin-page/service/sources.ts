@@ -254,7 +254,9 @@ export function createSourcesService(ctx: PageContext): PageHandlers {
       const store = requireStore()
       await store.ensureSeeded()
       const enabled = new Set(store.listSettings().filter(s => s.enabled).map(s => s.sourceId))
-      const targets = listSources().filter(def => def.probe !== null && enabled.has(def.id))
+      const allDefs = listSources()
+      const targets = allDefs.filter(def => def.probe !== null && enabled.has(def.id))
+      const skippedEnabled = allDefs.filter(def => def.probe === null && enabled.has(def.id)).length
       const results: Array<Record<string, unknown>> = []
       let cursor = 0
       const worker = async (): Promise<void> => {
@@ -272,7 +274,7 @@ export function createSourcesService(ctx: PageContext): PageHandlers {
       await Promise.all([worker(), worker()])
       const ok = results.filter(r => r.ok === true).length
       const cached = results.filter(r => r.cached === true).length
-      request.json(200, { ok: true, results, summary: { total: results.length, ok, fail: results.length - ok, cached, skipped: enabled.size - targets.length }, revision: store.getMeta().revision })
+      request.json(200, { ok: true, results, summary: { total: results.length, ok, fail: results.length - ok, cached, skipped: skippedEnabled }, revision: store.getMeta().revision })
     },
 
     'sources.recover': async request => {
