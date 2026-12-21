@@ -21,7 +21,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { renderReportHtml, reportDigest, reportPeriod } from '../lib/plugin-page/server/reports.js'
+import { renderReportHtml, reportDigest, reportPeriod, reportCategory } from '../lib/plugin-page/server/reports.js'
 
 const argRoot = (() => {
   const i = process.argv.indexOf('--root')
@@ -53,7 +53,11 @@ for (const name of readdirSync(reportsDir)) {
   }
   const digest = reportDigest(md)
   const date = name.match(REPORT_PATTERN)[1]
-  const html = renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date })
+  // The renderer picks the layout from `category`, and only the pictorial family
+  // has a non-newspaper one. Omitting it silently downgraded every picture card
+  // to a newspaper front page, so the category has to travel with the file name.
+  const category = reportCategory(name)
+  const html = renderReportHtml({ title: digest.title, markdown: md, date: reportPeriod(date) || date, category })
   const htmlPath = mdPath.replace(/\.md$/, '.html')
   try {
     writeFileSync(htmlPath, html, 'utf8')
