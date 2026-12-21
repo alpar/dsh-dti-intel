@@ -59,7 +59,8 @@ button{font:inherit}
 .bar-sep{font-family:var(--f-display);font-size:15px;color:var(--line-strong)}
 .bar-sub{font-family:var(--f-display);font-size:14px;letter-spacing:.14em;color:var(--ink-3);white-space:nowrap}
 .bar-meta{font-family:var(--f-display);font-size:13px;letter-spacing:.12em;color:var(--ink-3);white-space:nowrap}
-.bar-issue{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-family:var(--f-display);font-size:13px;font-weight:700;letter-spacing:.14em;color:#4a3226;background:linear-gradient(135deg,#fff8ea 0%,#f3e6cf 100%);border:1px solid rgba(185,168,128,.5);border-radius:999px;padding:5px 13px;white-space:nowrap;box-shadow:0 4px 10px rgba(120,90,60,.1)}
+.bar-title{margin-left:auto;font-family:var(--f-display);font-size:14px;font-weight:700;letter-spacing:.1em;color:#4a3226;white-space:nowrap}
+.bar-issue{margin-left:0;display:inline-flex;align-items:center;gap:6px;font-family:var(--f-display);font-size:13px;font-weight:700;letter-spacing:.14em;color:#4a3226;background:linear-gradient(135deg,#fff8ea 0%,#f3e6cf 100%);border:1px solid rgba(185,168,128,.5);border-radius:999px;padding:5px 13px;white-space:nowrap;box-shadow:0 4px 10px rgba(120,90,60,.1)}
 .tools{margin-left:auto;display:flex;align-items:center;gap:10px}
 .draft-tag{font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.14em;color:var(--gold);background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:999px;padding:3px 11px;white-space:nowrap}
 .tabs{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--card-2);border:1px solid rgba(120,90,60,.28)}
@@ -72,12 +73,13 @@ button{font:inherit}
 .head{padding:32px var(--rp) 22px;text-align:center;border-bottom:1px solid rgba(120,90,60,.14)}
 .ribbon{display:inline-flex;align-items:center;gap:9px;font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.24em;text-indent:.24em;color:#4a3226;background:linear-gradient(135deg,#fff8ea 0%,#f3e6cf 100%);border:1px solid rgba(185,168,128,.5);border-radius:999px;padding:7px 20px 7px 16px;box-shadow:0 6px 14px rgba(120,90,60,.14),inset 0 1px 0 rgba(255,255,255,.7)}
 .ribbon::before{content:"✦";color:#c9a24a;font-size:12px;letter-spacing:0;text-indent:0}
-.head h1{margin:14px 0 0;font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px);letter-spacing:.1em;line-height:1.35;color:#4a3226}
+.head h1{margin:0;font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px);letter-spacing:.1em;line-height:1.35;color:#4a3226}
 .head-meta{margin:10px 0 0;font-family:var(--f-display);font-size:13px;letter-spacing:.14em;color:var(--ink-3)}
 .head-meta b{color:var(--ink-2);font-weight:600}
 .head-meta i{font-style:normal;margin:0 8px;color:var(--line-strong)}
 .tagline{margin:14px auto 0;max-width:1060px;font-family:var(--f-body);font-size:14.5px;line-height:1.85;letter-spacing:.04em;color:var(--ink-2)}
 .tagline b{font-family:var(--f-display);font-weight:700;font-size:13px;letter-spacing:.16em;color:var(--navy-2);margin-right:7px}
+.tagline--foot{margin:18px var(--rp) 0;max-width:none;padding:12px 0 0;border-top:1px dashed var(--line);font-size:13px;line-height:1.8;color:var(--ink-3)}
 
 /* mast extra: status + notice */
 .mast-extra{padding:18px var(--rp) 0}
@@ -324,6 +326,7 @@ table.mr-table{width:100%;border-collapse:collapse;table-layout:fixed;font-famil
   .bar{flex-wrap:wrap;gap:6px 10px;padding:9px 16px}
   .brand{font-size:17px}
   .bar-meta,.draft-tag{display:none}
+  .bar-title{font-size:11.5px;letter-spacing:.04em}
   .bar-issue{font-size:11.5px;letter-spacing:.1em;padding:4px 10px}
   .bar-sub{font-size:13px;letter-spacing:.1em}
   .tools{margin-left:auto}
