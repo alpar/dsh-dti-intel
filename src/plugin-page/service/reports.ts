@@ -233,7 +233,11 @@ export function createReportsService(ctx: PageContext): PageHandlers {
       // against the wrong categories.
       const file = await findReport(date)
       const categories = categoriesForDomain(file ? domainOfReportFile(file) : '')
-      request.json(200, { date, ...checkDailyReport(markdown, { categories }) })
+      // A monitor report is a watch list (tenders / awards / patents), not a
+      // 15–25 item news digest. Passing its own kind keeps the shape checks
+      // (sources, forbidden markup) without applying the daily-list bounds.
+      const kind = reportCategory(basename(file || ''))
+      request.json(200, { date, ...checkDailyReport(markdown, { categories, kind }) })
     },
   }
 }

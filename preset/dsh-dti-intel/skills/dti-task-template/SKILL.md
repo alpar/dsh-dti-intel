@@ -93,7 +93,8 @@ variables: [week]
 - 不要写运行头、`run_id`、流水线根目录、波次、角色、Lead 纪律、飞书命令——这些由预设与 `buildRunPrompt` 提供，重复会让提示词出现两遍并漂移。
 - 落盘路径只写在 `output`，正文不重复；拼装时渲染成「报告落盘（逐字使用）」。
 - 正文与 `output` 里出现的 `{{x}}` 必须写进 `variables`。
-- 新增打包模板后要更新 `test/templates.test.mjs` 的内置 id 列表（当前 15 个）。
+- 新增打包模板后要更新 `test/templates.test.mjs` 的内置 id 列表（当前 16 个）。
+- 监测清单类模板用 `category: monitor`（如 `templates/dti-tender-patent-daily.md`）：触发频率仍可是 `daily`，但不会被套用日报的 15–25 条与四类分类，也不会被运行产物检查跳过。
 
 ## 4. 占位符（拼装提示词时渲染）
 

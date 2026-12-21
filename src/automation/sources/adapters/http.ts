@@ -22,6 +22,9 @@ export interface FetchTextDeps {
 export interface FetchTextOptions {
   allowedHosts: readonly string[]
   headers?: Record<string, string>
+  /** Defaults to GET. POST is used by JSON search endpoints that reject query strings. */
+  method?: 'GET' | 'POST'
+  body?: string
   signal?: AbortSignal
   timeoutMs?: number
   maxChars?: number
@@ -97,11 +100,16 @@ function pinnedFetch(url: URL, address: string, init: RequestInit): Promise<Resp
   return new Promise((resolve, reject) => {
     const controllerSignal = init.signal
     let settled = false
-    const headers = init.headers instanceof Headers
+    const headers: Record<string, string> = init.headers instanceof Headers
       ? Object.fromEntries(init.headers.entries())
-      : (init.headers ?? {}) as Record<string, string>
+      : { ...((init.headers ?? {}) as Record<string, string>) }
+    const method = init.method ?? 'GET'
+    const body = typeof init.body === 'string' ? init.body : undefined
+    if (body !== undefined && !Object.keys(headers).some(name => name.toLowerCase() === 'content-length')) {
+      headers['content-length'] = String(Buffer.byteLength(body))
+    }
     const request = httpsRequest(url, {
-      method: 'GET',
+      method,
       headers,
       ...(isIP(url.hostname) === 0 ? { servername: url.hostname } : {}),
       lookup: (_hostname, options, callback) => {
@@ -132,7 +140,7 @@ function pinnedFetch(url: URL, address: string, init: RequestInit): Promise<Resp
       cleanup()
       if (!settled) reject(error)
     })
-    request.end()
+    request.end(body)
   })
 }
 
@@ -194,7 +202,13 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
     options.signal?.addEventListener('abort', onAbort, { once: true })
     let response: Response
     try {
-      const init = { method: 'GET', redirect: 'manual' as const, headers: options.headers, signal: controller.signal }
+      const init: RequestInit = {
+        method: options.method ?? 'GET',
+        redirect: 'manual',
+        headers: options.headers,
+        ...(options.body === undefined ? {} : { body: options.body }),
+        signal: controller.signal,
+      }
       response = fetchImpl
         ? await fetchImpl(url.toString(), init)
         : await pinnedFetch(url, allowed.address, init)
@@ -217,6 +231,10 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
         return { ok: false, kind: 'invalid_args', message: 'invalid redirect URL' }
       }
       if (nextUrl.origin !== url.origin && options.headers !== undefined) options = { ...options, headers: undefined }
+      // A redirected POST must not replay its form body to the next location.
+      // 303 is explicitly GET; 301/302/307/308 are treated the same here so a
+      // source can never post to a URL the caller did not address.
+      if ((options.method ?? 'GET') !== 'GET') options = { ...options, method: 'GET', body: undefined }
       await response.body?.cancel().catch(() => undefined)
       current = nextUrl.toString()
       continue
@@ -225,7 +243,7 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
       await response.body?.cancel().catch(() => undefined)
       clearTimeout(timer)
       options.signal?.removeEventListener('abort', onAbort)
-      const kind: SourceErrorKind = response.status === 429 ? 'rate_limited' : response.status === 404 ? 'not_found' : response.status === 401 || response.status === 403 ? 'auth' : 'bad_response'
+      const kind: SourceErrorKind = response.status === 429 || response.status === 503 ? 'rate_limited' : response.status === 404 ? 'not_found' : response.status === 401 || response.status === 403 ? 'auth' : 'bad_response'
       return { ok: false, kind, message: 'HTTP ' + String(response.status) }
     }
     let text: string

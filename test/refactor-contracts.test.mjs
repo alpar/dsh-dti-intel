@@ -11,7 +11,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('one task prefix and one artifact-category symbol survive the mechanical cleanup', () => {
   assert.equal(TASK_PREFIX, '[DTI] ')
-  assert.deepEqual(ARTIFACT_CATEGORIES, ['daily', 'weekly', 'monthly'])
+  assert.deepEqual(ARTIFACT_CATEGORIES, ['daily', 'weekly', 'monthly', 'monitor'])
   assert.equal(existsSync(join(ROOT, 'src/automation/reports/error-digest.ts')), false,
     'the empty error-digest forwarding module is gone')
   const files = [

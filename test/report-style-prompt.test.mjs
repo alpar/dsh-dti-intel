@@ -28,6 +28,18 @@ test('daily writer persona carries the de-AI writing voice and visual hierarchy'
   }
 })
 
+test('monitor tasks are routed away from the 15-25 item daily template', async () => {
+  const text = await readFile(PATCH, 'utf8')
+  const writer = blockFor(text, 'dti-daily-writer')
+  assert.ok(writer.includes('分类为 monitor'), 'daily writer must recognise monitor tasks')
+  assert.ok(writer.includes('不套用 15-25 条与四类计数'), 'monitor tasks must not be forced into the news digest bounds')
+  assert.ok(writer.includes('无新增'), 'monitor tasks must state empty categories honestly')
+  const main = blockFor(text, 'dsh-dti-intel')
+  assert.ok(main.includes('分类为 monitor'), 'the lead must route monitor tasks to the template-driven watch list')
+  const skill = await readFile(join(ROOT, 'preset/dsh-dti-intel/skills/dti-orchestration/SKILL.md'), 'utf8')
+  assert.ok(skill.includes('分类为 monitor'), 'the orchestration skill must carry the monitor exception')
+})
+
 test('research writer persona carries the report hierarchy and citation rules', async () => {
   const text = await readFile(PATCH, 'utf8')
   const block = blockFor(text, 'dti-research-writer')

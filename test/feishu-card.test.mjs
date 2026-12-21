@@ -209,7 +209,7 @@ test('every bundled template derives a unique report family from its output path
   const { listMarkdownTemplates } = await import('../lib/plugin-page/server/templates.js')
   const { bundledTemplateDir } = await import('../lib/paths.js')
   const rows = listMarkdownTemplates(bundledTemplateDir())
-  assert.equal(rows.length, 15)
+  assert.equal(rows.length, 16)
   const families = []
   for (const row of rows) {
     const family = familyOfTemplateOutput(row.output)
@@ -217,7 +217,7 @@ test('every bundled template derives a unique report family from its output path
     assert.equal(templateFamilyForTask('builtin_' + row.id), family)
     families.push(family)
   }
-  assert.equal(new Set(families).size, 15, 'families must not collide across templates')
+  assert.equal(new Set(families).size, 16, 'families must not collide across templates')
 
   for (const row of rows) {
     const family = familyOfTemplateOutput(row.output)

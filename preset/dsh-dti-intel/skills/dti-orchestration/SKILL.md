@@ -17,9 +17,9 @@ description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本
 
 ## 3. 波次 DAG
 第一波并行：collector-cn、collector-en。
-第二波：verifier，依赖两路候选**且采集回执已达到条数门槛**（日报 15 条，周报/月报按模板下限）。未达到时先继续补采，不在半批候选上启动 verifier；补采完成后只派一次 verifier，一次传入全部批次。
+第二波：verifier，依赖两路候选**且采集回执已达到条数门槛**（日报 15 条，周报/月报按模板下限；分类为 monitor 的监测类任务按模板的类别与条目要求，不设固定条数下限，无新增的类别或领域如实记「无新增」）。未达到时先继续补采，不在半批候选上启动 verifier；补采完成后只派一次 verifier，一次传入全部批次。
 第三波：analyst，依赖 verified_items。
-第四波并行：daily-writer、research-writer，依赖 analysis。
+第四波并行：daily-writer、research-writer，依赖 analysis。分类为 monitor 的监测类任务由 daily-writer 按模板写监测清单，不套用 15-25 条与四类 emoji。
 第五波（仅画报类任务，分类 pictorial 才派）：painter，依赖定稿的报告正文。画师只产插画与排版说明（格式不限，须内嵌页面），不改 md；主会话按画师回传的占位→文件映射把图片引用合并进报告并落盘，合并完成才进入收口。其余任务类型没有本波。
 收口：Lead 验收与发布。
 
@@ -40,7 +40,7 @@ description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本
 
 ## 5. 验收与发布顺序
 1. 核对 verifier 的统计闭合。
-2. 核对日报条数与分类计数。
+2. 核对日报条数与分类计数（monitor 监测任务核对模板要求的各类别条目数与「无新增」标注，不核对 15-25 条门槛）。
 3. 核对研究报主题数。
 4. 发布飞书卡片，记录 messageId。投递按 skill `dti-feishu-delivery` 执行：脚本随该 skill 发布，运行提示词给出完整命令；不复制脚本、不用历史副本、不覆盖标题与副标题。
 5. 更新去重库，记录 [STAGE 5 OK] 与新增计数。

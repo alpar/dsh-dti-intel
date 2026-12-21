@@ -1,12 +1,3 @@
-/**
- * Field derivation for "add this template as a task".
- *
- * The add flow is an entry point, not a form: the browser sends whatever the
- * user edited while the template was dormant, and every absent field has to
- * fall back to the template's own value. Keeping that precedence here — out of
- * the route handler — makes each rule testable and keeps the handler to
- * orchestration.
- */
 /** A template row as the catalog exposes it. */
 export interface TemplateRowLike {
     id?: unknown;
@@ -16,6 +7,8 @@ export interface TemplateRowLike {
     prompt?: unknown;
     cadence?: unknown;
     timeZone?: unknown;
+    /** Task-category key (daily / weekly / monthly / research / monitor / …). */
+    category?: unknown;
 }
 /** What the browser may override when adding a template. */
 export interface AddOverrideLike {
@@ -41,8 +34,10 @@ export declare function titleFor(template: TemplateRowLike, override?: AddOverri
  */
 export declare function descriptionFor(template: TemplateRowLike, override?: AddOverrideLike): string;
 /**
- * The DTI category code. `template.category` is a frontmatter display label,
- * not a code, so the cadence and the resolved timing are the safe sources.
+ * The DTI category code. The browser override wins; otherwise the template's
+ * own `category` (already normalized to a whitelisted key by the catalog)
+ * beats the cadence, so a daily-scheduled monitor or newspaper template keeps
+ * its class. Cadence and the resolved timing are the final fallbacks.
  */
 export declare function categoryFor(template: TemplateRowLike, override: AddOverrideLike | undefined, timingKind: string): string;
 /** Inputs the workspace resolution needs from the host. */

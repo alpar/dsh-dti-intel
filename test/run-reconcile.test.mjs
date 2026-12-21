@@ -118,6 +118,35 @@ test('a recovered success with a fresh report raises no artifact warning', async
   } finally { rmSync(workspace, { recursive: true, force: true }) }
 })
 
+test('a recovered monitor success must still show its report, else NO_ARTIFACT', async () => {
+  // The monitor template runs daily but is a watch list, not a daily digest;
+  // it must still be held to the same artifact check so a silent empty run
+  // cannot pass as success.
+  const table = seed([{
+    runId: 'run-monitor', status: 'running', startedAt: new Date().toISOString(), category: 'monitor',
+  }])
+  const workspace = mkdtempSync(join(tmpdir(), 'dti-ws-monitor-'))
+  try {
+    table.get('run-monitor').workspacePath = workspace
+    mkdirSync(join(workspace, 'reports'), { recursive: true })
+    await reconcileStaleRuns({
+      runTable: table,
+      outcomeFor: async () => ({ status: 'succeeded' }),
+    })
+    const missing = lastRow(table, 'run-monitor')
+    assert.ok(missing.errors.some(e => e.code === 'NO_ARTIFACT'), 'a missing monitor report must be reported')
+
+    writeFileSync(join(workspace, 'reports', '2026-12-21-tender-patent-monitor.md'), '# 招投标与专利监测日报\n\n正文。\n')
+    const table2 = seed([{
+      runId: 'run-monitor-ok', status: 'running', startedAt: new Date().toISOString(), category: 'monitor',
+      workspacePath: workspace,
+    }])
+    await reconcileStaleRuns({ runTable: table2, outcomeFor: async () => ({ status: 'succeeded' }) })
+    const ok = lastRow(table2, 'run-monitor-ok')
+    assert.equal(ok.errors, undefined, 'a fresh monitor report clears the artifact warning')
+  } finally { rmSync(workspace, { recursive: true, force: true }) }
+})
+
 test('a recovered failure always counts at least one error', async () => {
   const table = seed([{ runId: 'run-f', status: 'running', startedAt: new Date().toISOString() }])
   const pipeline = mkdtempSync(join(tmpdir(), 'dti-pipe-'))

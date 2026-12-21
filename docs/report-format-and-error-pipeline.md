@@ -12,7 +12,7 @@
 
 修改一条规则，只应改这一个文件。
 
-`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 15 份模板；改它时同步这里与 `test/prompt.test.mjs`。
+`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 16 份模板；改它时同步这里与 `test/prompt.test.mjs`。
 
 ### 1.1 导出的常量
 
@@ -226,16 +226,16 @@ interface RunErrorEntry {
 
 `report-gate.ts` 的 `checkDailyReport(md, { kind })` 是可观测项的权威判定：
 
-| 检查 | daily | 研究类 |
-| :-- | :-- | :-- |
-| 条目数 15–25 | 是 | 否 |
-| 四分类齐全 | 是 | 否 |
-| 每条含来源链接 | 是 | 是 |
-| 无表格 / 无 `---` | 是 | 是 |
-| emoji 位置告警 | 是 | 是 |
-| 判断前缀告警 | 是 | 是 |
+| 检查 | daily | 研究类 | monitor |
+| :-- | :-- | :-- | :-- |
+| 条目数 15–25 | 是 | 否 | 否 |
+| 四分类齐全 | 是 | 否 | 否 |
+| 每条含来源链接 | 是 | 是 | 是 |
+| 无表格 / 无 `---` | 是 | 是 | 是 |
+| emoji 位置告警 | 是 | 是 | 是 |
+| 判断前缀告警 | 是 | 是 | 是 |
 
-研究报告只查形状（来源、禁用标记、位置），不套用日报的条数与分类规则。
+研究报告与 monitor 监测报告只查形状（来源、禁用标记、位置），不套用日报的条数与分类规则。页面接口 `/report/verify` 按报告文件名推导 kind（`*-monitor.md` 为 monitor），因此 `dti-tender-patent-daily` 这类监测清单不会被日报门槛误拒。
 
 ---
 

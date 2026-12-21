@@ -6,7 +6,7 @@
  */
 export declare const SOURCE_ACTIONS: readonly ["search", "fetch", "latest"];
 export type SourceAction = (typeof SOURCE_ACTIONS)[number];
-export type SourceKind = 'search' | 'news' | 'code' | 'paper' | 'social' | 'feed' | 'data';
+export type SourceKind = 'search' | 'news' | 'code' | 'paper' | 'social' | 'feed' | 'data' | 'tender' | 'patent';
 /** Data sources are always authorized through retrieval; script is not a source need. */
 export type SourceCapability = 'retrieval';
 /** Every non-skip call/adapter error, plus gateway rejections. */

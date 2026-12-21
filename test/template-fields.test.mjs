@@ -28,13 +28,17 @@ test('a cleared description is an override, not a missing field', () => {
   assert.equal(descriptionFor(template, {}), '每天汇总')
 })
 
-test('the category prefers the cadence over the frontmatter label', () => {
-  // `template.category` is a display label, not a DTI code.
+test('the category keeps the template class, then falls back to cadence', () => {
+  // `template.category` is a whitelisted DTI category key, not a display label.
   assert.equal(categoryFor(template, {}, 'daily'), 'daily')
   assert.equal(categoryFor({ cadence: 'weekly' }, {}, 'daily'), 'weekly')
   assert.equal(categoryFor({}, {}, 'monthly'), 'monthly')
   assert.equal(categoryFor({}, {}, ''), 'daily')
   assert.equal(categoryFor(template, { category: 'research' }, 'daily'), 'research')
+  // A daily-scheduled monitor must not be downgraded to a daily news digest.
+  assert.equal(categoryFor({ category: 'monitor', cadence: 'daily' }, {}, 'daily'), 'monitor')
+  assert.equal(categoryFor({ category: 'monitor', cadence: 'daily' }, { category: 'daily' }, 'daily'), 'daily')
+  assert.equal(categoryFor({ category: 'not-a-key', cadence: 'weekly' }, {}, 'weekly'), 'weekly')
 })
 
 test('a cron timing reads as monthly', () => {

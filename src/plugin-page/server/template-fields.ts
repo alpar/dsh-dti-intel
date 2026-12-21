@@ -7,6 +7,7 @@
  * the route handler — makes each rule testable and keeps the handler to
  * orchestration.
  */
+import { CATEGORIES as TASK_CATEGORIES } from '../../automation/tasks/task-model.js'
 
 /** A template row as the catalog exposes it. */
 export interface TemplateRowLike {
@@ -17,6 +18,8 @@ export interface TemplateRowLike {
   prompt?: unknown
   cadence?: unknown
   timeZone?: unknown
+  /** Task-category key (daily / weekly / monthly / research / monitor / …). */
+  category?: unknown
 }
 
 /** What the browser may override when adding a template. */
@@ -67,15 +70,22 @@ export function descriptionFor(template: TemplateRowLike, override?: AddOverride
 }
 
 /**
- * The DTI category code. `template.category` is a frontmatter display label,
- * not a code, so the cadence and the resolved timing are the safe sources.
+ * The DTI category code. The browser override wins; otherwise the template's
+ * own `category` (already normalized to a whitelisted key by the catalog)
+ * beats the cadence, so a daily-scheduled monitor or newspaper template keeps
+ * its class. Cadence and the resolved timing are the final fallbacks.
  */
 export function categoryFor(
   template: TemplateRowLike,
   override: AddOverrideLike | undefined,
   timingKind: string,
 ): string {
-  return text(override?.category) || text(template.cadence) || timingKind || 'daily'
+  const candidates = [override?.category, template.category, template.cadence, timingKind]
+  for (const candidate of candidates) {
+    const value = text(candidate)
+    if (TASK_CATEGORIES.includes(value)) return value
+  }
+  return 'daily'
 }
 
 /** Inputs the workspace resolution needs from the host. */

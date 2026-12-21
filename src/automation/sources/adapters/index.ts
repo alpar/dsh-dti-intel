@@ -9,6 +9,7 @@ import type { SourceAdapter, SourceAdapterResult, SourceCallInput } from '../sou
 import type { SourceDef, SourceItem } from '../types.js'
 import { fetchText, type FetchTextDeps } from './http.js'
 import { parseAtomEntries, parseRssItems, type ParsedFeedItem } from './feed.js'
+import { fetchPatent, fetchTenderCn } from './tender-patent.js'
 
 
 export interface AdapterDeps {
@@ -359,6 +360,9 @@ export function createSourceAdapters(deps: AdapterDeps = {}): SourceAdapter {
         if (items.length === 0) return fail('bad_response', 'toutiao returned no parseable results')
         return finish({ ok: true, items, ms: 0 })
       }
+
+      if (def.id === 'tender-cn') return finish(await fetchTenderCn(def, input, deps))
+      if (def.id === 'patent') return finish(await fetchPatent(def, input, deps))
 
       if (def.id === 'webfetch') {
         const target = String(input.url ?? '').trim()

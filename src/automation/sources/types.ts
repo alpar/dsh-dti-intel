@@ -9,7 +9,7 @@ export const SOURCE_ACTIONS = ['search', 'fetch', 'latest'] as const
 export type SourceAction = (typeof SOURCE_ACTIONS)[number]
 
 export type SourceKind =
-  | 'search' | 'news' | 'code' | 'paper' | 'social' | 'feed' | 'data'
+  | 'search' | 'news' | 'code' | 'paper' | 'social' | 'feed' | 'data' | 'tender' | 'patent'
 
 /** Data sources are always authorized through retrieval; script is not a source need. */
 export type SourceCapability = 'retrieval'

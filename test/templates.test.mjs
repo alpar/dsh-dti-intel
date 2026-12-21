@@ -16,7 +16,7 @@ test('loads every built-in domain template with required fields', async () => {
     'dti-ai-news', 'dti-daily-news', 'dti-health-daily', 'dti-health-monthly', 'dti-health-weekly',
     'dti-monthly-deepdive', 'dti-newspaper-daily', 'dti-policy-daily', 'dti-policy-monthly',
     'dti-policy-weekly', 'dti-story-daily', 'dti-tech-daily', 'dti-tech-monthly', 'dti-tech-weekly',
-    'dti-weekly-research',
+    'dti-tender-patent-daily', 'dti-weekly-research',
   ])
   for (const t of list) {
     assert.ok(t.title, t.id + ' needs a title')
@@ -41,14 +41,14 @@ test('each domain template declares its domain and maps to its own categories', 
 test('the page catalog keys every template by its task category, not a display label', async () => {
   const { listMarkdownTemplates, taskCategoryKey } = await import('../lib/plugin-page/server/templates.js')
   const rows = listMarkdownTemplates(join(ROOT, 'lib/automation/templates'))
-  assert.equal(rows.length, 15)
+  assert.equal(rows.length, 16)
   // A Chinese label ("日报") in `category` is not a task-category key: the task
   // model's whitelist rejects it and falls back to 'research', which painted a
   // whole family of templates in one colour.
   for (const row of rows) {
     // pictorial is the bedtime-story template's explicit category: stories are
     // picture cards, and the key is in the task whitelist.
-    assert.ok(['daily', 'weekly', 'monthly', 'newspaper', 'research', 'pictorial'].includes(row.category),
+    assert.ok(['daily', 'weekly', 'monthly', 'newspaper', 'research', 'pictorial', 'monitor'].includes(row.category),
       row.id + ' must carry a category key, got ' + JSON.stringify(row.category))
   }
   // Category and cadence describe different things and may legitimately differ:
@@ -63,6 +63,32 @@ test('the page catalog keys every template by its task category, not a display l
   assert.equal(taskCategoryKey('日报', 'weekly'), 'weekly', 'a display label falls back to the cadence')
   assert.equal(taskCategoryKey('research', 'weekly'), 'research', 'an explicit key wins over the cadence')
   assert.equal(taskCategoryKey(undefined, undefined), 'daily')
+})
+
+test('the tender and patent monitor template declares its fields and scope', async () => {
+  const list = await loadTemplates(TEMPLATES)
+  const monitor = list.find(t => t.id === 'dti-tender-patent-daily')
+  assert.ok(monitor, 'the tender/patent monitor template must ship')
+  assert.equal(monitor.category, 'monitor', 'a watch list is a monitor task, not a daily news digest')
+  assert.equal(monitor.cadence, 'daily')
+  assert.equal(monitor.time, '07:30')
+  assert.equal(monitor.timezone, 'Asia/Shanghai')
+  assert.equal(monitor.output, 'reports/{{date}}-tender-patent-monitor.md')
+  assert.deepEqual(monitor.variables, ['date'])
+  assert.equal(monitor.instruction.includes('招投标'), true)
+  assert.equal(monitor.instruction.includes('中标'), true)
+  assert.equal(monitor.instruction.includes('专利'), true)
+  for (const term of ['数字孪生', '物理AI', '虚拟训练场', 'sim-to-real 模拟仿真']) {
+    assert.ok(monitor.instruction.includes(term), 'scope must name ' + term)
+  }
+  assert.ok(monitor.body.includes('7 天'), 'the body carries the collection window')
+  assert.ok(monitor.body.includes('公开日'), 'patent publication date is addressed')
+  assert.deepEqual(unresolvedVars(renderTemplate(monitor, { date: '2026-12-21' })), [])
+  const { listMarkdownTemplates } = await import('../lib/plugin-page/server/templates.js')
+  const row = listMarkdownTemplates(TEMPLATES).find(r => r.id === 'dti-tender-patent-daily')
+  assert.equal(row.trigger, '每天 07:30')
+  assert.equal(row.timing.kind, 'daily')
+  assert.equal(row.timing.daily.time, '07:30:00')
 })
 
 test('the template body carries only the scaffolding the runner cannot infer', async () => {
