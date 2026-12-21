@@ -54,6 +54,12 @@ export interface SourceItem {
     lang?: string;
     tier?: 'official' | 'media' | 'aggregator' | 'community';
     author?: string;
+    /** Structured notice metadata for monitor sources (tender-cn). */
+    noticeType?: string;
+    noticeTypeCode?: string;
+    province?: string;
+    city?: string;
+    platform?: string;
     firstPublishAt?: string | null;
     firstPublishUrl?: string | null;
     firstPublishEvidence?: string | null;

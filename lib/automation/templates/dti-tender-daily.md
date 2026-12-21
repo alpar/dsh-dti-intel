@@ -1,15 +1,15 @@
 ---
 id: dti-tender-daily
-version: 2
+version: 3
 title: 招投标与中标监测
-description: 每天检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真领域的招投标与中标信息
+description: 每天检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真领域的中国大陆境内招投标与中标信息
 category: monitor
 cadence: daily
 time: "07:30"
 timezone: Asia/Shanghai
 weekdays: []
 output: reports/{{date}}-tender-monitor.md
-instruction: 只做当日招投标与中标监测，围绕数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真四个领域，汇总新增的招标采购公告、中标成交结果与合同信息。每个领域都要检索，按招投标、中标两类分节；每条写清采购人或中标人、项目名称、地区、关键日期与一手来源，无新增的类别或领域如实标注。不写新闻综述，不用旧闻凑数。
+instruction: 只做当日中国大陆境内招投标与中标监测，围绕数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真四个领域，汇总新增的招标采购公告、中标成交结果与合同信息；不纳入海外招标（SAM.gov、GOV.UK、TED 等）。每个领域都要检索，按招投标 / 采购、中标 / 成交等监测类别分节；每条写清采购人或中标人、项目名称、地区、关键日期与一手来源，无新增的类别或领域如实标注。不写新闻综述，不用旧闻凑数。
 variables: [date]
 ---
 

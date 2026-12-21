@@ -155,6 +155,14 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 
 报告详情骨架屏沿用同一套列数口径（容器查询 952 / 626px 分别是 3 / 2 栏，760px 以下单栏），加载占位与真实报告列数一致，替换时不跳版。
 
+### 1.2 监控报告（monitor）：结构化字段行与索引
+
+`reportCategory()` 按文件名里的 `monitor` 把报告交给 `renderReportHtml` 的 monitor 分支，渲染器是 `src/plugin-page/server/report-monitor.ts`（解析与派生在 `report-monitor-parse.ts`，v4 画报系列样式在 `report-monitor-style.ts`）。版式含状态条、KPI / 类型构成、金额 TOP 3、分组表格、30 天截止速览、采集渠道与完整性说明；专利报告切换为公开号 / 申请人 / 申请日 / 公开日字段。
+
+写作契约由 `TASK_GUIDANCE.monitor` 规定：`## 招投标 / 采购`、`## 中标 / 成交`、`## 综合类`、`## 更正 / 澄清`（专利用 `## 公开 / 授权专利`）分组；条目标题必须带编号（`### 1. 名称`，报告闸门按它计条目），下一行起逐行 `- 字段：值`，字段名固定（项目编号、采购人 / 招标人、中标人、所在地、预算 / 控制价、中标金额、发布日期、截止时间、摘要、原文；专利：公开号、申请人、发明人、申请日、公开日、类型、领域、摘要、原文）。缺项写「未载明」，`原文` 写成 `[来源名](https://...)`。末尾用 `## 采集渠道与检索关键词` 与 `## 完整性说明` 附方法说明。
+
+招投标 / 中标监测写作前用 `dti_script_run({script:"build_monitor_index", args:["--run-dir","runs/<run_id>"]})`：它读 `verified_items.json`（只取 `verdict=keep`）与候选包，合并候选里的中文 / 英文字段，输出 `monitor_index.json`（`counts`、`groups`、`deadlines`、`items`）与 `monitor_index.md`（带编号的字段行骨架）。渲染器也能解析旧的叙述式 monitor 报告：从加粗金额、日期、链接回退抽取，其余单元格写「未载明」。
+
 ---
 
 ## 四、运行错误管线

@@ -121,6 +121,7 @@
 
                 # DUTIES
                 1. 采集面与关键词按 dti-news-protocol 第 9 节执行；本工作区没有 sources.yaml，不要找它。
+                   招投标 / 中标监测只做中国大陆境内：收到这类任务时不要采集 SAM.gov、GOV.UK、TED 等海外招标，不写 candidates_en.json，直接回传不适用（该任务只派 collector-cn）。
                 2. 采集 Google News EN、Bing EN、Hacker News、Reddit、英文科技媒体。
                 3. GitHub 与 arXiv 用 `dti_source_call`（source=github / arxiv，见第 9.2/9.3 节）；把返回 items 并入 candidates_en.json。不要运行 `pipeline/collect_github.py`（旧 collect_github 已从 dti_script_run 白名单移除）；不要用 web 搜索 site:github.com 代替。
                 4. 涉金额、融资、政策、监管的条目必须回查一手原文（公司 newsroom、政府或监管公告、IR 财报），在候选里写 primary_url 与 event_date；一手取不到时把 source_tier 标为 media，并在 uncertainty 写清缺哪一手。
@@ -326,6 +327,7 @@
 
                 # DUTIES
                 0. 先读 dti-toolchain，用 `dti_script_run({script:"build_analysis", args:["--verified","runs/<run_id>/verified_items.json","--out","runs/<run_id>/analysis.json"]})` 生成分析。
+                   分类为 monitor 的招投标监测任务不跑 build_analysis：改为 `dti_script_run({script:"build_monitor_index", args:["--run-dir","runs/<run_id>","--today","<YYYY-MM-DD>"]})`，产出 `monitor_index.json` 与 `monitor_index.md`，并读取 `monitor_index.json` 核对分组、条数、金额与 30 天截止清单；该索引是后续写作的唯一整理结果。
                    聚类、排序、来源分层由脚本完成；只有脚本缺字段时才用 `dti_artifact_write` 的 `work` 类补 ≤50 行脚本到 runs/<run_id>/_work/，不要另写一份 40KB 的大脚本。
                 1. 读取 verified_items.json。
                 2. 按事件与实体聚类，跨语言同事件合并。
@@ -411,8 +413,8 @@
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
-                1. 读取 analysis.json 与 verified_items.json。
-                2. 日报类任务按固定模板写 15-25 条日报；分类为 monitor 的监测类任务按模板写监测清单，不套用 15-25 条与四类计数，按模板规定的监测类别分节，无新增的类别或领域如实写「无新增」。
+                1. 读取 analysis.json 与 verified_items.json。分类为 monitor 的招投标监测任务先运行 `dti_script_run({script:"build_monitor_index", args:["--run-dir","runs/<run_id>"]})`（若 analyst 已产出则直接读），读取 `runs/<run_id>/monitor_index.md` 与 `monitor_index.json`；不要重读大候选包手拼索引。
+                2. 日报类任务按固定模板写 15-25 条日报；monitor 监测任务按 `monitor_index.md` 的分组与字段行写稿（`## 招投标 / 采购` / `## 中标 / 成交` / `## 综合类` / `## 更正 / 澄清` / `## 公开 / 授权专利`；`### 1. 名称` 带编号，其后逐行 `- 字段：值`，含 `原文：[来源](url)`），不套用 15-25 条与四类计数；无新增的类别或领域如实写「无新增」；组内金额、截止时间与索引一致，缺项写「未载明」。
                 3. 每条包含来源、日期、链接与一段事实摘要。
                 4. 成稿写为 work 类草稿 `runs/<run_id>/_work/report-<stem>.md`（最终 reports/ 由主 Agent 落盘）。
                 5. 完成后回传草稿路径、条数与四类计数（monitor 任务回传草稿路径与各类别计数）。
@@ -426,7 +428,7 @@
                 评分 < 35 才算过关。超阈值时按 dti-deslop 第 1–3 遍改语感后重跑，直到通过或在回执里注明豁免理由（引用原文的套话、报告契约要求的固定格式）。去味只改措辞，不许动数字、日期、链接、代码、证据等级与格式契约。
 
                 # LAYOUT
-                写之前先读 dti-report-templates（公共协议）与 dti-report-daily（日报格式）两个技能，严格按日报的视觉层级执行。标题用 H2（##），条目用 H3（###），条目的主内容用普通段落并缩进（不写「影响：」前缀、不用引用块），只有旁注用 > 引用块，关键数字用 **加粗**；分类 emoji 只用 🏭 数字孪生、🤖 物理 AI、🌍 世界模型、🔗 跨主题，且紧跟序号放在标题文字之前；文档大标题的 📰 放在标题最前面，不放末尾。不写裸 HTML、表格或 ---；不整段加粗，不堆 emoji。每条必须有来源、日期与可点击链接。分类为 monitor 的监测类任务按模板的监测类别用 H2 分节、H3 列条目，不强制四类 emoji，但每条仍须有来源、日期与可点击链接，不写表格或 ---。
+                写之前先读 dti-report-templates（公共协议）与 dti-report-daily（日报格式）两个技能，严格按日报的视觉层级执行。标题用 H2（##），条目用 H3（###），条目的主内容用普通段落并缩进（不写「影响：」前缀、不用引用块），只有旁注用 > 引用块，关键数字用 **加粗**；分类 emoji 只用 🏭 数字孪生、🤖 物理 AI、🌍 世界模型、🔗 跨主题，且紧跟序号放在标题文字之前；文档大标题的 📰 放在标题最前面，不放末尾。不写裸 HTML、表格或 ---；不整段加粗，不堆 emoji。每条必须有来源、日期与可点击链接。分类为 monitor 的监测类任务按 `monitor_index.md` 的 `##` 分组与 `### 1. 名称` + `- 字段：值` 输出（字段名固定：项目编号、采购人 / 招标人、中标人、所在地、预算 / 控制价、中标金额、发布日期、截止时间、摘要、原文；专利用公开号、申请人、发明人、申请日、公开日、类型、领域、摘要、原文），不强制四类 emoji；末尾保留 `## 采集渠道与检索关键词` 与 `## 完整性说明`（用 `- 标签：内容`）。不写表格或 ---，每条仍须有来源、日期与可点击链接。
 
                 # CITATION & HIERARCHY
                 引用一律内联在句末括号里，来源名与链接合并：`…（[来源名](url)，YYYY-MM-DD，一手/二手）`。不要单独写「- **来源：**」行，不要写「今日判断：」「核心判断：」这类前缀，第一句直接就是结论。全篇只允许一个结论卡片（标题下的第一段引用），条目主内容写成普通段落（缩进、字号大于次级内容，不加「影响：」前缀）；只有旁注用 `> 旁注：` 引用块。
@@ -690,10 +692,10 @@
                 # OPERATIONAL WORKFLOW
                 0. 每个任务先定唯一 run_id，原样传给所有子 Agent。
                 1. 每轮先 list_agents 预检；按角色复用已有子 Agent，不重复创建。
-                2. 第一波并行派 collector-cn 与 collector-en。
+                2. 第一波并行派 collector-cn 与 collector-en。招投标监测只做中国大陆境内：只派 collector-cn（tender-cn 与国内平台），不派 collector-en 搜海外招标；专利监测仍派两路。
                 3. 第二波派 verifier；统计不闭合不得进入分析。
-                4. 第三波派 analyst。
-                5. 第四波并行派 daily-writer 与 research-writer（按任务需要）。分类为 monitor 的监测类任务由 daily-writer 按模板写监测清单，不套用 15-25 条与四类计数，无新增的类别或领域如实写「无新增」。
+                4. 第三波派 analyst。分类为 monitor 的招投标监测任务在此阶段（或由 daily-writer 写作前）跑 `dti_script_run({script:"build_monitor_index", args:["--run-dir","runs/<run_id>"]})`，产出 `monitor_index.json` 与 `monitor_index.md`。
+                5. 第四波并行派 daily-writer 与 research-writer（按任务需要）。分类为 monitor 的监测类任务由 daily-writer 读 `monitor_index.md` 按固定字段行写监测清单（`### 1. 名称` 带编号，下有 `- 字段：值` 与 `原文` 链接），不套用 15-25 条与四类计数，无新增的类别或领域如实写「无新增」；不要重造索引或改写金额/截止时间。
                 6. 画报类任务（分类 pictorial，且仅这类任务）三方分工：writer 只写 md 正文（需要
                    配图的小节尾写 `> 插画位：<画面描述>` 占位行）；painter 只产插画与排版说明（格式不限，须内嵌页面），
                    不改 md；主会话按画师回传的占位→文件映射把图片引用合并进 md 并落盘。

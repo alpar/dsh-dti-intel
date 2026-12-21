@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 export const CANONICAL_SCRIPTS = [
   'verify_candidates.py',
   'build_analysis.py',
+  'build_monitor_index.py',
   'lint_report.py',
   'scan_ai_flavor.py',
 ] as const

@@ -154,6 +154,11 @@ export async function fetchTenderCn(def: SourceDef, input: SourceCallInput, deps
       title, url, source: 'tender-cn',
       ...(publishedAt === undefined ? {} : { publishedAt }),
       ...(parts.length > 0 ? { summary: parts.join(' · ') } : {}),
+      ...(typeText.length > 0 ? { noticeType: typeText } : {}),
+      ...(typeof rec.informationType === 'string' && rec.informationType.length > 0 ? { noticeTypeCode: rec.informationType } : {}),
+      ...(province.length > 0 ? { province } : {}),
+      ...(city.length > 0 ? { city } : {}),
+      ...(platform.length > 0 ? { platform } : {}),
       lang: 'zh', tier: 'official',
     })
   }
