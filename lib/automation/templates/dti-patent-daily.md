@@ -1,7 +1,7 @@
 ---
 id: dti-patent-daily
-version: 1
-title: 专利监测日报
+version: 2
+title: 专利监测
 description: 每天检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真领域的专利公开与授权信息
 category: monitor
 cadence: daily

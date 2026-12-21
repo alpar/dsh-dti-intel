@@ -64,6 +64,17 @@ test('category guidance is selected per task class', () => {
   assert.ok(!research.includes(TASK_GUIDANCE.daily))
 })
 
+test('monitor report titles drop the trailing 日报 while daily reports keep theirs', () => {
+  const now = Date.parse('2026-12-21T07:30:00+08:00')
+  const monitor = buildRunPrompt({ title: '[DTI] 数字孪生专利监测日报', category: 'monitor', instruction: 'x', now, timeZone: 'Asia/Shanghai' })
+  assert.ok(monitor.includes('报告标题（H2，首行逐字使用，不得改写名称/emoji/周期）: ## 📰 数字孪生专利监测 2026-12-21'))
+  assert.equal(monitor.includes('## 📰 数字孪生专利监测日报'), false)
+  const plain = buildRunPrompt({ title: '[DTI] 专利监测', category: 'monitor', instruction: 'x', now, timeZone: 'Asia/Shanghai' })
+  assert.ok(plain.includes('## 📰 专利监测 2026-12-21'), 'a title without the suffix is unchanged')
+  const daily = buildRunPrompt({ title: '[DTI] 数字孪生日报', category: 'daily', instruction: 'x', now, timeZone: 'Asia/Shanghai' })
+  assert.ok(daily.includes('## 📰 数字孪生日报 2026-12-21'), 'other categories keep their titles')
+})
+
 test('monthly has its own guidance, not the daily text', () => {
   const monthly = buildRunPrompt({ instruction: 'x', category: 'monthly' })
   assert.ok(monthly.includes(TASK_GUIDANCE.monthly))
