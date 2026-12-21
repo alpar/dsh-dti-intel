@@ -125,7 +125,7 @@ test('report verification treats a monitor report as a watch list, not a daily d
   try {
     mkdirSync(join(dir, 'reports'), { recursive: true })
     const md = [
-      '## 📰 招投标与专利监测日报 2026-12-21',
+      '## 📰 招投标与专利监测 2026-12-21',
       '',
       '> 2026-12-21 · 第 001 期 · 私人订阅版',
       '',

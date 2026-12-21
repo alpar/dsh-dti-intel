@@ -136,7 +136,7 @@ test('a recovered monitor success must still show its report, else NO_ARTIFACT',
     const missing = lastRow(table, 'run-monitor')
     assert.ok(missing.errors.some(e => e.code === 'NO_ARTIFACT'), 'a missing monitor report must be reported')
 
-    writeFileSync(join(workspace, 'reports', '2026-12-21-tender-patent-monitor.md'), '# 招投标与专利监测日报\n\n正文。\n')
+    writeFileSync(join(workspace, 'reports', '2026-12-21-tender-patent-monitor.md'), '# 招投标与专利监测\n\n正文。\n')
     const table2 = seed([{
       runId: 'run-monitor-ok', status: 'running', startedAt: new Date().toISOString(), category: 'monitor',
       workspacePath: workspace,

@@ -91,6 +91,8 @@ test('tender and patent monitors ship as separate, concise templates', async () 
     assert.equal(t.instruction.includes('web_search'), false, 'fallback rules belong to prompt assembly')
     assert.deepEqual(unresolvedVars(renderTemplate(t, { date: '2026-12-21' })), [])
   }
+  assert.equal(tender.title, '招投标与中标监测', 'monitor titles do not carry the 日报 suffix')
+  assert.equal(patent.title, '专利监测', 'monitor titles do not carry the 日报 suffix')
   assert.equal(tender.output, 'reports/{{date}}-tender-monitor.md')
   assert.equal(patent.output, 'reports/{{date}}-patent-monitor.md')
   assert.ok(tender.instruction.includes('招投标') && tender.instruction.includes('中标'))
