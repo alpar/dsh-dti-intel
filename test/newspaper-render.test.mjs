@@ -40,7 +40,7 @@ test('the newspaper golden stays byte-identical', () => {
   const html = renderNewspaperHtml({ markdown, title: 'T', date: '2026-12-12', issue: '007' })
   assert.equal(
     createHash('sha256').update(html).digest('hex'),
-    'c29ef6010cc1b82ac9ddea9e22a8a85ef6e45b7495bb58bc321e6e2d939f9d0d',
+    'df1fa1df4f46221fb75974d978cc797f9a750f16b560dc65ba2ccc965b1536af',
   )
 })
 

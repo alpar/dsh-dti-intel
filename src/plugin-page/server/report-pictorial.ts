@@ -314,7 +314,7 @@ const PICTORIAL_STYLE = [
   '.sp-tagline{margin-top:14px;font-size:15px;color:#6b5748;letter-spacing:.06em}',
   /* Content: single column, kaiti prose with ruby, chapters as cards. */
   '.sp-main{padding:8px var(--pad) 36px}',
-  '.sp-sec{display:flex;flex-direction:column;align-items:center;padding:34px 0 8px}',
+  '.sp-sec{display:flex;flex-direction:column;align-items:center;padding:34px 30px 8px}',
   '.sp-h{width:100%;max-width:760px;display:flex;align-items:center;gap:12px;margin-bottom:20px}',
   '.sp-icon{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#fff8ea;color:var(--accent);box-shadow:0 6px 14px rgba(90,60,30,.14)}',
   '.sp-icon svg{width:24px;height:24px}',
