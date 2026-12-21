@@ -79,6 +79,10 @@ export function apply(ctx: PluginContext, config: AutomationConfig): void {
     await runtime.migrateWorkspace().catch(() => 0)
     if (!runtime.servesDomain()) return
     await runtime.importLegacyTasks()
+    // A retired or split template leaves its builtin row pointing at nothing,
+    // and the service cannot delete a builtin by design. Drop those rows here so
+    // the template catalog does not offer a blank card that fails to add.
+    await runtime.cleanupOrphanBuiltins().catch(() => [])
   })().catch(() => { /* the old table stays readable */ })
   registerTemplateTools(ctx, runtime.deps)
   registerTaskTools(ctx, runtime.deps)
