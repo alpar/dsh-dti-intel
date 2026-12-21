@@ -42,7 +42,7 @@ export const TASK_GUIDANCE: Readonly<Record<string, string>> = {
   weekly: '周报：先给本周结论，再按主题展开关键进展；标注来源与时间，末尾列下周跟踪项。',
   monthly: '月度：先给本月结论与跨月趋势，再给统计口径与数据质量；趋势必须有脚本计算的数字支撑，缺口如实列出。',
   research: '研究：先给结论与风险，再给证据、假设与验证路径；区分已证实与未证实。',
-  monitor: '监控：按模板规定的监测类别分节，逐条列明对象、关键时间与证据；无新增的类别或领域如实写「无新增」，不套用日报的条数与分类要求；需要动作或跟踪的条目与截止时间放前面。',
+  monitor: '监控：按监测类别用「## 栏目名」分节，节内用「### 标题」列条目，不套用日报的 15–25 条与四类 emoji 要求。每条写清对象（采购人、中标人、申请人或权利人）、项目或专利名称、地区或专利局、关键日期（公告日、截止日、中标日、申请日或公开日）、金额或专利号/公开号（无则写未披露）、与领域的关联点，以及可点击的一手来源链接与日期。招投标与中标优先用数据源 tender-cn（全国公共资源交易平台），专利优先用数据源 patent（Google Patents），调用方式与日期口径见 dti-news-protocol 第 9.4 节；源被停用、未授权或返回 rate_limited / blocked / bad_response 时改走 web_search 与 webfetch 回查一手公告或专利页，仍取不到就在信息缺口里写明哪个源失败，不得把取数失败写成「无新增」。招投标可含招标、采购、询价、竞争性磋商、采购意向公告，中标可含中标、成交、结果公示、合同公告，专利含中国、美国、欧洲及 WIPO/PCT 的公开与授权。同一项目多平台重复合并为一条并标最早来源；招标与中标分属不同阶段不得合并。某类别或领域本轮无新增时如实写「无新增」；末尾给各类别统计、覆盖领域与后续跟踪节点。排除纯融资、人事、展会等与项目或专利实体无关的软文。',
   // The newspaper class carries the full front-page contract: a template that
   // only says "write today's news" must still produce columns the renderer can
   // lay out. Everything below is form, and form is plugin-owned.

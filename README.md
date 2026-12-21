@@ -30,7 +30,8 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
   - AI 新闻：`dti-ai-news.md`（每日AI新闻，关注 AI coding 与具身智能）
   - 报纸：`dti-newspaper-daily.md`（每日新闻报纸，任务分类「报纸」，插件渲染为分栏报纸版式 HTML）
   - 睡前故事：`dti-story-daily.md`（任务分类「画报」，每天挑儿童适宜的热点题材写一篇原创睡前故事，画师配插画后渲染为画报版式）
-  - 招投标与专利监测：`dti-tender-patent-daily.md`（任务分类「监控」，每天 07:30 检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真四个领域的招投标、中标与专利信息，按三类分节，无新增如实标注）
+  - 招投标与中标监测：`dti-tender-daily.md`（任务分类「监控」，每天 07:30 检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真四个领域的招投标与中标信息，按招投标、中标两类分节）
+  - 专利监测：`dti-patent-daily.md`（任务分类「监控」，每天 07:30 检索上述四个领域的专利公开与授权信息）
 - 任务分类「复盘」已更名为「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 仍只产出 md
 - 任务分类「监控」（内部键 `monitor`）用于按模板产出监测清单的任务：不套用日报的 15–25 条与四类分类，报告仍须有来源链接、日期且不得使用表格或分隔线
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
