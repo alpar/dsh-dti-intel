@@ -24,6 +24,13 @@ export interface AutomationRuntime {
      * the new one. Idempotent; returns how many records changed.
      */
     migrateWorkspace: () => Promise<number>;
+    /**
+     * Remove builtin task rows whose template no longer ships. A retired or
+     * split template can leave a row pointing at nothing; such a row cannot be
+     * deleted through the service (builtins are never deletable), so this startup
+     * pass drops it. Idempotent; returns the ids removed.
+     */
+    cleanupOrphanBuiltins: () => Promise<string[]>;
     /** Whether this host serves the storage domain the import would write into. */
     servesDomain: () => boolean;
     /** Await the domain open so `servesDomain` reflects the real service. */

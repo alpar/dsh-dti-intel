@@ -12,6 +12,7 @@ import { loadTemplates } from './tasks/template-engine.js'
 import type { Template } from './tasks/template-engine.js'
 import { createTaskStore } from './tasks/task-store.js'
 import { migrateWorkspaceRecords } from './storage/workspace-migration.js'
+import { removeOrphanBuiltinTasks } from './tasks/orphan-builtin-cleanup.js'
 import { consolidateReports, legacyReportSources } from './reports/report-consolidate.js'
 import type { TaskTable } from './tasks/task-store.js'
 import { openDomainAccess } from './storage/domain-access.js'
@@ -53,6 +54,13 @@ export interface AutomationRuntime {
    * the new one. Idempotent; returns how many records changed.
    */
   migrateWorkspace: () => Promise<number>
+  /**
+   * Remove builtin task rows whose template no longer ships. A retired or
+   * split template can leave a row pointing at nothing; such a row cannot be
+   * deleted through the service (builtins are never deletable), so this startup
+   * pass drops it. Idempotent; returns the ids removed.
+   */
+  cleanupOrphanBuiltins: () => Promise<string[]>
   /** Whether this host serves the storage domain the import would write into. */
   servesDomain: () => boolean
   /** Await the domain open so `servesDomain` reflects the real service. */
@@ -547,8 +555,32 @@ export function createAutomationRuntime(ctx: PluginContext, config: AutomationCo
   if (typeof ctx.effect === 'function') ctx.effect(startScheduler, 'dti-scheduler')
   else startScheduler()
 
+  /**
+   * Drop builtin rows whose template is gone; see
+   * {@link removeOrphanBuiltinTasks}. The live id set comes from the same
+   * template list the definitions are built from, so a row is kept exactly
+   * when its definition exists.
+   */
+  async function cleanupOrphanBuiltinTasks(): Promise<string[]> {
+    await domain.ready()
+    if (!domain.served) return []
+    try {
+      const live = await templates()
+      const result = await removeOrphanBuiltinTasks({
+        tableOrUndefined: () => domain.tableOrUndefined('tasks') as never,
+        templateIds: () => live.map(template => template.id),
+        log: (level, message, detail) => log(level, message, detail),
+      })
+      return result.removed
+    } catch {
+      // Cleanup is best-effort: a table that cannot be read must not stop boot.
+      return []
+    }
+  }
+
   return {
     importLegacyTasks: () => store.importLegacy(),
+    cleanupOrphanBuiltins: () => cleanupOrphanBuiltinTasks(),
     importSchedulerState,
     migrateWorkspace: () => migrateWorkspacePointers(),
     servesDomain: () => domain.served,

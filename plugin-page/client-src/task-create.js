@@ -297,8 +297,21 @@
               h('div', { className: 'dti-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'dti-tpl-foot' },
               h('span', { className: 'dti-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), scheduleLine(tpl)].filter(Boolean).join(' · ')),
-              h(UiButton, {
-                className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-                onClick: () => onOpen && onOpen(tpl),
-              }, '+ ' + t('addTemplate')))))));
+              h(ActionButton, {
+                label: '+ ' + t('addTemplate'), primary: true,
+                onClick: () => addTemplateDirect(tpl, onRefresh),
+              }))))));
+  }
+
+  /**
+   * Add a template straight from its card: the server fills the schedule,
+   * body and title from the template file. The card's title/summary area
+   * still opens the detail view (配置 → 添加) for anyone who wants to review
+   * or adjust it first.
+   */
+  async function addTemplateDirect(tpl, onRefresh) {
+    // A dormant row carries `builtin_` in its own id; the route looks the
+    // template up by its canonical id (the source file's id).
+    await postJson('/task/from-template', { templateId: tpl.sourceBuiltinId || tpl.id });
+    onRefresh && onRefresh();
   }

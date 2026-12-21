@@ -3574,8 +3574,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
         : [];
       // Same folding as the trigger editor: 工作日 rather than five names.
+      // 每周 already carries the 周, so a plain list drops the repeated 周
+      // (每周二, not 每周周二); the folded words 每天/工作日/周末 stay whole.
       const labels = weekdayText(days);
-      return labels ? t('freqWeekly') + labels : t('freqWeekly');
+      const folded = ['dayEvery', 'dayWorkdays', 'dayWeekend'].some(key => labels === t(key));
+      const letters = (COPY[locale()] || {}).weekdayLetters || [];
+      const body = folded ? labels
+        : days.map(day => letters[day - 1] || '').filter(Boolean).join((COPY[locale()] || {}).listSep || '、');
+      return body ? t('freqWeekly') + body : t('freqWeekly');
     }
     if (kind === 'monthly' || kind === 'cron') {
       const dom = task.dayOfMonth;
@@ -5304,10 +5310,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               h('div', { className: 'dti-tpl-summary' }, tpl.description || '—')),
             h('div', { className: 'dti-tpl-foot' },
               h('span', { className: 'dti-card-meta' }, [tpl.origin === 'builtin' ? t('builtin') : t('manual'), scheduleLine(tpl)].filter(Boolean).join(' · ')),
-              h(UiButton, {
-                className: 'dti-btn dti-btn-primary dti-btn-sm', type: 'button',
-                onClick: () => onOpen && onOpen(tpl),
-              }, '+ ' + t('addTemplate')))))));
+              h(ActionButton, {
+                label: '+ ' + t('addTemplate'), primary: true,
+                onClick: () => addTemplateDirect(tpl, onRefresh),
+              }))))));
+  }
+
+  /**
+   * Add a template straight from its card: the server fills the schedule,
+   * body and title from the template file. The card's title/summary area
+   * still opens the detail view (配置 → 添加) for anyone who wants to review
+   * or adjust it first.
+   */
+  async function addTemplateDirect(tpl, onRefresh) {
+    // A dormant row carries `builtin_` in its own id; the route looks the
+    // template up by its canonical id (the source file's id).
+    await postJson('/task/from-template', { templateId: tpl.sourceBuiltinId || tpl.id });
+    onRefresh && onRefresh();
   }
 
   // The bundle's npm name; pluginNavigation.openBundle matches it exactly.

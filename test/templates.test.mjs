@@ -75,8 +75,8 @@ test('tender and patent monitors ship as separate, concise templates', async () 
   assert.equal(byId['dti-tender-patent-daily'], undefined, 'tender and patent are monitored as separate tasks')
   for (const t of [tender, patent]) {
     assert.equal(t.category, 'monitor', 'a watch list is a monitor task, not a daily news digest')
-    assert.equal(t.cadence, 'daily')
-    assert.equal(t.time, '07:30')
+    assert.equal(t.cadence, 'weekly')
+    assert.equal(t.time, '05:30')
     assert.equal(t.timezone, 'Asia/Shanghai')
     assert.deepEqual(t.variables, ['date'])
     // The order stays as short as the news templates; source calls, fields,
@@ -103,11 +103,13 @@ test('tender and patent monitors ship as separate, concise templates', async () 
   assert.ok(patent.body.includes('公开日'), 'patent publication date is addressed')
   const { listMarkdownTemplates } = await import('../lib/plugin-page/server/templates.js')
   const rows = listMarkdownTemplates(TEMPLATES)
-  for (const id of ['dti-tender-daily', 'dti-patent-daily']) {
+  for (const [id, weekday] of [['dti-tender-daily', 2], ['dti-patent-daily', 1]]) {
     const row = rows.find(r => r.id === id)
-    assert.equal(row.trigger, '每天 07:30')
-    assert.equal(row.timing.kind, 'daily')
-    assert.equal(row.timing.daily.time, '07:30:00')
+    const dayName = ['', '一', '二', '三', '四', '五', '六', '日'][weekday]
+    assert.equal(row.trigger, '每周' + dayName + ' 05:30')
+    assert.equal(row.timing.kind, 'weekly')
+    assert.equal(row.timing.weekly.time, '05:30:00')
+    assert.deepEqual(row.timing.weekly.weekdays, [weekday])
   }
 })
 
