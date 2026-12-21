@@ -208,7 +208,7 @@ export function renderMonitorHtml(input: MonitorInput = {}): string {
   const groups = groupsOf(parsed)
   const total = groups.reduce((sum, group) => sum + group.entries.length, 0)
   const isPatent = parsed.isPatent
-  const docTitle = title + (date ? ' · ' + date : '')
+  const docTitle = date && !title.includes(date) ? title + ' · ' + date : title
   let week = ''
   let dateParts: { y: number; m: number; d: number } | undefined
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
@@ -319,7 +319,7 @@ export function renderMonitorHtml(input: MonitorInput = {}): string {
     const tickLabel = isPatent ? '公开日窗口' : '监控窗口'
     const sub1 = isPatent ? '连续 7 日 · 按公开日归入' : '最近 7 天 · 含报告日'
     const thirdCap = isPatent ? '类型 / 频率' : '触发 / 汇总'
-    const thirdVal = isPatent ? '专利 · 每 日监测' : ('周' + weekday + ' ' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') + ' · 自动汇总')
+    const thirdVal = isPatent ? '专利 · 每日监测' : ('周' + weekday + ' ' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') + ' · 自动汇总')
     const thirdSub = isPatent ? '自动汇总 · Google Patents' : '自动汇总 · 北京时间'
     statusMarkup = '<div class="mast-extra"><div class="status rv">' +
       '<div class="st-cell"><span class="st-cap">' + tickLabel + ' <b>7 / 7 天</b></span><div class="ticks" aria-hidden="true">' + ticks.join('') + '</div></div>' +
@@ -353,9 +353,20 @@ export function renderMonitorHtml(input: MonitorInput = {}): string {
     '</header>'
 
   // ---------- overview section ----------
+  // The patent view carries the v4 "覆盖领域" strip under its overview. Domains
+  // are read from the entry field lines (the parenthetical cross-domain note is
+  // display context, not a separate coverage label).
+  const patentDomains = isPatent
+    ? Array.from(new Set(groups.flatMap(group => group.entries
+      .map(entry => (entry.fields.domain ?? '').split(/[（(]/)[0].trim()))
+      .filter(Boolean)))
+    : []
+  const patentNotice = patentDomains.length > 0
+    ? '<div class="notice notice--plain rv"><span class="notice-mark" aria-hidden="true">#</span><p><strong>覆盖领域</strong>' + escapeHtml(patentDomains.join(' · ')) + '</p></div>'
+    : ''
   const overviewClean = '<section class="sec" style="--sec:#4a5f94" aria-labelledby="' + overviewId + '">' +
     secHead(ICON.chart, overviewId, overviewLabel, '#4a5f94', overviewHint) +
-    '<div class="overview rv">' + kpiMarkup + distMarkup + '</div>' + top3Markup + '</section>'
+    '<div class="overview rv">' + kpiMarkup + distMarkup + '</div>' + top3Markup + patentNotice + '</section>'
 
   // ---------- groups ----------
   const toc = !isPatent && groups.length > 1

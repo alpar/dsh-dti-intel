@@ -59,6 +59,7 @@ test('monitor category routes to the v4 画报系列 watch-list renderer', () =>
   assert.ok(html.includes('监控报告'), 'the report is marked as a monitor report')
   assert.ok(html.includes('--f-display'), 'the v4 design tokens/style block is present')
   assert.ok(html.includes('第 007 期'), 'the issue comes from the renderer caller')
+  assert.ok(html.includes('<title>招投标与中标监测 · 2026-12-21</title>'), 'the document title has the date exactly once')
   assert.ok(html.includes('1280px'), 'the 1280px series canvas is present')
 
   // Structure: status strip, KPI band, distribution, TOP3, grouped tables, sources, quality, footer.
@@ -171,6 +172,9 @@ test('patent monitor reports switch KPI and columns to patent fields', () => {
   assert.ok(html.includes('公开号 / 专利名称'))
   assert.ok(html.includes('申请人 / 发明人'))
   assert.ok(html.includes('专利雷达，明早见'))
+  assert.ok(html.includes('覆盖领域'))
+  assert.ok(html.includes('专利 · 每日监测'))
+  assert.equal(html.includes('每 日监测'), false, 'no stray space in the patent status label')
   assert.ok(html.includes('CN123456789A'))
   assert.ok(html.includes('US1234567B2'))
 })
