@@ -79,9 +79,10 @@ export declare function resolveReportPath(reportRoot: string, date: unknown): st
 export declare function readReport(reportRoot: string, date: unknown): string | undefined;
 /**
  * The report HTML generator. A pictorial report (the picture-card family, e.g.
- * the bedtime story) opens as the long three-band card; every other report
- * opens as a newspaper front page. `layout` is accepted only so older callers
- * keep compiling; it no longer changes the output.
+ * the bedtime story) opens as the long three-band card; a monitor report opens
+ * as the DTi 画报 · 监控报告 watch-list layout; every other report opens as a
+ * newspaper front page. `layout` is accepted only so older callers keep
+ * compiling; it no longer changes the output.
  */
 export declare function renderReportHtml(input?: ReportHtmlInput): string;
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */

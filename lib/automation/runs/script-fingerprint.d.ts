@@ -1,5 +1,5 @@
 /** Canonical scripts documented by `dti-toolchain` §3. */
-export declare const CANONICAL_SCRIPTS: readonly ["verify_candidates.py", "build_analysis.py", "lint_report.py", "scan_ai_flavor.py"];
+export declare const CANONICAL_SCRIPTS: readonly ["verify_candidates.py", "build_analysis.py", "build_monitor_index.py", "lint_report.py", "scan_ai_flavor.py"];
 export interface ScriptFingerprint {
     /** Script file name, e.g. `verify_candidates.py`. */
     script: string;

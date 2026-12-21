@@ -133,7 +133,9 @@ dti_source_call({ source: "tender-cn", action: "search", query: "数字孪生", 
 dti_source_call({ source: "patent", action: "search", query: "数字孪生", since: "2026-12-14", until: "2026-12-21", limit: 20 })
 ```
 
-- `tender-cn` 返回全国公共资源交易平台的公告记录：title、url（详情页）、publishedAt（发布日期，+08:00）、summary（公告类型 · 省份 · 城市 · 交易平台）、source、lang=zh、tier=official。一次返回至多 20 条；用 `since` 与 `until` 同时给定时按公告日期过滤，只给一个边界时源站不认半区间，适配器按近期窗口取回后再按日过滤。
+- `tender-cn` 返回全国公共资源交易平台的公告记录：title、url（详情页）、publishedAt（发布日期，+08:00）、summary（公告类型 · 省份 · 城市 · 交易平台）、source、lang=zh、tier=official；另带结构化字段 noticeType（公告类型）、noticeTypeCode、province、city、platform。一次返回至多 20 条；用 `since` 与 `until` 同时给定时按公告日期过滤，只给一个边界时源站不认半区间，适配器按近期窗口取回后再按日过滤。
+- 招投标监测：collector 把 `tender-cn` 结果写入候选时保留结构化字段——`领域`、`类型`（招标 / 中标 / 更正等）、`采购人/招标人`、`中标人/成交供应商`、`项目名称`、`地区`、`关键日期`（`发布日期`、`截止日` 等）、`金额`、`来源链接`、`来源平台名`、`关联点`；没有的写 `None`，拿不到的不要推测。核验后由 `build_monitor_index` 用这些字段生成可写作的索引（`monitor_index.md` / `.json`），writer 不再手工翻候选重组。
+- **招投标范围只做中国大陆境内**：只收录国内招标采购、中标成交与合同公告（全国公共资源交易平台、中国政府采购网、省市级公共资源交易中心、央企 / 高校 / 医院等采购官网）。不采集、不纳入 SAM.gov、GOV.UK、TED 等海外招标；招投标监测任务只派 collector-cn，collector-en 不负责海外招标。`build_monitor_index` 还会按来源 / 域名 / 地区过滤海外条目，记在 `excluded_non_domestic`。专利监测仍按全球口径。
 - `patent` 返回 Google Patents 的专利记录：title、url（`https://patents.google.com/patent/<公开号>/<语言>`）、publishedAt（公开日）、summary（公开号 · 申请人 · 发明人 · 申请日 · 摘要片段）、author（申请人）、source、tier=official。一次返回至多 10 条；`since` / `until` 按公开日闭区间过滤。该接口对连续请求敏感，503 会映射为 `rate_limited`（可重试一次，仍失败按缺口记录）。
 - 公告类型（采购公告 / 中标公告 / 合同 / 结果公示 / 招标公告）不在结构化字段里，按 title 与 summary 归类；不要凭标题猜金额或中标人，正文缺失时写未披露。
 - 失败按 §0 的 `error.kind` 处理：`rate_limited` 可退避重试 1 次；`blocked`（验证码）/ `bad_response` 不重试，改走 `web_search` 与 `webfetch` 回查一手公告或专利页，并在信息缺口里说明。不要把源失败写成「无新增」。

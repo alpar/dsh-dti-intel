@@ -1,6 +1,6 @@
 ---
 name: dti-toolchain
-description: DTi 规范工具链：核验、分析、报告自检的四个现成脚本，经宿主工具 dti_script_run 调用；禁止用 bash 现写脚本重造去重、日期窗口、统计闭合与格式 lint。
+description: DTi 规范工具链：核验、分析、监测索引、报告自检的五个现成脚本，经宿主工具 dti_script_run 调用；禁止用 bash 现写脚本重造去重、日期窗口、统计闭合与格式 lint。
 ---
 
 # DTi 规范工具链
@@ -21,7 +21,7 @@ dti_script_run({ script: "verify_candidates", args: ["--run-dir","runs/<run_id>"
 
 下面的参数列表都按这个形状传给 `dti_script_run` 的 `args`（不要写 `python3`、不要写脚本路径）。
 
-## 3. 四个脚本
+## 3. 五个脚本
 
 ### 3.1 核验：verify_candidates.py
 
@@ -88,7 +88,25 @@ dti_script_run({
 
 输出 `{ok, clusters, themes}`。它只读 `verdict == "keep"` 的条目，按 `source_grade` 与日期排序。字段契约与 `verify_candidates.py` 严格配套：不要在两者之间插入自定义 schema。
 
-### 3.3 报告格式自检：lint_report.py
+### 3.3 监测索引：build_monitor_index.py
+
+仅用于分类为 `monitor` 的招投标 / 中标监测报告（专利报告不走这一步）。核验通过后、写作之前运行：
+
+```text
+dti_script_run({
+  script: "build_monitor_index",
+  args: ["--run-dir", "runs/<run_id>", "--today", "<YYYY-MM-DD>"]
+})
+```
+
+它读取 `runs/<run_id>/verified_items.json` 与候选包（默认同目录 `candidates_cn*.json` / `candidates_en*.json`，也可用 `--candidates` 重复指定），把 `verdict == "keep"` 的记录与候选里的结构化招投标字段合并，输出：
+
+- `runs/<run_id>/monitor_index.json`：分组、归一化字段、金额 `amount_cny`（仅 CNY 数值，用于排序 / TOP3）、按金额降序的明细、30 天内截止清单 `deadlines`、`counts`；
+- `runs/<run_id>/monitor_index.md`：按「招投标 / 采购」「中标 / 成交」「综合类」「更正 / 澄清」分组的带编号 `###` 条目与固定字段行，writer 直接以它为报告骨架逐条写稿，不要重造分组或手写索引。
+
+缺字段写「未载明」；它不取数、不编造。重复的候选以核验 `verdict == "keep"` 为准，不再自行去重。`--today` 缺省取核验包的 `window.to`。
+
+### 3.4 报告格式自检：lint_report.py
 
 ```text
 dti_script_run({ script: "lint_report", args: ["--report", "reports/<stem>.md", "--kind", "auto", "--json"] })
@@ -96,7 +114,7 @@ dti_script_run({ script: "lint_report", args: ["--report", "reports/<stem>.md", 
 
 `--kind` 取 `daily` / `research` / `auto`。`--json` 给出结构化命中项，便于只改被点名的行。**一轮只跑一次，改完再跑一次；不要连续跑五遍。**
 
-### 3.4 语感自检：scan_ai_flavor.py
+### 3.5 语感自检：scan_ai_flavor.py
 
 ```text
 dti_script_run({ script: "scan_ai_flavor", args: ["--report", "reports/<stem>.md", "--threshold", "35", "--json"] })

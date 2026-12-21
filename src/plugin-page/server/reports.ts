@@ -14,6 +14,7 @@ import {
 import { reportTitle, reportSummary, reportCategory, derivedFor } from './report-derived.js'
 import { renderNewspaperHtml } from './report-newspaper.js'
 import { renderPictorialHtml } from './report-pictorial.js'
+import { renderMonitorHtml } from './report-monitor.js'
 export { reportIssueNo } from './report-issue.js'
 export type { IssueRow } from './report-issue.js'
 // Re-exported so the server barrel keeps its existing surface.
@@ -194,12 +195,15 @@ export function readReport(reportRoot: string, date: unknown): string | undefine
 
 /**
  * The report HTML generator. A pictorial report (the picture-card family, e.g.
- * the bedtime story) opens as the long three-band card; every other report
- * opens as a newspaper front page. `layout` is accepted only so older callers
- * keep compiling; it no longer changes the output.
+ * the bedtime story) opens as the long three-band card; a monitor report opens
+ * as the DTi 画报 · 监控报告 watch-list layout; every other report opens as a
+ * newspaper front page. `layout` is accepted only so older callers keep
+ * compiling; it no longer changes the output.
  */
 export function renderReportHtml(input: ReportHtmlInput = {}): string {
-  if (String(input.category ?? '') === 'pictorial') return renderPictorialHtml(input)
+  const category = String(input.category ?? '')
+  if (category === 'pictorial') return renderPictorialHtml(input)
+  if (category === 'monitor') return renderMonitorHtml(input)
   return renderNewspaperHtml(input)
 }
 
