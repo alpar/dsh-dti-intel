@@ -72,6 +72,17 @@ test('monthly has its own guidance, not the daily text', () => {
   assert.ok(monthly.includes('脚本计算'))
 })
 
+test('the monitor class guidance carries the watch-list detail outside the template', async () => {
+  const { TASK_GUIDANCE } = await import('../lib/automation/roles/prompt-builder.js')
+  const monitor = TASK_GUIDANCE.monitor
+  for (const marker of ['tender-cn', 'patent', '无新增', '15–25', 'dti-news-protocol', '公开日', '同一项目']) {
+    assert.ok(monitor.includes(marker), 'monitor guidance missing ' + marker)
+  }
+  const prompt = buildRunPrompt({ instruction: '只做这件事', category: 'monitor' })
+  assert.ok(prompt.includes(monitor), 'the assembled prompt carries the monitor guidance')
+  assert.ok(prompt.includes('任务分类: monitor'))
+})
+
 test('an unknown category falls back to the daily guidance', () => {
   const prompt = buildRunPrompt({ instruction: 'x', category: 'nope' })
   assert.ok(prompt.includes(TASK_GUIDANCE.daily))

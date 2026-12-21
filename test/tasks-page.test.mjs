@@ -99,26 +99,39 @@ test('a template task carries the layered contract', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('adding the tender/patent template keeps its monitor category and scope', async () => {
+test('adding the tender and patent templates yields two independent monitor tasks', async () => {
   const { h, dir } = handler()
   try {
     // The browser normally sends the dormant task's category; omit it here to
     // prove the server-side fallback also keeps the template's own class.
-    const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: 'dti-tender-patent-daily' })
-    assert.equal(created.statusCode, 200)
-    const task = created.body.task
-    assert.equal(task.category, 'monitor', 'a daily-scheduled monitor must not become a daily digest')
-    assert.equal(task.trigger.cadence, 'daily')
-    assert.equal(task.trigger.time, '07:30')
-    assert.equal(task.output, 'reports/{{date}}-tender-patent-monitor.md')
-    const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(task.id))
-    assert.ok(prompt.body.assembled.includes('任务分类: monitor'))
-    for (const term of ['招投标', '中标', '专利', '数字孪生', '物理AI', '虚拟训练场', 'sim-to-real 模拟仿真']) {
-      assert.ok(prompt.body.assembled.includes(term), 'the run order must keep ' + term)
+    const cases = [
+      { templateId: 'dti-tender-daily', output: 'reports/{{date}}-tender-monitor.md', file: 'tender-monitor.md', terms: ['招投标', '中标'], absent: '专利' },
+      { templateId: 'dti-patent-daily', output: 'reports/{{date}}-patent-monitor.md', file: 'patent-monitor.md', terms: ['专利'], absent: '招投标' },
+    ]
+    for (const c of cases) {
+      const created = await call(h, 'POST', '/dti-page/task/from-template', { templateId: c.templateId })
+      assert.equal(created.statusCode, 200)
+      const task = created.body.task
+      assert.equal(task.category, 'monitor', 'a daily-scheduled monitor must not become a daily digest')
+      assert.equal(task.trigger.cadence, 'daily')
+      assert.equal(task.trigger.time, '07:30')
+      assert.equal(task.output, c.output)
+      assert.ok(task.instruction.includes(c.terms[0]))
+      assert.equal(task.instruction.includes(c.absent), false)
+      const prompt = await call(h, 'GET', '/dti-page/task/prompt?id=' + encodeURIComponent(task.id))
+      assert.ok(prompt.body.assembled.includes('任务分类: monitor'))
+      for (const term of [...c.terms, '数字孪生', '物理AI', '虚拟训练场', 'sim-to-real 模拟仿真']) {
+        assert.ok(prompt.body.assembled.includes(term), 'the run prompt must keep ' + term)
+      }
+      // Source ids, fields, dedupe and fallback rules arrive from the prompt
+      // assembly (TASK_GUIDANCE.monitor), not from the short template order.
+      for (const detail of ['tender-cn', 'patent', '无新增', 'dti-news-protocol']) {
+        assert.ok(prompt.body.assembled.includes(detail), 'the assembled prompt must carry ' + detail)
+      }
+      assert.ok(prompt.body.assembled.includes('reports/{{date}}-' + c.file) === false,
+        'the date placeholder is rendered per run, not baked into the stored order')
+      assert.ok(prompt.body.assembled.includes(c.file), 'the rendered output path reaches the prompt')
     }
-    assert.ok(prompt.body.assembled.includes('reports/{{date}}-tender-patent-monitor.md') === false,
-      'the date placeholder is rendered per run, not baked into the stored order')
-    assert.ok(prompt.body.assembled.includes('tender-patent-monitor.md'), 'the rendered output path reaches the prompt')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -343,8 +356,8 @@ test('a template leaves the list once a task exists for it', async () => {
     assert.equal(r.statusCode, 200)
     // CapGen hides a template the moment it has been added; deleting that task
     // brings it back, so the list only ever offers what is not yet in use.
-    assert.equal(r.body.total, 16, 'sixteen templates ship with the plugin')
-    assert.equal(r.body.templates.length, 15, 'the added one must be hidden')
+    assert.equal(r.body.total, 17, 'seventeen templates ship with the plugin')
+    assert.equal(r.body.templates.length, 16, 'the added one must be hidden')
     assert.equal(r.body.templates.some(t => t.id === 'dti-daily-news'), false, 'dti-daily-news is in use')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -440,7 +453,7 @@ test('every rubric row uses a numeric id the scorer can count', async () => {
 test('the template order states coverage, tie-breaking and failure handling', async () => {
   const { listMarkdownTemplates } = await import('../lib/plugin-page/server/index.js')
   const rows = listMarkdownTemplates(join(ROOT, 'templates'))
-  assert.equal(rows.length, 16)
+  assert.equal(rows.length, 17)
   for (const row of rows) {
     // A brief that only names the deliverable leaves the run to invent the rest.
     assert.ok(row.instruction.length >= 150, row.id + ' order too thin: ' + row.instruction.length)

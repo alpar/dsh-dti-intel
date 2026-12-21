@@ -14,9 +14,9 @@ test('loads every built-in domain template with required fields', async () => {
   const ids = list.map(t => t.id).sort()
   assert.deepEqual(ids, [
     'dti-ai-news', 'dti-daily-news', 'dti-health-daily', 'dti-health-monthly', 'dti-health-weekly',
-    'dti-monthly-deepdive', 'dti-newspaper-daily', 'dti-policy-daily', 'dti-policy-monthly',
+    'dti-monthly-deepdive', 'dti-newspaper-daily', 'dti-patent-daily', 'dti-policy-daily', 'dti-policy-monthly',
     'dti-policy-weekly', 'dti-story-daily', 'dti-tech-daily', 'dti-tech-monthly', 'dti-tech-weekly',
-    'dti-tender-patent-daily', 'dti-weekly-research',
+    'dti-tender-daily', 'dti-weekly-research',
   ])
   for (const t of list) {
     assert.ok(t.title, t.id + ' needs a title')
@@ -41,7 +41,7 @@ test('each domain template declares its domain and maps to its own categories', 
 test('the page catalog keys every template by its task category, not a display label', async () => {
   const { listMarkdownTemplates, taskCategoryKey } = await import('../lib/plugin-page/server/templates.js')
   const rows = listMarkdownTemplates(join(ROOT, 'lib/automation/templates'))
-  assert.equal(rows.length, 16)
+  assert.equal(rows.length, 17)
   // A Chinese label ("日报") in `category` is not a task-category key: the task
   // model's whitelist rejects it and falls back to 'research', which painted a
   // whole family of templates in one colour.
@@ -65,30 +65,48 @@ test('the page catalog keys every template by its task category, not a display l
   assert.equal(taskCategoryKey(undefined, undefined), 'daily')
 })
 
-test('the tender and patent monitor template declares its fields and scope', async () => {
+test('tender and patent monitors ship as separate, concise templates', async () => {
   const list = await loadTemplates(TEMPLATES)
-  const monitor = list.find(t => t.id === 'dti-tender-patent-daily')
-  assert.ok(monitor, 'the tender/patent monitor template must ship')
-  assert.equal(monitor.category, 'monitor', 'a watch list is a monitor task, not a daily news digest')
-  assert.equal(monitor.cadence, 'daily')
-  assert.equal(monitor.time, '07:30')
-  assert.equal(monitor.timezone, 'Asia/Shanghai')
-  assert.equal(monitor.output, 'reports/{{date}}-tender-patent-monitor.md')
-  assert.deepEqual(monitor.variables, ['date'])
-  assert.equal(monitor.instruction.includes('招投标'), true)
-  assert.equal(monitor.instruction.includes('中标'), true)
-  assert.equal(monitor.instruction.includes('专利'), true)
-  for (const term of ['数字孪生', '物理AI', '虚拟训练场', 'sim-to-real 模拟仿真']) {
-    assert.ok(monitor.instruction.includes(term), 'scope must name ' + term)
+  const byId = Object.fromEntries(list.map(t => [t.id, t]))
+  const tender = byId['dti-tender-daily']
+  const patent = byId['dti-patent-daily']
+  assert.ok(tender, 'the tender monitor template must ship')
+  assert.ok(patent, 'the patent monitor template must ship')
+  assert.equal(byId['dti-tender-patent-daily'], undefined, 'tender and patent are monitored as separate tasks')
+  for (const t of [tender, patent]) {
+    assert.equal(t.category, 'monitor', 'a watch list is a monitor task, not a daily news digest')
+    assert.equal(t.cadence, 'daily')
+    assert.equal(t.time, '07:30')
+    assert.equal(t.timezone, 'Asia/Shanghai')
+    assert.deepEqual(t.variables, ['date'])
+    // The order stays as short as the news templates; source calls, fields,
+    // dedupe and degradation live in the assembled prompt, not here.
+    assert.ok(t.instruction.length >= 150, t.id + ' order too thin: ' + t.instruction.length)
+    assert.ok(t.instruction.length <= 300, t.id + ' order too long: ' + t.instruction.length)
+    for (const term of ['数字孪生', '物理AI', '虚拟训练场', 'sim-to-real 模拟仿真']) {
+      assert.ok(t.instruction.includes(term), 'scope must name ' + term)
+    }
+    assert.equal(t.instruction.includes('dti_source_call'), false, 'tool syntax belongs to prompt assembly')
+    assert.equal(t.instruction.includes('tender-cn'), false, 'source ids belong to prompt assembly')
+    assert.equal(t.instruction.includes('web_search'), false, 'fallback rules belong to prompt assembly')
+    assert.deepEqual(unresolvedVars(renderTemplate(t, { date: '2026-12-21' })), [])
   }
-  assert.ok(monitor.body.includes('7 天'), 'the body carries the collection window')
-  assert.ok(monitor.body.includes('公开日'), 'patent publication date is addressed')
-  assert.deepEqual(unresolvedVars(renderTemplate(monitor, { date: '2026-12-21' })), [])
+  assert.equal(tender.output, 'reports/{{date}}-tender-monitor.md')
+  assert.equal(patent.output, 'reports/{{date}}-patent-monitor.md')
+  assert.ok(tender.instruction.includes('招投标') && tender.instruction.includes('中标'))
+  assert.equal(tender.instruction.includes('专利'), false, 'the tender monitor is not a patent task')
+  assert.ok(patent.instruction.includes('专利'))
+  assert.equal(patent.instruction.includes('招投标'), false, 'the patent monitor is not a tender task')
+  assert.ok(tender.body.includes('7 天'), 'the body carries the collection window')
+  assert.ok(patent.body.includes('公开日'), 'patent publication date is addressed')
   const { listMarkdownTemplates } = await import('../lib/plugin-page/server/templates.js')
-  const row = listMarkdownTemplates(TEMPLATES).find(r => r.id === 'dti-tender-patent-daily')
-  assert.equal(row.trigger, '每天 07:30')
-  assert.equal(row.timing.kind, 'daily')
-  assert.equal(row.timing.daily.time, '07:30:00')
+  const rows = listMarkdownTemplates(TEMPLATES)
+  for (const id of ['dti-tender-daily', 'dti-patent-daily']) {
+    const row = rows.find(r => r.id === id)
+    assert.equal(row.trigger, '每天 07:30')
+    assert.equal(row.timing.kind, 'daily')
+    assert.equal(row.timing.daily.time, '07:30:00')
+  }
 })
 
 test('the template body carries only the scaffolding the runner cannot infer', async () => {

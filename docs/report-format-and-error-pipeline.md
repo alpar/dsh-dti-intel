@@ -235,7 +235,7 @@ interface RunErrorEntry {
 | emoji 位置告警 | 是 | 是 | 是 |
 | 判断前缀告警 | 是 | 是 | 是 |
 
-研究报告与 monitor 监测报告只查形状（来源、禁用标记、位置），不套用日报的条数与分类规则。页面接口 `/report/verify` 按报告文件名推导 kind（`*-monitor.md` 为 monitor），因此 `dti-tender-patent-daily` 这类监测清单不会被日报门槛误拒。
+研究报告与 monitor 监测报告只查形状（来源、禁用标记、位置），不套用日报的条数与分类规则。页面接口 `/report/verify` 按报告文件名推导 kind（`*-monitor.md` 为 monitor），因此 `dti-tender-daily` / `dti-patent-daily` 这类监测清单不会被日报门槛误拒。
 
 ---
 

@@ -194,3 +194,15 @@ test('config-ui source changes are live for the subagent gateway (same store)', 
   } finally { rmSync(h.dir, { recursive: true, force: true }) }
 })
 
+test('config-ui labels the tender and patent source kinds instead of raw keys', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../config-ui/src/source-console.js', import.meta.url), 'utf8')
+  const line = src.split('\n').find(text => text.includes('const SOURCE_KIND_COPY ='))
+  assert.ok(line, 'the source kind copy map must exist in config-ui')
+  assert.match(line, /tender:\s*'招投标'/)
+  assert.match(line, /patent:\s*'专利'/)
+  // The config-ui list is fed by /dti-page/sources, which lists the registry:
+  // both new sources must show up after the host reloads the plugin.
+  const { SOURCES } = await import('../lib/automation/sources/registry.js')
+  assert.deepEqual(SOURCES.filter(s => s.id === 'tender-cn' || s.id === 'patent').map(s => s.kind).sort(), ['patent', 'tender'])
+})
