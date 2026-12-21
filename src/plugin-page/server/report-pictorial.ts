@@ -329,7 +329,7 @@ const PICTORIAL_STYLE = [
   '.sp rt{font-family:var(--f-py);font-size:.46em;font-weight:500;color:#a38a76;letter-spacing:0}',
   /* Art: floating side piece the prose wraps around; the placeholder frame keeps drafts decent.
      The wide inner margins keep every text line, ruby included, clear of the picture edge. */
-  '.sp-fig{margin:12px 0 20px 32px;float:right;width:250px}',
+  '.sp-fig{margin:12px 0 20px 32px;float:right;width:450px}',
   '.sp-fig-sp-left{margin:12px 32px 20px 0;float:left}',
   '.sp-fig-wide{float:none;width:100%;max-width:820px;margin:14px 0 26px}',
   '.sp-fig .sp-art,.sp-fig-wide .sp-art{margin:15px;line-height:0;border-radius:14px;overflow:hidden;box-shadow:0 12px 26px rgba(43,55,102,.2)}',

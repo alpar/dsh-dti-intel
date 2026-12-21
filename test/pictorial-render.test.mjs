@@ -21,7 +21,7 @@ test('the pictorial golden stays byte-identical', () => {
   const html = renderPictorialHtml({ title: '🌙 一瓣一瓣的春天', markdown: SAMPLE, date: '2026-12-16', issue: '第 3 期' })
   assert.equal(
     createHash('sha256').update(html).digest('hex'),
-    '6045b2eacd1bde0007227ebf38cf30544f46dea4f650a71e23f2ed49b10772ae',
+    '00950b42a590c161edddf11faeff4b559ada97b8b865a0a32f7529a2b0e92786',
   )
 })
 
