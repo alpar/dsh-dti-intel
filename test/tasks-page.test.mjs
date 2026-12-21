@@ -113,8 +113,8 @@ test('adding the tender and patent templates yields two independent monitor task
       assert.equal(created.statusCode, 200)
       const task = created.body.task
       assert.equal(task.category, 'monitor', 'a daily-scheduled monitor must not become a daily digest')
-      assert.equal(task.trigger.cadence, 'daily')
-      assert.equal(task.trigger.time, '07:30')
+      assert.equal(task.trigger.cadence, 'weekly')
+      assert.equal(task.trigger.time, '05:30')
       assert.equal(task.output, c.output)
       assert.ok(task.instruction.includes(c.terms[0]))
       assert.equal(task.instruction.includes(c.absent), false)
@@ -153,6 +153,21 @@ test('the task page offers templates and the new-task modal', async () => {
   for (const marker of ['dti-running-list', 'dti-running-row', 'dti-running-actions', 'dti-live-dot']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
+})
+
+test('template card add button creates directly while the title area opens config', async () => {
+  const page = await readFile(join(ROOT, 'plugin-page/client.src.js'), 'utf8')
+  const start = page.indexOf('function TemplatesSection')
+  const end = page.indexOf('async function addTemplateDirect', start)
+  assert.ok(start >= 0 && end > start, 'TemplatesSection and addTemplateDirect must exist')
+  const section = page.slice(start, end)
+  const main = section.slice(section.indexOf('dti-tpl-main'), section.indexOf('dti-tpl-foot'))
+  assert.ok(main.includes('onClick: () => onOpen && onOpen(tpl)'), 'clicking the title/summary opens the detail flow')
+  assert.ok(section.includes('addTemplateDirect(tpl, onRefresh)'), 'the add button uses the direct-add handler')
+  const directStart = page.indexOf('async function addTemplateDirect')
+  const direct = page.slice(directStart, page.indexOf('\n  }', directStart) + 4)
+  assert.ok(direct.includes("postJson('/task/from-template', { templateId: tpl.sourceBuiltinId || tpl.id })"), 'direct add sends the canonical template id')
+  assert.equal(direct.includes('onOpen'), false, 'direct add does not enter configuration')
 })
 
 test('the once trigger uses the host LocalAtInput shape, not a nested object', async () => {

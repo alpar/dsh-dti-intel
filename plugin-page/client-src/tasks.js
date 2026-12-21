@@ -209,8 +209,14 @@
         ? task.weekdays.map(Number).filter(day => day >= 1 && day <= 7).sort((a, b) => a - b)
         : [];
       // Same folding as the trigger editor: 工作日 rather than five names.
+      // 每周 already carries the 周, so a plain list drops the repeated 周
+      // (每周二, not 每周周二); the folded words 每天/工作日/周末 stay whole.
       const labels = weekdayText(days);
-      return labels ? t('freqWeekly') + labels : t('freqWeekly');
+      const folded = ['dayEvery', 'dayWorkdays', 'dayWeekend'].some(key => labels === t(key));
+      const letters = (COPY[locale()] || {}).weekdayLetters || [];
+      const body = folded ? labels
+        : days.map(day => letters[day - 1] || '').filter(Boolean).join((COPY[locale()] || {}).listSep || '、');
+      return body ? t('freqWeekly') + body : t('freqWeekly');
     }
     if (kind === 'monthly' || kind === 'cron') {
       const dom = task.dayOfMonth;
