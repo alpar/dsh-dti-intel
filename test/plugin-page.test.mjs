@@ -92,6 +92,7 @@ test('listReports reads dated reports newest first and skips other files', () =>
 test('reportItemCount returns 0 when the summary line is missing', () => {
   assert.equal(data.reportItemCount('# t\n\nno summary'), 0)
   assert.equal(data.reportItemCount('共 7 条'), 7)
+  assert.equal(data.reportItemCount('## t\n\n### 1. 甲\n\n### 2. 乙\n'), 2, 'monitor field-line reports fall back to numbered H3 entries')
 })
 
 test('readReport rejects a path traversal attempt', () => {

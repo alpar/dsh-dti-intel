@@ -26,10 +26,16 @@ export function reportTitle(text: unknown, fallback: string): string {
   return trimmed.replace(/\s+/g, ' ').trim() || fallback
 }
 
-/** Item count from the "共 N 条" summary line; 0 when the line is absent. */
+/**
+ * Item count from the "共 N 条" summary line. Monitor reports use numbered
+ * `### 1. 名称` entries and need not carry that phrase, so fall back to the
+ * numbered entry headings; 0 when neither signal exists.
+ */
 export function reportItemCount(text: unknown): number {
-  const match = /共\s*(\d+)\s*条/.exec(String(text || ''))
-  return match ? Number(match[1]) : 0
+  const value = String(text || '')
+  const match = /共\s*(\d+)\s*条/.exec(value)
+  if (match) return Number(match[1])
+  return value.match(/^###\s+\d+[.、]\s+/gm)?.length ?? 0
 }
 
 /**
