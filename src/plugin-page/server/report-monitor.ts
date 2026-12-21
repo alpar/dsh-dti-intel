@@ -218,8 +218,7 @@ export function renderMonitorHtml(input: MonitorInput = {}): string {
     const weekToken = isoWeekToken(y, m, d)
     week = weekToken.split('-').pop() ?? ''
   }
-  const issueFlag = issue.length > 0 ? '第 ' + issue + ' 期 · ' : ''
-  const ribbon = issueFlag + title + (week ? ' · ' + week : '')
+  const ribbon = title + (week ? ' · ' + week : '')
 
   // Preamble: scope / notice text travelled in leading blockquotes.
   let scope = ''
@@ -348,8 +347,9 @@ export function renderMonitorHtml(input: MonitorInput = {}): string {
 
   const bar = '<header class="bar rv">' +
     '<span class="emblem" aria-hidden="true">' + ICON.emblem + '</span>' +
-    '<b class="brand">DTi 画报</b><span class="bar-sep">/</span><span class="bar-sub">监控报告</span>' +
+    '<b class="brand">DTi 监控报告</b>' +
     '<span class="bar-meta">' + escapeHtml((date || '') + (week ? ' · ' + week : '')) + '</span>' +
+    (issue.length > 0 ? '<span class="bar-issue rv">第 ' + escapeHtml(issue) + ' 期</span>' : '') +
     '</header>'
 
   // ---------- overview section ----------

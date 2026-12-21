@@ -55,12 +55,23 @@ const TENDER = [
 test('monitor category routes to the v4 画报系列 watch-list renderer', () => {
   const html = renderReportHtml({ title: '招投标与中标监测 2026-12-21', markdown: TENDER, date: '2026-12-21', issue: '7', category: 'monitor' })
   assert.ok(html.includes('class="report"'), 'the series report shell is rendered')
-  assert.ok(html.includes('DTi 画报'), 'the report uses the DTi 画报 brand')
+  assert.ok(html.includes('<b class="brand">DTi 监控报告</b>'), 'the top bar brand is DTi 监控报告')
+  assert.equal(html.includes('<b class="brand">DTi 画报</b>'), false, 'the old split brand is gone from the top bar')
   assert.ok(html.includes('监控报告'), 'the report is marked as a monitor report')
+  assert.ok(html.includes('<span class="bar-issue rv">第 007 期</span>'), 'the issue sits at the right of the header bar')
+  assert.ok(html.includes('class="ribbon rv">招投标与中标监测 · W52<'), 'the ribbon no longer repeats the issue')
   assert.ok(html.includes('--f-display'), 'the v4 design tokens/style block is present')
   assert.ok(html.includes('第 007 期'), 'the issue comes from the renderer caller')
   assert.ok(html.includes('<title>招投标与中标监测 · 2026-12-21</title>'), 'the document title has the date exactly once')
   assert.ok(html.includes('1280px'), 'the 1280px series canvas is present')
+  const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'))
+  assert.ok(css.includes('width:100%;margin:0;'), 'the yellow sheet has no outer margin')
+  assert.equal(css.includes('width:min(1280px,calc(100% - 40px));margin:26px auto 0'), false)
+  const block1080 = css.slice(css.indexOf('@media (max-width:1080px)'), css.indexOf('@media (max-width:760px)'))
+  for (const collapse of ['.status{grid-template-columns:1fr 1fr}', '.kpis,.kpis--four{grid-template-columns:repeat(2', '.t3-list{grid-template-columns:1fr', '.source-grid{grid-template-columns:1fr}']) {
+    assert.equal(block1080.includes(collapse), false, 'the 1080 breakpoint must not collapse columns: ' + collapse)
+  }
+  assert.ok(css.includes('.kpis,.kpis--four{grid-template-columns:repeat(2,minmax(0,1fr))!important}'), 'columns only collapse at the 760 phone breakpoint')
 
   // Structure: status strip, KPI band, distribution, TOP3, grouped tables, sources, quality, footer.
   for (const marker of ['class="status rv"', 'class="kpis"', 'class="dist"', 'class="top3 rv"', 'class="mr-table"', 'class="deadlines"', 'class="source-grid rv"', 'class="quality"', 'class="foot-card rv"']) {

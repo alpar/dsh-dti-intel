@@ -23,7 +23,7 @@ export const MONITOR_HTML_STYLE = String.raw`
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:#15182b;color:var(--ink);font:14px/1.6 var(--f-ui);-webkit-font-smoothing:antialiased;padding-bottom:48px}
+body{margin:0;background:#15182b;color:var(--ink);font:14px/1.6 var(--f-ui);-webkit-font-smoothing:antialiased;padding-bottom:0}
 ::selection{background:var(--navy-2);color:#fff8ea}
 button{font:inherit}
 [hidden]{display:none!important}
@@ -42,8 +42,8 @@ button{font:inherit}
 .report{
   --rp:44px;
   position:relative;isolation:isolate;
-  width:min(1280px,calc(100% - 40px));margin:26px auto 0;
-  background:var(--paper);border-radius:18px;overflow:clip;
+  width:100%;margin:0;
+  background:var(--paper);border-radius:0;overflow:clip;
   box-shadow:0 30px 70px rgba(0,0,0,.5);
   color:var(--ink);font-family:var(--f-ui);font-size:13px;line-height:1.6;
 }
@@ -59,6 +59,7 @@ button{font:inherit}
 .bar-sep{font-family:var(--f-display);font-size:15px;color:var(--line-strong)}
 .bar-sub{font-family:var(--f-display);font-size:14px;letter-spacing:.14em;color:var(--ink-3);white-space:nowrap}
 .bar-meta{font-family:var(--f-display);font-size:13px;letter-spacing:.12em;color:var(--ink-3);white-space:nowrap}
+.bar-issue{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-family:var(--f-display);font-size:13px;font-weight:700;letter-spacing:.14em;color:#4a3226;background:linear-gradient(135deg,#fff8ea 0%,#f3e6cf 100%);border:1px solid rgba(185,168,128,.5);border-radius:999px;padding:5px 13px;white-space:nowrap;box-shadow:0 4px 10px rgba(120,90,60,.1)}
 .tools{margin-left:auto;display:flex;align-items:center;gap:10px}
 .draft-tag{font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.14em;color:var(--gold);background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:999px;padding:3px 11px;white-space:nowrap}
 .tabs{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--card-2);border:1px solid rgba(120,90,60,.28)}
@@ -292,32 +293,38 @@ table.mr-table{width:100%;border-collapse:collapse;table-layout:fixed;font-famil
 
 /* ---------- responsive ---------- */
 @media (max-width:1080px){
-  .status{grid-template-columns:1fr 1fr}
-  .st-cell:first-child{grid-column:1/-1;border-bottom:1px solid var(--line-2)}
-  .st-cell:nth-child(2){border-left:0}
-  .kpis,.kpis--four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st-cell{padding:14px 16px}
+  .st-val{font-size:14px}
+  .st-sub{font-size:10px}
+  .kpi{padding:16px 16px 14px}
+  .kpi-label{font-size:11.5px;letter-spacing:.02em;white-space:nowrap}
+  .kpi-foot{font-size:10px}
+  .kpi-num{font-size:44px}
+  .kpi--total .kpi-num{font-size:54px}
+  .t3-list{gap:16px}
+  .t3-list li{padding-left:16px}
+  .dl-row{grid-template-columns:100px minmax(0,1fr) 96px 62px 74px;gap:10px}
+  .dl-track{display:none}
+  .dl-head span:nth-child(5){display:none}
+}
+@media (max-width:760px){
+  .report,.notes,.stage-note{width:100%}
+  .report{--rp:20px}
+  .notes{padding:20px 16px 22px;border-radius:14px}
+  .stage-note{font-size:12px}
+  .kpis,.kpis--four{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .kpi--total{grid-column:1/-1}
   .kpi:nth-child(even){border-left:0}
   .kpi:nth-child(n+4){border-top:1px solid var(--line-2)}
   .kpis--four .kpi:nth-child(3){border-top:1px solid var(--line-2)}
-  .kpi-num{font-size:44px}
-  .kpi--total .kpi-num{font-size:54px}
   .t3-list{grid-template-columns:1fr;gap:16px}
   .t3-list li{padding-left:0;border-left:0;padding-top:16px;border-top:1px solid var(--line-2)}
   .t3-list li:first-child{padding-top:0;border-top:0}
-  .dl-row{grid-template-columns:100px minmax(0,1fr) 96px 62px 74px;gap:10px}
-  .dl-track{display:none}
-  .dl-head span:nth-child(5){display:none}
   .source-grid{grid-template-columns:1fr}
-}
-@media (max-width:760px){
-  .report,.notes,.stage-note{width:calc(100% - 12px)}
-  .report{border-radius:14px;--rp:20px;margin-top:12px}
-  .notes{padding:20px 16px 22px;border-radius:14px}
-  .stage-note{font-size:12px}
   .bar{flex-wrap:wrap;gap:6px 10px;padding:9px 16px}
   .brand{font-size:17px}
   .bar-meta,.draft-tag{display:none}
+  .bar-issue{font-size:11.5px;letter-spacing:.1em;padding:4px 10px}
   .bar-sub{font-size:13px;letter-spacing:.1em}
   .tools{margin-left:auto}
   .tab{padding:5px 11px;font-size:12.5px}
