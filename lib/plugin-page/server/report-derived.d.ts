@@ -10,7 +10,11 @@
  * for a report that only ever carried a `###` opening line.
  */
 export declare function reportTitle(text: unknown, fallback: string): string;
-/** Item count from the "共 N 条" summary line; 0 when the line is absent. */
+/**
+ * Item count from the "共 N 条" summary line. Monitor reports use numbered
+ * `### 1. 名称` entries and need not carry that phrase, so fall back to the
+ * numbered entry headings; 0 when neither signal exists.
+ */
 export declare function reportItemCount(text: unknown): number;
 /**
  * Category id for the card icon/chip. Inferred from the file name so a renamed
