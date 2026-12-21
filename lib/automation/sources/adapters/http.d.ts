@@ -8,6 +8,9 @@ export interface FetchTextDeps {
 export interface FetchTextOptions {
     allowedHosts: readonly string[];
     headers?: Record<string, string>;
+    /** Defaults to GET. POST is used by JSON search endpoints that reject query strings. */
+    method?: 'GET' | 'POST';
+    body?: string;
     signal?: AbortSignal;
     timeoutMs?: number;
     maxChars?: number;

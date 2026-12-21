@@ -120,6 +120,37 @@ test('dispatcher returns 404 for unknown routes and 405 for unsupported methods'
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('report verification treats a monitor report as a watch list, not a daily digest', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-router-monitor-'))
+  try {
+    mkdirSync(join(dir, 'reports'), { recursive: true })
+    const md = [
+      '## 📰 招投标与专利监测日报 2026-12-21',
+      '',
+      '> 2026-12-21 · 第 001 期 · 私人订阅版',
+      '',
+      '### 1. 招投标｜数字孪生',
+      '某市数字孪生平台采购项目发布招标公告，预算 800 万元（[中国政府采购网](https://www.ccgp.gov.cn/example)，2026-12-21）。',
+      '',
+      '### 2. 中标｜物理AI',
+      '某机器人公司中标仿真训练平台项目（[公共资源交易平台](https://example.com/award)，2026-12-21）。',
+      '',
+      '### 3. 专利｜sim-to-real 模拟仿真',
+      '某申请人公开一项仿真到现实迁移方法专利（[CNIPA](https://example.com/patent)，2026-12-21）。',
+      '',
+    ].join('\n')
+    writeFileSync(join(dir, 'reports/2026-12-21-tender-patent-monitor.md'), md)
+    const handler = createPageHandler({ workspaceRoot: dir })
+    const res = await call(handler, 'GET', '/dti-page/report/verify?date=2026-12-21')
+    assert.equal(res.status, 200)
+    // Three sourced entries is valid for a monitor watch list; the daily news
+    // gate would reject it for being below its 15-item floor.
+    assert.equal(res.body.ok, true, JSON.stringify(res.body.failures))
+    assert.equal(res.body.entries, 3)
+    assert.equal(res.body.failures.some(f => f.code === 'too_few_entries'), false)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('dispatcher refuses an oversized body before buffering it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-router-'))
   try {

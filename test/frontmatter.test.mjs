@@ -53,11 +53,11 @@ test('missing or unterminated frontmatter has one consistent body value', () => 
   assert.equal(broken.body, '---\ntitle: still body\n  正文')
 })
 
-test('all fifteen bundled templates parse to the same fields in both surfaces', async () => {
+test('all sixteen bundled templates parse to the same fields in both surfaces', async () => {
   const engine = await loadTemplates(TEMPLATES)
   const catalog = listMarkdownTemplates(TEMPLATES)
-  assert.equal(engine.length, 15)
-  assert.equal(catalog.length, 15)
+  assert.equal(engine.length, 16)
+  assert.equal(catalog.length, 16)
   const byId = new Map(catalog.map(row => [row.id, row]))
   for (const item of engine) {
     const row = byId.get(item.id)
@@ -85,5 +85,5 @@ test('both template surfaces import the shared parser instead of defining one', 
     assert.match(source, /import \{ parseFrontmatter \} from ['"][^'"]*frontmatter\.js['"]/)
   }
   const files = await readdir(join(ROOT, 'templates'))
-  assert.equal(files.filter(name => name.endsWith('.md')).length, 15)
+  assert.equal(files.filter(name => name.endsWith('.md')).length, 16)
 })

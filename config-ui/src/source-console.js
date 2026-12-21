@@ -43,7 +43,7 @@
     }
   };
   const SOURCE_TONE_COPY = { ok: 'ok', degraded: 'degradedTone', fail: 'fail', off: 'offTone', unknown: 'unknown' };
-  const SOURCE_KIND_COPY = { search: '搜索', news: '新闻', code: '代码', paper: '论文', social: '社媒', feed: '订阅', data: '数据' };
+  const SOURCE_KIND_COPY = { search: '搜索', news: '新闻', code: '代码', paper: '论文', social: '社媒', feed: '订阅', data: '数据', tender: '招投标', patent: '专利' };
   const SOURCE_ROLE_NAMES = {
     'dti-collector-cn': ['中文采集', 'CN'], 'dti-collector-en': ['英文采集', 'EN'], 'dti-verifier': ['验收', 'V']
   };

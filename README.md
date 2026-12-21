@@ -30,7 +30,9 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
   - AI 新闻：`dti-ai-news.md`（每日AI新闻，关注 AI coding 与具身智能）
   - 报纸：`dti-newspaper-daily.md`（每日新闻报纸，任务分类「报纸」，插件渲染为分栏报纸版式 HTML）
   - 睡前故事：`dti-story-daily.md`（任务分类「画报」，每天挑儿童适宜的热点题材写一篇原创睡前故事，画师配插画后渲染为画报版式）
+  - 招投标与专利监测：`dti-tender-patent-daily.md`（任务分类「监控」，每天 07:30 检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真四个领域的招投标、中标与专利信息，按三类分节，无新增如实标注）
 - 任务分类「复盘」已更名为「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 仍只产出 md
+- 任务分类「监控」（内部键 `monitor`）用于按模板产出监测清单的任务：不套用日报的 15–25 条与四类分类，报告仍须有来源链接、日期且不得使用表格或分隔线
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
 
 ## 工程结构
@@ -181,7 +183,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 中文详情页见 `plugin-page/README.zh.md`，英文见 `plugin-page/README.en.md`，由 locale 的 `meta.detail` 按宿主语言选择。
 机器可读 schema 见 `config/plugin-config.schema.json`。
 
-配置卡分「数据源 / 通用 / 包含的组件 11 / 环境检测」四个页签（原「凭据」页签已并入数据源详情）。数据源页管理数据源开关、角色授权、检测与凭据；取数走 gateway 三工具 `dti_source_state` / `dti_source_call` / `dti_source_call_batch`。环境检测按包名检测两个依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）；`dsh-free-search` 不再是必需依赖。缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
+配置卡分「数据源 / 通用 / 包含的组件 11 / 环境检测」四个页签（原「凭据」页签已并入数据源详情）。数据源页管理数据源开关、角色授权、检测与凭据；取数走 gateway 三工具 `dti_source_state` / `dti_source_call` / `dti_source_call_batch`。内置 12 个数据源，其中 `tender-cn`（全国公共资源交易平台）提供招投标与中标公告检索，`patent`（Google Patents）提供按公开日过滤的专利检索，均免凭据；调用方式见技能 `dti-news-protocol` 第 9.4 节。环境检测按包名检测两个依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）；`dsh-free-search` 不再是必需依赖。缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
 
 运行设置中的最大步骤数和最大工具调用数按主 Agent 与子 Agent 的 session tree 合计，达到上限后的下一次 step/tool 事件会触发树级取消并将运行记为失败。运行页 API `/health` 同时返回当前 profile 的必需与可选宿主能力状态，便于区分插件数据为空和宿主服务缺失。
 

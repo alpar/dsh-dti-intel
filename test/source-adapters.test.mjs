@@ -129,6 +129,32 @@ test('fetchText treats caller cancellation as a timeout while the response body 
   assert.equal(result.kind, 'timeout')
 })
 
+test('fetchText forwards a POST form body, drops it on redirect, and maps 503 to rate_limited', async () => {
+  const seen = []
+  const fetchImpl = async (url, init) => {
+    seen.push({ url: String(url), init })
+    return seen.length === 1
+      ? resp('', { status: 302, headers: { location: '/next' } })
+      : resp('{"ok":true}')
+  }
+  const r = await fetchText('https://example.com/search', {
+    allowedHosts: ['example.com'], method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'q=test&page=1',
+  }, { fetchImpl, lookupHost })
+  assert.equal(r.ok, true)
+  assert.equal(seen[0].init.method, 'POST')
+  assert.equal(seen[0].init.body, 'q=test&page=1')
+  assert.equal(seen[1].init.method, 'GET')
+  assert.equal(seen[1].init.body, undefined)
+
+  const busy = await fetchText('https://example.com/search', { allowedHosts: ['example.com'] }, {
+    fetchImpl: async () => resp('busy', { status: 503 }), lookupHost,
+  })
+  assert.equal(busy.ok, false)
+  assert.equal(busy.kind, 'rate_limited')
+})
+
 test('parseRssItems and parseAtomEntries decode CDATA/entities, dates and source names', () => {
   const rows = parseRssItems(RSS)
   assert.equal(rows.length, 2)
@@ -300,4 +326,117 @@ test('source prober passes a fetch source probe url to the adapter', async () =>
   assert.equal(seen[1].input.query, 'AI')
 })
 
+test('tender-cn adapter posts the search form and maps notice records to SourceItems', async () => {
+  const payload = { code: 200, message: 'success', data: { total: 2, current: 1, pages: 1, records: [
+    { title: '<em>数字孪生</em>平台采购公告', publishTime: '2026-12-18', informationTypeText: '采购公告', provinceText: '上海市', cityText: '浦东新区', transactionSourcesPlatformText: '上海公共资源交易平台', url: '/information/deal/html/a/310000/0201/20261218/x.html' },
+    { title: '某项目中标结果公告', publishTime: '2026-12-17', informationTypeText: '中标公告', provinceText: '江苏省', cityText: '', transactionSourcesPlatformText: '江苏公共资源交易平台', url: 'https://www.ggzy.gov.cn/information/deal/html/a/320000/0202/y.html' },
+  ] } }
+  const m = mock(() => resp(JSON.stringify(payload)))
+  const a = createSourceAdapters({ fetchImpl: m.fetchImpl, lookupHost })
+  const got = await a(sourceById('tender-cn'), { source: 'tender-cn', action: 'search', query: '数字孪生', since: '2026-12-14', until: '2026-12-21', limit: 5 }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 2)
+  assert.equal(got.items[0].title, '数字孪生平台采购公告')
+  assert.equal(got.items[0].url, 'https://www.ggzy.gov.cn/information/deal/html/a/310000/0201/20261218/x.html')
+  assert.equal(got.items[0].publishedAt, '2026-12-18T00:00:00+08:00')
+  assert.ok(got.items[0].summary.includes('采购公告'))
+  assert.ok(got.items[0].summary.includes('上海市'))
+  assert.equal(got.items[0].source, 'tender-cn')
+  assert.equal(got.items[0].tier, 'official')
+  assert.equal(got.items[1].url, 'https://www.ggzy.gov.cn/information/deal/html/a/320000/0202/y.html')
+  assert.equal(m.calls.length, 1)
+  assert.equal(m.calls[0].url, 'https://www.ggzy.gov.cn/information/pubTradingInfo/getTradList')
+  assert.equal(m.calls[0].init.method, 'POST')
+  const body = new URLSearchParams(m.calls[0].init.body)
+  assert.equal(body.get('FINDTXT'), '数字孪生')
+  assert.equal(body.get('DEAL_TIME'), '06')
+  assert.equal(body.get('TIMEBEGIN'), '2026-12-14')
+  assert.equal(body.get('TIMEEND'), '2026-12-21')
+  assert.equal(body.get('PAGENUMBER'), '1')
+  assert.equal(m.calls[0].init.headers['content-type'], 'application/x-www-form-urlencoded')
+})
 
+test('tender-cn adapter filters locally without a full range and maps API codes to gateway errors', async () => {
+  const payload = { code: 200, message: 'success', data: { records: [
+    { title: '旧公告', publishTime: '2026-12-01', informationTypeText: '采购公告', url: '/old.html' },
+    { title: '窗口内公告', publishTime: '2026-12-18', informationTypeText: '中标公告', url: '/new.html' },
+  ] } }
+  const m = mock(() => resp(JSON.stringify(payload)))
+  const a = createSourceAdapters({ fetchImpl: m.fetchImpl, lookupHost })
+  const got = await a(sourceById('tender-cn'), { source: 'tender-cn', action: 'search', query: '数字孪生', since: '2026-12-14', until: '2026-12-21' }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 1)
+  assert.equal(got.items[0].title, '窗口内公告')
+  // With only `since`, the endpoint ignores a half range: ask for its recent window instead.
+  await a(sourceById('tender-cn'), { source: 'tender-cn', action: 'search', query: '数字孪生', since: '2026-12-14' }, {})
+  const body = new URLSearchParams(m.calls[1].init.body)
+  assert.equal(body.get('DEAL_TIME'), '05')
+  assert.equal(body.get('TIMEBEGIN'), null)
+  // Missing query is rejected before any request.
+  const noQuery = await a(sourceById('tender-cn'), { source: 'tender-cn', action: 'search' }, {})
+  assert.equal(noQuery.ok, false)
+  assert.equal(noQuery.error.kind, 'invalid_args')
+  // Rate-limit and captcha responses are not "no results".
+  const limited = createSourceAdapters({ fetchImpl: async () => resp(JSON.stringify({ code: 800, message: '操作过于频繁' })), lookupHost })
+  let bad = await limited(sourceById('tender-cn'), { source: 'tender-cn', action: 'search', query: '数字孪生' }, {})
+  assert.equal(bad.ok, false)
+  assert.equal(bad.error.kind, 'rate_limited')
+  const captcha = createSourceAdapters({ fetchImpl: async () => resp(JSON.stringify({ code: 829, message: '请完成验证码' })), lookupHost })
+  bad = await captcha(sourceById('tender-cn'), { source: 'tender-cn', action: 'search', query: '数字孪生' }, {})
+  assert.equal(bad.ok, false)
+  assert.equal(bad.error.kind, 'blocked')
+})
+
+test('patent adapter queries Google Patents by publication date and maps patent records', async () => {
+  const payload = { results: { total_num_results: 1, cluster: [{ result: [{
+    id: 'patent/CN123296730A/zh',
+    patent: {
+      publication_number: 'CN123296730A', publication_date: '2026-12-15', language: 'zh',
+      title: '一种多类型矿山的<b>数字孪生</b>统一基座构建方法',
+      assignee: '某科技有限公司', inventor: '张三', filing_date: '2025-01-02',
+      snippet: '公开了一种<b>数字孪生</b>基座&hellip;',
+    },
+  }] }] } }
+  const m = mock(() => resp(JSON.stringify(payload)))
+  const a = createSourceAdapters({ fetchImpl: m.fetchImpl, lookupHost })
+  const got = await a(sourceById('patent'), { source: 'patent', action: 'search', query: '数字孪生', since: '2026-12-14', until: '2026-12-21', limit: 5 }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 1)
+  assert.equal(got.items[0].title, '一种多类型矿山的数字孪生统一基座构建方法')
+  assert.equal(got.items[0].url, 'https://patents.google.com/patent/CN123296730A/zh')
+  assert.equal(got.items[0].publishedAt, '2026-12-15T00:00:00Z')
+  assert.equal(got.items[0].author, '某科技有限公司')
+  assert.equal(got.items[0].source, 'patent')
+  assert.equal(got.items[0].lang, 'zh')
+  assert.equal(got.items[0].tier, 'official')
+  assert.ok(got.items[0].summary.includes('CN123296730A'))
+  assert.ok(got.items[0].summary.includes('申请日 2025-01-02'))
+  // The XHR `url` parameter is encoded twice: once for the inner query string
+  // and once for the outer query string.
+  const callUrl = decodeURIComponent(decodeURIComponent(m.calls[0].url))
+  assert.ok(callUrl.startsWith('https://patents.google.com/xhr/query?url='))
+  // after/before are exclusive on Google Patents: widen by one day for inclusive bounds.
+  assert.ok(callUrl.includes('after=publication:20261213'))
+  assert.ok(callUrl.includes('before=publication:20261222'))
+  assert.ok(callUrl.includes('q=数字孪生'))
+  assert.equal(m.calls[0].init.headers.accept, 'application/json')
+})
+
+test('patent adapter maps throttling and bad payloads to gateway errors, and enforces limit', async () => {
+  const throttled = createSourceAdapters({ fetchImpl: async () => resp('Sorry...', { status: 503 }), lookupHost })
+  let bad = await throttled(sourceById('patent'), { source: 'patent', action: 'search', query: 'digital twin' }, {})
+  assert.equal(bad.ok, false)
+  assert.equal(bad.error.kind, 'rate_limited')
+  const html = createSourceAdapters({ fetchImpl: async () => resp('<html>Sorry...</html>'), lookupHost })
+  bad = await html(sourceById('patent'), { source: 'patent', action: 'search', query: 'digital twin' }, {})
+  assert.equal(bad.ok, false)
+  assert.equal(bad.error.kind, 'bad_response')
+  const noQuery = await html(sourceById('patent'), { source: 'patent', action: 'search' }, {})
+  assert.equal(noQuery.ok, false)
+  assert.equal(noQuery.error.kind, 'invalid_args')
+  const many = { results: { cluster: [{ result: Array.from({ length: 4 }, (_, i) => ({ id: 'patent/CN' + i + '/zh', patent: { publication_number: 'CN' + i, publication_date: '2026-12-15', language: 'zh', title: '专利' + i } })) }] } }
+  const a = createSourceAdapters({ fetchImpl: async () => resp(JSON.stringify(many)), lookupHost })
+  const limited = await a(sourceById('patent'), { source: 'patent', action: 'search', query: '数字孪生', limit: 2 }, {})
+  assert.equal(limited.ok, true)
+  assert.equal(limited.items.length, 2)
+})

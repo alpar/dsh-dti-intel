@@ -124,7 +124,22 @@ dti_source_call({ source: "github", action: "latest", query: "<主题或仓库�
 3. 找不到官方仓库：候选里写「未找到官方代码」，不要把论文摘要改写成「已开源」。
 4. 有第三方复现仓库时单独记一条 `community`，与官方仓库分列，不合并数字。
 
-### 9.4 一手回查
+### 9.4 招投标与专利（tender-cn / patent）
+
+两个 source 都是公开、免凭据的结构化检索，面向招投标、中标与专利监测任务；默认已授权给中文采集，`patent` 同时默认授权给英文采集，两者都可授权给验收。
+
+```text
+dti_source_call({ source: "tender-cn", action: "search", query: "数字孪生", since: "2026-12-14", until: "2026-12-21", limit: 20 })
+dti_source_call({ source: "patent", action: "search", query: "数字孪生", since: "2026-12-14", until: "2026-12-21", limit: 20 })
+```
+
+- `tender-cn` 返回全国公共资源交易平台的公告记录：title、url（详情页）、publishedAt（发布日期，+08:00）、summary（公告类型 · 省份 · 城市 · 交易平台）、source、lang=zh、tier=official。一次返回至多 20 条；用 `since` 与 `until` 同时给定时按公告日期过滤，只给一个边界时源站不认半区间，适配器按近期窗口取回后再按日过滤。
+- `patent` 返回 Google Patents 的专利记录：title、url（`https://patents.google.com/patent/<公开号>/<语言>`）、publishedAt（公开日）、summary（公开号 · 申请人 · 发明人 · 申请日 · 摘要片段）、author（申请人）、source、tier=official。一次返回至多 10 条；`since` / `until` 按公开日闭区间过滤。该接口对连续请求敏感，503 会映射为 `rate_limited`（可重试一次，仍失败按缺口记录）。
+- 公告类型（采购公告 / 中标公告 / 合同 / 结果公示 / 招标公告）不在结构化字段里，按 title 与 summary 归类；不要凭标题猜金额或中标人，正文缺失时写未披露。
+- 失败按 §0 的 `error.kind` 处理：`rate_limited` 可退避重试 1 次；`blocked`（验证码）/ `bad_response` 不重试，改走 `web_search` 与 `webfetch` 回查一手公告或专利页，并在信息缺口里说明。不要把源失败写成「无新增」。
+- 其它一手来源（中国政府采购网、各级公共资源交易平台、央企采购平台、CNIPA、USPTO、EPO、WIPO PATENTSCOPE、Lens.org）仍可用于补充与回查。
+
+### 9.5 一手回查
 
 涉金额、融资、估值、政策、监管、标准的条目，二手稿只能当线索。按这个顺序回查：
 
@@ -135,7 +150,7 @@ dti_source_call({ source: "github", action: "latest", query: "<主题或仓库�
 
 取到一手后写 `primary_url`，`event_date` 用原文的 `datePublished` 或公告日期，不沿用转载页日期。取不到一手时：`source_tier` 降为 media，`uncertainty` 写明缺哪一手，报告里标「据 X 报道，未获一手核验」。不能把「媒体转述 + 缺日期」直接当无事件剔除。
 
-### 9.5 日期缺失
+### 9.6 日期缺失
 
 `event_date` 在窗口内、但 `published_at` 只能确定到日或无法确定时：
 

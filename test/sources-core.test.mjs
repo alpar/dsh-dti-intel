@@ -19,7 +19,7 @@ const T0 = '2026-12-20T01:00:00.000Z'
 const at = ms => new Date(Date.parse(T0) + ms).toISOString()
 
 test('registry: all sources use retrieval need and defaultRoles stay inside grantableRoles', () => {
-  assert.equal(SOURCES.length, 10)
+  assert.equal(SOURCES.length, 12)
   for (const def of SOURCES) {
     assert.equal(def.need, 'retrieval', def.id)
     for (const role of def.defaultRoles) assert.ok(def.grantableRoles.includes(role), def.id + ' default role outside grantable: ' + role)
@@ -27,6 +27,12 @@ test('registry: all sources use retrieval need and defaultRoles stay inside gran
   }
   assert.deepEqual(sourceById('wechat').grantableRoles, ['dti-collector-cn', 'dti-collector-en'])
   assert.deepEqual(sourceById('bilibili').grantableRoles, ['dti-collector-cn', 'dti-collector-en'])
+  assert.deepEqual(sourceById('tender-cn').grantableRoles, ['dti-collector-cn', 'dti-collector-en', 'dti-verifier'])
+  assert.equal(sourceById('tender-cn').kind, 'tender')
+  assert.deepEqual(sourceById('tender-cn').defaultRoles, ['dti-collector-cn'])
+  assert.equal(sourceById('patent').kind, 'patent')
+  assert.deepEqual(sourceById('patent').defaultRoles, ['dti-collector-cn', 'dti-collector-en'])
+  assert.deepEqual(sourceById('patent').grantableRoles, ['dti-collector-cn', 'dti-collector-en', 'dti-verifier'])
   assert.equal(sourceById('weibo'), undefined, 'weibo was removed from the source list')
   assert.equal(sourceById('reddit'), undefined, 'reddit was removed from the source list')
   assert.equal(sourceById('websearch'), undefined, 'websearch is no longer a gateway source: host web_search is a tool now')

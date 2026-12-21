@@ -10,7 +10,11 @@ export type ArtifactVerdict = {
     kind: 'empty';
     file: string;
 };
-/** Categories whose run is expected to leave a report behind. */
+/**
+ * Categories whose run is expected to leave a report behind. `monitor` covers
+ * the tender/patent watch template, whose daily cadence must not hide a
+ * missing report behind the cadence-derived `daily` check.
+ */
 export declare const ARTIFACT_CATEGORIES: readonly string[];
 /**
  * A file with no non-whitespace content is a stub, not a report. Size alone is
