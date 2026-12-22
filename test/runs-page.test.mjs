@@ -396,6 +396,10 @@ test('/run/cancel refuses to claim success when the session holds no live turn',
     const r = res()
     await h(cancelRequest('s3'), r)
     assert.equal(r.statusCode, 409, 'an idle session is not a cancel')
+    // The code and the status must agree: `cancel_failed` maps to 422 in the
+    // contract, so reusing it under a 409 left the error semantics self-
+    // contradictory even though the page only reads `reason`.
+    assert.match(r.body, /cancel_not_running/)
     assert.match(r.body, /not_running/)
     assert.deepEqual(calls, [['tree', 's3']], 'must not fall back to the controller')
   } finally { rmSync(dir, { recursive: true, force: true }) }

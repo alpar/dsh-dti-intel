@@ -44,7 +44,10 @@ export async function stopSessionTree(
   // the run finished green minutes later. An Agent whose status cannot be read
   // is still worth cancelling — the alternative is refusing a real request.
   const status = typeof agent.status === 'string' ? agent.status : 'unknown'
-  if (agent.status !== undefined && status !== 'running') {
+  // `!= null` on purpose: a host may signal "unknown" with null just as well as
+  // with an absent field, and reading null as "not running" would refuse a real
+  // cancel. Only a readable, non-running status short-circuits.
+  if (agent.status != null && status !== 'running') {
     return { found: true, canceled: false, status }
   }
   let delivered = false

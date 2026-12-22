@@ -104,7 +104,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         // Answering `ok: true` here is what made a cancel look accepted while the
         // run went on to finish green; say so instead of pretending.
         request.json(409, {
-          error: ERROR_CODES.cancelFailed,
+          error: ERROR_CODES.cancelNotRunning,
           reason: 'not_running',
           status: stoppedTree.status,
         })

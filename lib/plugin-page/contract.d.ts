@@ -29,6 +29,8 @@ export declare const ERROR_CODES: {
     readonly templateHasNoTiming: "template_has_no_timing";
     readonly cancelUnavailable: "cancel_unavailable";
     readonly cancelFailed: "cancel_failed";
+    /** The run holds no live turn: nothing was cancelled, and nothing is wrong. */
+    readonly cancelNotRunning: "cancel_not_running";
     readonly patchFailed: "patch_failed";
     readonly saveFailed: "save_failed";
     readonly createFailed: "create_failed";
