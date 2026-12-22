@@ -434,7 +434,13 @@ async function superviseRun(context: RunContext): Promise<void> {
         context.wakeOnAbort()
         context.limitStopPromise = stopSessionTree(ctx, context.sessionId, context.agent, 'limit')
           .then(stopped => {
-            if (!stopped) addError(context, '宿主未提供可取消的运行 session，无法确认子 Agent 已停止', 'RUN_LIMIT_CANCEL_UNAVAILABLE', 'warn')
+            if (stopped.canceled) return
+            // Not every miss is the same: no Agent at all means the host cannot
+            // stop it, while an idle Agent simply has no turn left to interrupt.
+            const detail = stopped.found
+              ? '运行 session 已不在运行态（status=' + stopped.status + '），无需停止'
+              : '宿主未提供可取消的运行 session，无法确认子 Agent 已停止'
+            addError(context, detail, 'RUN_LIMIT_CANCEL_UNAVAILABLE', 'warn')
           })
           .catch(error => addError(context, '停止超限运行失败：' + messageOf(error), 'RUN_LIMIT_CANCEL_FAILED', 'warn'))
       },

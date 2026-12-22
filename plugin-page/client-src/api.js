@@ -165,6 +165,23 @@
   }
 
   /** Write helper: one POST, JSON in, JSON out, errors surfaced verbatim. */
+  /**
+   * Read the reason a write was refused, for local wording.
+   *
+   * The server answers structured fields only, so the page turns them into a
+   * sentence. `not_running` matters most: the run already reached its end, so
+   * "cancel failed" would send people hunting a bug that is not there.
+   */
+  function reasonOf(error) {
+    return error && typeof error.reason === 'string' ? error.reason : '';
+  }
+
+  /** Wording for a refused cancel: "already finished" is not a failure. */
+  function cancelMessage(error) {
+    if (reasonOf(error) === 'not_running') return t('cancelNotRunning');
+    return (error && error.message) || t('cancelFailed');
+  }
+
   function postJson(path, body) {
     return fetch(PAGE_ROUTE + path, {
       method: 'POST',
@@ -172,7 +189,14 @@
       body: JSON.stringify(body || {}),
     }).then(async response => {
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || payload.reason || payload.error || ('HTTP ' + response.status));
+      if (!response.ok) {
+        const error = new Error(payload.message || payload.reason || payload.error || ('HTTP ' + response.status));
+        // Keep the structured fields: the wording is chosen by the caller, and
+        // `reason` is what tells "already finished" apart from a real failure.
+        error.code = payload.error || '';
+        error.reason = payload.reason || '';
+        throw error;
+      }
       return payload;
     });
   }

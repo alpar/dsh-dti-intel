@@ -34,7 +34,7 @@ DTi 新闻情报站（DTi Intelligence）：通用情报站插件，主会话编
   - 专利监测：`dti-patent-daily.md`（任务分类「监控」，每周一 05:30 检索上述四个领域的专利公开与授权信息）
 - 任务分类「复盘」已更名为「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 仍只产出 md
 - 任务分类「监控」（内部键 `monitor`）用于按模板产出监测清单的任务：不套用日报的 15–25 条与四类分类，报告仍须有来源链接、日期且不得使用表格或分隔线
-- 监控报告按「DTi 画报 · 监控报告」画报系列版式渲染（`src/plugin-page/server/report-monitor.ts`）：7 日窗口 / 统计区间状态条、KPI 与类型构成、金额 TOP 3、分组表格、30 天截止速览、采集渠道与完整性说明，专利视图切换为公开号 / 申请人 / 申请日 / 公开日字段
+- 监控报告按「DTi 监控报告」画报系列版式渲染（`src/plugin-page/server/report-monitor.ts`）：7 日窗口 / 统计区间状态条、KPI 与类型构成、金额 TOP 3、分组表格、30 天截止速览、采集渠道与完整性说明，专利视图切换为公开号 / 申请人 / 申请日 / 公开日字段
 - 招投标监测写作前用 `dti_script_run` 跑 `build_monitor_index`：把 `verified_items.json` 与候选包合并为 `monitor_index.json` / `monitor_index.md`（分组、金额、截止时间、来源字段归一化），writer 按带编号 `###` + 固定 `- 字段：值` 行成稿，渲染器据此生成表格；旧叙述式 monitor 报告仍可回退渲染（缺失字段显示「未载明」）
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
 
@@ -207,7 +207,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.14.1。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.14.2。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

@@ -196,7 +196,7 @@ export function readReport(reportRoot: string, date: unknown): string | undefine
 /**
  * The report HTML generator. A pictorial report (the picture-card family, e.g.
  * the bedtime story) opens as the long three-band card; a monitor report opens
- * as the DTi 画报 · 监控报告 watch-list layout; every other report opens as a
+ * as the DTi 监控报告 watch-list layout; every other report opens as a
  * newspaper front page. `layout` is accepted only so older callers keep
  * compiling; it no longer changes the output.
  */
