@@ -254,7 +254,7 @@
       try {
         await postJson('/run/cancel', { sessionId: run.sessionId });
         onCancel && onCancel();
-      } catch (e) { setError(e.message || t('cancelFailed')); }
+      } catch (e) { setError(cancelMessage(e)); }
       finally { setBusy(false); }
     };
     // Structured errors from the runner; fall back to the summary message so a

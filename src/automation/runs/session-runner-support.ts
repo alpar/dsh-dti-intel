@@ -99,7 +99,15 @@ export interface AgentLike {
   [key: string]: unknown
   id?: unknown
   session?: SessionLike
+  /**
+   * The host's own lifecycle state for this Agent: `running` while a turn is
+   * live (waiting on a tool call or an approval included). `cancel` is a no-op
+   * on an Agent that is not running, which is why a cancel request has to read
+   * this before promising the caller anything.
+   */
+  status?: string
   whenIdle?: () => Promise<unknown>
+  cancel?: (request: { kind: string }) => unknown
 }
 
 /** Minimal session-controller contract used by this module. */

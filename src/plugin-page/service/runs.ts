@@ -98,7 +98,18 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       // same); the controller is only the fallback when no live Agent is
       // reachable for the id.
       const stoppedTree = await ctx.stopSession(sessionId)
-      if (stoppedTree) { request.json(200, { ok: true }); return }
+      if (stoppedTree.canceled) { request.json(200, { ok: true }); return }
+      if (stoppedTree.found) {
+        // The Agent exists but holds no live turn, so nothing was interrupted.
+        // Answering `ok: true` here is what made a cancel look accepted while the
+        // run went on to finish green; say so instead of pretending.
+        request.json(409, {
+          error: ERROR_CODES.cancelFailed,
+          reason: 'not_running',
+          status: stoppedTree.status,
+        })
+        return
+      }
       const sessionController = (() => {
         try { return ctx.getSessionController() } catch { return undefined }
       })()

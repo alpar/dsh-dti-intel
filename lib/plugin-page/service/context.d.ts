@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import { type TaskStore } from '../../automation/tasks/task-store.js';
 import type { SourceStore } from '../../automation/sources/source-store.js';
 import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/types.js';
+import type { StopTreeResult } from '../../automation/runs/session-tree.js';
 import { type TaskService } from '../../automation/tasks/task-service.js';
 import type { ResolvedTask, TaskTrigger } from '../../automation/tasks/task-model.js';
 import { type ReportRow, type TemplateRow } from '../server/index.js';
@@ -91,10 +92,13 @@ export interface PageHandlerOptions {
     /**
      * Stop a session together with its subagent descendants and await the drain.
      * Cancelling a task run needs this: the root session's own turn is not the
-     * whole run, and a live child would otherwise wake it again. Resolves false
-     * when this host cannot reach the session's Agent.
+     * whole run, and a live child would otherwise wake it again.
+     *
+     * The result distinguishes the two ways this can miss, because they mean
+     * different things to a user: no Agent at all (`found: false`) versus an
+     * Agent that simply holds no live turn (`found: true, canceled: false`).
      */
-    stopSession?: (sessionId: string) => Promise<boolean> | boolean;
+    stopSession?: (sessionId: string) => Promise<StopTreeResult> | StopTreeResult;
     getSchedulerStatus?: () => unknown;
     getHostCapabilities?: () => Record<string, unknown>;
     /** Source console store, shared with the automation plane's source gateway. */
@@ -195,11 +199,11 @@ export interface PageContext {
      * running — and their completion notices later woke the cancelled run into a
      * second, full turn. This mirrors CapGen's runner: cancel the root, then
      * `subagents.drainDescendants([root])`, which closes tree admission so a
-     * late child notice is injected instead of waking the session. Resolves
-     * false when the host exposes no live Agent for the id, so the caller can
-     * fall back to the session controller.
+     * late child notice is injected instead of waking the session. The result
+     * separates "no live Agent for the id" (fall back to the controller) from
+     * "Agent found but idle" (nothing left to cancel, so do not claim success).
      */
-    stopSession(sessionId: string): Promise<boolean>;
+    stopSession(sessionId: string): Promise<StopTreeResult>;
     /** Hand one rendered report file to the OS default browser. */
     openPath(filePath: string): Promise<void> | void;
     getSchedulerStatus?(): unknown;

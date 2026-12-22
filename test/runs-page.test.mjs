@@ -377,6 +377,30 @@ test('/run/cancel falls back to the session controller when no live Agent is rea
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('/run/cancel refuses to claim success when the session holds no live turn', async () => {
+  const { dir, runs } = fixture()
+  try {
+    const calls = []
+    const h = handlerFor(dir, {
+      authorize: undefined,
+      // The Agent exists but its turn already settled. `cancel` would be a no-op;
+      // answering ok here is what made a finished run look cancellable.
+      stopSession: async sessionId => {
+        calls.push(['tree', sessionId])
+        return { found: true, canceled: false, status: 'idle' }
+      },
+      getSessionController: () => ({
+        cancel: request => { calls.push(['root', request.sessionId]); return { accepted: true } },
+      }),
+    })
+    const r = res()
+    await h(cancelRequest('s3'), r)
+    assert.equal(r.statusCode, 409, 'an idle session is not a cancel')
+    assert.match(r.body, /not_running/)
+    assert.deepEqual(calls, [['tree', 's3']], 'must not fall back to the controller')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('/runs returns per-state filter counts over the whole window', async () => {
   const { dir, runs } = fixture()
   try {

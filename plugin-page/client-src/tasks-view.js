@@ -31,7 +31,7 @@
         await postJson('/run/cancel', { sessionId });
         onCancel && onCancel();
       } catch (e) {
-        setError(e && e.message ? e.message : t('cancelFailed'));
+        setError(cancelMessage(e));
       } finally { setBusy(false); }
     };
     // The board shows the same strip but has no task-detail pane of its own:

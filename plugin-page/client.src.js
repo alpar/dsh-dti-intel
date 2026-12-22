@@ -149,7 +149,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       categories: { daily: '日报', pictorial: '画报', weekly: '周报', monthly: '月度', research: '研究', monitor: '监控', newspaper: '报纸' },
       scheduled: '定时', justNow: '刚刚', minutesAgo: '{n} 分钟前', hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前', dateAgo: '{date}',
-      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
+      filterAll: '全部', filterLabel: '筛选任务', searchPlaceholder: '搜索任务标题、说明或指令', noMatch: '没有符合筛选的任务', clearFilter: '清除筛选', runCancel: '取消运行', detail: '详情', runningSince: '开始于', elapsedNow: '刚刚', elapsedMinutes: '{count} 分钟前', elapsedHours: '{count} 小时前', elapsedDays: '{count} 天前', cancelConfirm: '取消这次运行？', cancelFailed: '取消失败', cancelNotRunning: '这次运行已经结束，没有可取消的回合，请刷新后查看结果', days7: '近 7 天', days30: '近 30 天', daysAll: '全部时间',  scheduleCol: '日程', nextRunCol: '下次运行', taskCol: '任务',
       relToday: '今天', relTomorrow: '明天', relAfterTomorrow: '后天', relDays: '{count} 天后', relDaysAgo: '{count} 天前',
       state: { queued: '排队', starting: '启动中', running: '运行中', succeeded: '成功', failed: '失败', canceled: '已取消', timed_out: '超时', needs_user: '需确认', unknown: '未知', skipped: '跳过', missed: '错过' },
        newTaskTitle: '新建任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
@@ -263,7 +263,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       categories: { daily: 'Daily', pictorial: 'Pictorial', weekly: 'Weekly', monthly: 'Monthly', research: 'Research', monitor: 'Monitor', newspaper: 'Newspaper' },
       scheduled: 'Scheduled', justNow: 'just now', minutesAgo: '{n}m ago', hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago', dateAgo: '{date}',
-      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
+      filterAll: 'All', filterLabel: 'Filter tasks', searchPlaceholder: 'Search title, description or instruction', noMatch: 'No task matches the filter', clearFilter: 'Clear filter', runCancel: 'Cancel run', detail: 'Details', runningSince: 'Started', elapsedNow: 'just now', elapsedMinutes: '{count} min ago', elapsedHours: '{count} h ago', elapsedDays: '{count} d ago', cancelConfirm: 'Cancel this run?', cancelFailed: 'Cancel failed', cancelNotRunning: 'This run has already finished; there is no turn left to cancel. Refresh to see the result.', days7: 'Last 7 days', days30: 'Last 30 days', daysAll: 'All time', tasksHint: 'Click a task to see details, runs and settings.', scheduleCol: 'Schedule', nextRunCol: 'Next run', taskCol: 'Task',
       relToday: 'today', relTomorrow: 'tomorrow', relAfterTomorrow: 'in 2 days', relDays: 'in {count} days', relDaysAgo: '{count} days ago',
       state: { queued: 'Queued', starting: 'Starting', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', canceled: 'Canceled', timed_out: 'Timed out', needs_user: 'Needs user', unknown: 'Unknown', skipped: 'Skipped', missed: 'Missed' },
       newTask: 'New task', newTaskTitle: 'New task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
@@ -2020,6 +2020,23 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
   }
 
   /** Write helper: one POST, JSON in, JSON out, errors surfaced verbatim. */
+  /**
+   * Read the reason a write was refused, for local wording.
+   *
+   * The server answers structured fields only, so the page turns them into a
+   * sentence. `not_running` matters most: the run already reached its end, so
+   * "cancel failed" would send people hunting a bug that is not there.
+   */
+  function reasonOf(error) {
+    return error && typeof error.reason === 'string' ? error.reason : '';
+  }
+
+  /** Wording for a refused cancel: "already finished" is not a failure. */
+  function cancelMessage(error) {
+    if (reasonOf(error) === 'not_running') return t('cancelNotRunning');
+    return (error && error.message) || t('cancelFailed');
+  }
+
   function postJson(path, body) {
     return fetch(PAGE_ROUTE + path, {
       method: 'POST',
@@ -2027,7 +2044,14 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       body: JSON.stringify(body || {}),
     }).then(async response => {
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || payload.reason || payload.error || ('HTTP ' + response.status));
+      if (!response.ok) {
+        const error = new Error(payload.message || payload.reason || payload.error || ('HTTP ' + response.status));
+        // Keep the structured fields: the wording is chosen by the caller, and
+        // `reason` is what tells "already finished" apart from a real failure.
+        error.code = payload.error || '';
+        error.reason = payload.reason || '';
+        throw error;
+      }
       return payload;
     });
   }
@@ -4243,7 +4267,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
         await postJson('/run/cancel', { sessionId });
         onCancel && onCancel();
       } catch (e) {
-        setError(e && e.message ? e.message : t('cancelFailed'));
+        setError(cancelMessage(e));
       } finally { setBusy(false); }
     };
     // The board shows the same strip but has no task-detail pane of its own:
@@ -4789,7 +4813,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       try {
         await postJson('/run/cancel', { sessionId: run.sessionId });
         onCancel && onCancel();
-      } catch (e) { setError(e.message || t('cancelFailed')); }
+      } catch (e) { setError(cancelMessage(e)); }
       finally { setBusy(false); }
     };
     // Structured errors from the runner; fall back to the summary message so a
