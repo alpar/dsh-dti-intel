@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { type TaskStore } from '../../automation/tasks/task-store.js';
 import type { SourceStore } from '../../automation/sources/source-store.js';
-import type { ProbeResult } from '../../automation/sources/types.js';
+import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/types.js';
 import { type TaskService } from '../../automation/tasks/task-service.js';
 import type { ResolvedTask, TaskTrigger } from '../../automation/tasks/task-model.js';
 import { type ReportRow, type TemplateRow } from '../server/index.js';
@@ -101,6 +101,18 @@ export interface PageHandlerOptions {
     sourceStore?: unknown;
     /** Runs one adapter probe for the console's probe route. */
     probeSource?: (sourceId: string) => Promise<ProbeResult | undefined>;
+    /**
+     * Fetches every entry page of a manual channel.
+     *
+     * Kept separate from `probeSource` because the per-URL results must reach the
+     * store, and because the page host owns the fetch dependencies (adapter,
+     * credentials, timeout). The page layer only persists what this returns.
+     */
+    probeEntries?: (sourceId: string, onEntryDone?: (entry: EntryProbeRecord, done: number, total: number) => void) => Promise<{
+        probe: ProbeResult;
+        entries: Record<string, EntryProbeRecord>;
+        entriesAt: string;
+    } | undefined>;
     [key: string]: unknown;
 }
 /** One dispatched request; `body()` is lazy so read-only routes never buffer. */
@@ -203,6 +215,12 @@ export interface PageContext {
     readonly sourceStore?: SourceStore;
     /** Runs one source probe via its adapter; undefined when no probe exists. */
     probeSource?(sourceId: string): Promise<ProbeResult | undefined>;
+    /** Fetches every entry page of a manual channel and returns per-URL results. */
+    probeEntries?(sourceId: string, onEntryDone?: (entry: EntryProbeRecord, done: number, total: number) => void): Promise<{
+        probe: ProbeResult;
+        entries: Record<string, EntryProbeRecord>;
+        entriesAt: string;
+    } | undefined>;
 }
 /** Assemble the page context once; services never re-derive these paths. */
 export declare function createPageContext(options: PageHandlerOptions): PageContext;

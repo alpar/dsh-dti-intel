@@ -107,6 +107,12 @@ export function createSourceAdapters(deps: AdapterDeps = {}): SourceAdapter {
     const finish = (result: SourceAdapterResult): SourceAdapterResult => ({ ...result, ms: Math.max(0, Date.now() - t0) })
 
     try {
+      // Manual channels are real sites the plugin cannot call (captcha walls,
+      // SPA-only portals, paid member APIs). Nothing is broken when they are
+      // called: say so plainly instead of reporting an adapter failure.
+      if (def.access === 'manual') {
+        return finish(fail('manual_access', 'no automated channel: ' + def.id + ' is read through web_fetch on discovered links'))
+      }
       if (def.id === 'googlenews') {
         const q = String(input.query ?? '').trim()
         if (q.length === 0) return fail('invalid_args', 'googlenews requires query')

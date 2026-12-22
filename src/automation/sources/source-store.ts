@@ -12,7 +12,7 @@ import { normalizeSourceHealthDocument, countOutcomes, type NormalizedHealthEntr
 import { sourceById, SOURCES } from './registry.js'
 import { createUnknownSourceState, reduceSourceState, type SourceStateEvent } from './source-state.js'
 import type {
-  ObservationErrorKind, ObservationOrigin, ObservationOutcome, ProbeResult,
+  EntryProbeRecord, ObservationErrorKind, ObservationOrigin, ObservationOutcome, ProbeResult,
   SourceMetaRecord, SourceObservationRecord, SourceProbeRecord, SourceSettingsRecord,
   SourceStateLogRecord, SourceStateRecord, TransitionBy,
 } from './types.js'
@@ -35,6 +35,7 @@ export interface SourceSettingsPatch {
   enabled?: boolean
   roles?: string[]
   budget?: number
+  entryUrls?: string[]
 }
 
 export interface ObservationDelta {
@@ -82,6 +83,8 @@ export interface SourceStore {
   updateSettings(sourceId: string, patch: SourceSettingsPatch): Promise<{ settings: SourceSettingsRecord; revision: number }>
   getProbe(sourceId: string): SourceProbeRecord | undefined
   putProbe(sourceId: string, result: ProbeResult): Promise<SourceProbeRecord>
+  /** Replace the per-entry fetch results for a manual channel. */
+  putEntryProbes(sourceId: string, entries: Record<string, EntryProbeRecord>, at: string): Promise<SourceProbeRecord>
   getState(sourceId: string): SourceStateRecord | undefined
   applyStateEvent(sourceId: string, event: SourceStateEvent): Promise<{ state: SourceStateRecord; changed: boolean }>
   recordObservation(delta: ObservationDelta): Promise<SourceObservationRecord>
@@ -114,6 +117,8 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
     enabled: true,
     roles: [...def.defaultRoles],
     budget: defaultBudget,
+    // A manual source may ship a starting coverage list; the user edits it.
+    entryUrls: Array.isArray(def.entryUrls) ? [...def.entryUrls] : [],
     updatedAt: at,
   })
 
@@ -137,7 +142,11 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
 
   const readSettings = (sourceId: string): SourceSettingsRecord | undefined => {
     const raw = table('source_settings').get(sourceId)
-    return isRecord(raw) ? raw as unknown as SourceSettingsRecord : undefined
+    if (!isRecord(raw)) return undefined
+    const record = raw as unknown as SourceSettingsRecord
+    // Rows written before entryUrls existed read back as a stable empty list
+    // instead of undefined, so callers never branch on the field's age.
+    return Array.isArray(record.entryUrls) ? record : { ...record, entryUrls: [] }
   }
 
   const appendStateLog = async (row: SourceStateLogRecord): Promise<void> => {
@@ -183,8 +192,13 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
 
     listSettings(): SourceSettingsRecord[] {
       const rows: SourceSettingsRecord[] = []
-      for (const [, value] of table('source_settings').entries()) {
-        if (isRecord(value)) rows.push(value as unknown as SourceSettingsRecord)
+      for (const [key, value] of table('source_settings').entries()) {
+        // Normalise here too, not only in readSettings: the detail view reads
+        // through this list, and a row written before entryUrls existed must
+        // still present an empty list rather than undefined.
+        const normalised = readSettings(String(key))
+        if (normalised !== undefined) rows.push(normalised)
+        else if (isRecord(value)) rows.push(value as unknown as SourceSettingsRecord)
       }
       return rows.sort((a, b) => String(a.sourceId).localeCompare(String(b.sourceId)))
     },
@@ -202,6 +216,29 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
           if (!Number.isInteger(patch.budget) || patch.budget < 1 || patch.budget > 20) {
             throw invalidInput('budget must be an integer in 1..20')
           }
+        }
+        let entryUrls: string[] | undefined
+        if (patch.entryUrls !== undefined) {
+          if (!Array.isArray(patch.entryUrls) || patch.entryUrls.some(u => typeof u !== 'string')) {
+            throw invalidInput('entryUrls must be an array of strings')
+          }
+          // Only real http(s) entry points: a scheme-less string would be
+          // resolved later against something arbitrary, and file:/javascript:
+          // must never reach the fetcher.
+          const cleaned: string[] = []
+          for (const raw of patch.entryUrls) {
+            const url = raw.trim()
+            if (url.length === 0) continue
+            let parsed: URL
+            try { parsed = new URL(url) } catch { throw invalidInput('entryUrls must be absolute http(s) URLs: ' + url) }
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+              throw invalidInput('entryUrls must be http(s): ' + url)
+            }
+            if (url.length > 500) throw invalidInput('entryUrls entries must be at most 500 characters')
+            if (!cleaned.includes(url)) cleaned.push(url)
+          }
+          if (cleaned.length > 20) throw invalidInput('entryUrls holds at most 20 entries')
+          entryUrls = cleaned
         }
         let roles: string[] | undefined
         if (patch.roles !== undefined) {
@@ -221,6 +258,7 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
           enabled: patch.enabled ?? current.enabled,
           roles: roles ?? current.roles,
           budget: patch.budget ?? current.budget,
+          entryUrls: entryUrls ?? current.entryUrls,
           updatedAt: at,
         }
         await table('source_settings').put(sourceId, next)
@@ -242,7 +280,36 @@ export function createSourceStore(deps: SourceStoreDeps): SourceStore {
         const prev = table('source_probes').get(sourceId)
         const log = isRecord(prev) && Array.isArray(prev.log) ? [...(prev.log as ProbeResult[])] : []
         log.unshift(result)
-        const next: SourceProbeRecord = { sourceId, last: result, log: log.slice(0, MAX_PROBE_LOG) }
+        // Keep the per-entry results: a source-level probe must not erase what
+        // each entry page returned, or the list would go blank on every check.
+        const entries = isRecord(prev) && isRecord(prev.entries)
+          ? prev.entries as Record<string, EntryProbeRecord>
+          : undefined
+        const entriesAt = isRecord(prev) && typeof prev.entriesAt === 'string' ? prev.entriesAt : undefined
+        const next: SourceProbeRecord = {
+          sourceId, last: result, log: log.slice(0, MAX_PROBE_LOG),
+          ...(entries === undefined ? {} : { entries }),
+          ...(entriesAt === undefined ? {} : { entriesAt }),
+        }
+        await table('source_probes').put(sourceId, next)
+        return next
+      })
+    },
+
+    async putEntryProbes(sourceId: string, entries: Record<string, EntryProbeRecord>, at: string): Promise<SourceProbeRecord> {
+      return exclusive(async () => {
+        if (sourceById(sourceId) === undefined) throw invalidInput('unknown source: ' + sourceId)
+        const prev = table('source_probes').get(sourceId)
+        // Replace the map wholesale: an address removed from the settings list
+        // must not keep a stale row here, or the drawer would show a site that
+        // is no longer fetched.
+        const next: SourceProbeRecord = {
+          sourceId,
+          last: isRecord(prev) && prev.last !== undefined ? prev.last as ProbeResult | null : null,
+          log: isRecord(prev) && Array.isArray(prev.log) ? (prev.log as ProbeResult[]).slice(0, MAX_PROBE_LOG) : [],
+          entries,
+          entriesAt: at,
+        }
         await table('source_probes').put(sourceId, next)
         return next
       })

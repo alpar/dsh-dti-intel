@@ -8,6 +8,7 @@
  */
 import { lookup as dnsLookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { Readable } from 'node:stream'
 import type { SourceErrorKind } from '../types.js'
@@ -28,6 +29,14 @@ export interface FetchTextOptions {
   signal?: AbortSignal
   timeoutMs?: number
   maxChars?: number
+  /**
+   * Allow plain http as well as https.
+   *
+   * Most government tender portals publish only on http, so the entry-page
+   * fetch would fail every one of them if this stayed https-only. The private
+   * address and DNS checks still run, so this widens the scheme, not the reach.
+   */
+  allowHttp?: boolean
 }
 
 export type FetchTextResult =
@@ -78,9 +87,10 @@ async function defaultLookup(hostname: string): Promise<readonly string[]> {
   return rows.map(r => r.address)
 }
 
-async function checkHost(url: URL, allowedHosts: readonly string[], lookupHost: (h: string) => Promise<readonly string[]>): Promise<{ ok: true; address: string } | { ok: false; kind: SourceErrorKind; message: string }> {
+async function checkHost(url: URL, allowedHosts: readonly string[], lookupHost: (h: string) => Promise<readonly string[]>, allowHttp = false): Promise<{ ok: true; address: string } | { ok: false; kind: SourceErrorKind; message: string }> {
   const hostname = url.hostname.replace(/^\[|\]$/g, '')
-  if (url.protocol !== 'https:') return { ok: false, kind: 'blocked', message: 'only https URLs are allowed' }
+  const protocolOk = url.protocol === 'https:' || (allowHttp && url.protocol === 'http:')
+  if (!protocolOk) return { ok: false, kind: 'blocked', message: allowHttp ? 'only http(s) URLs are allowed' : 'only https URLs are allowed' }
   if (!hostAllowed(hostname, allowedHosts)) return { ok: false, kind: 'blocked', message: 'host not in allowedHosts: ' + hostname }
   if (isPrivateAddress(hostname)) return { ok: false, kind: 'blocked', message: 'private/loopback host: ' + hostname }
   if (isIP(hostname) !== 0) return { ok: true, address: hostname }
@@ -108,7 +118,10 @@ function pinnedFetch(url: URL, address: string, init: RequestInit): Promise<Resp
     if (body !== undefined && !Object.keys(headers).some(name => name.toLowerCase() === 'content-length')) {
       headers['content-length'] = String(Buffer.byteLength(body))
     }
-    const request = httpsRequest(url, {
+    // A plain-http entry page must still be pinned to the resolved address, so
+    // the transport follows the URL scheme instead of always using TLS.
+    const send = url.protocol === 'http:' ? httpRequest : httpsRequest
+    const request = send(url, {
       method,
       headers,
       ...(isIP(url.hostname) === 0 ? { servername: url.hostname } : {}),
@@ -190,7 +203,7 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
   for (let hop = 0; hop <= 3; hop += 1) {
     let url: URL
     try { url = new URL(current) } catch { return { ok: false, kind: 'invalid_args', message: 'invalid URL' } }
-    const allowed = await checkHost(url, options.allowedHosts, lookupHost)
+    const allowed = await checkHost(url, options.allowedHosts, lookupHost, options.allowHttp === true)
     if (!allowed.ok) return allowed
     if (options.signal?.aborted === true) return { ok: false, kind: 'timeout', message: 'request aborted' }
 
@@ -243,7 +256,18 @@ export async function fetchText(urlString: string, options: FetchTextOptions, de
       await response.body?.cancel().catch(() => undefined)
       clearTimeout(timer)
       options.signal?.removeEventListener('abort', onAbort)
-      const kind: SourceErrorKind = response.status === 429 || response.status === 503 ? 'rate_limited' : response.status === 404 ? 'not_found' : response.status === 401 || response.status === 403 ? 'auth' : 'bad_response'
+      // 412/418/451 are how anti-bot walls answer a plain fetch: a retry gets the
+      // same refusal, so they are `blocked` rather than the generic
+      // `bad_response` (which is retryable and made the check 4x slower).
+      const kind: SourceErrorKind = response.status === 429 || response.status === 503
+        ? 'rate_limited'
+        : response.status === 404
+          ? 'not_found'
+          : response.status === 401 || response.status === 403
+            ? 'auth'
+            : response.status === 412 || response.status === 418 || response.status === 451
+              ? 'blocked'
+              : 'bad_response'
       return { ok: false, kind, message: 'HTTP ' + String(response.status) }
     }
     let text: string

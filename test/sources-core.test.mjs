@@ -19,7 +19,21 @@ const T0 = '2026-12-20T01:00:00.000Z'
 const at = ms => new Date(Date.parse(T0) + ms).toISOString()
 
 test('registry: all sources use retrieval need and defaultRoles stay inside grantableRoles', () => {
-  assert.equal(SOURCES.length, 12)
+  // Auto sources are the ones the plugin can fetch itself; manual channels are
+  // real sites registered so they can be switched and annotated per channel.
+  const auto = SOURCES.filter(def => def.access === 'auto')
+  const manual = SOURCES.filter(def => def.access === 'manual')
+  assert.equal(auto.length, 12, 'the auto-fetched catalog')
+  assert.ok(manual.length > 0, 'the tender channels are registered')
+  for (const def of manual) {
+    assert.equal(def.adapter.kind, 'none', def.id + ' is manual, so it has no adapter')
+    // A manual channel must never be probed through the adapter — there is no
+    // endpoint to call. It is judged by its entry-page list instead, and saying
+    // that explicitly keeps a new manual row from falling through to a network
+    // probe that could only fail.
+    assert.equal(def.probe?.via, 'entries', def.id + ' is probed by its entry list, not an adapter')
+    assert.equal(def.group, 'tender', def.id + ' is a tender channel')
+  }
   for (const def of SOURCES) {
     assert.equal(def.need, 'retrieval', def.id)
     for (const role of def.defaultRoles) assert.ok(def.grantableRoles.includes(role), def.id + ' default role outside grantable: ' + role)
@@ -29,13 +43,32 @@ test('registry: all sources use retrieval need and defaultRoles stay inside gran
   assert.deepEqual(sourceById('bilibili').grantableRoles, ['dti-collector-cn', 'dti-collector-en'])
   assert.deepEqual(sourceById('tender-cn').grantableRoles, ['dti-collector-cn', 'dti-collector-en', 'dti-verifier'])
   assert.equal(sourceById('tender-cn').kind, 'tender')
+  assert.equal(sourceById('tender-cn').group, 'tender')
   assert.deepEqual(sourceById('tender-cn').defaultRoles, ['dti-collector-cn'])
   assert.equal(sourceById('patent').kind, 'patent')
+  assert.equal(sourceById('patent').group, 'patent')
   assert.deepEqual(sourceById('patent').defaultRoles, ['dti-collector-cn', 'dti-collector-en'])
   assert.deepEqual(sourceById('patent').grantableRoles, ['dti-collector-cn', 'dti-collector-en', 'dti-verifier'])
   assert.equal(sourceById('weibo'), undefined, 'weibo was removed from the source list')
   assert.equal(sourceById('reddit'), undefined, 'reddit was removed from the source list')
   assert.equal(sourceById('websearch'), undefined, 'websearch is no longer a gateway source: host web_search is a tool now')
+})
+
+test('registry: every source belongs to exactly one purpose group', () => {
+  // The settings console groups by purpose; a missing or invented group would
+  // show a source under no button at all.
+  const groups = new Set(['news', 'tender', 'patent'])
+  for (const def of SOURCES) {
+    assert.ok(groups.has(def.group), def.id + ' has an unknown group: ' + String(def.group))
+  }
+  // tender-cn is the one automated tender source; the rest are manual channels.
+  assert.deepEqual(SOURCES.filter(def => def.group === 'tender' && def.access === 'auto').map(def => def.id), ['tender-cn'])
+  assert.ok(SOURCES.filter(def => def.group === 'tender' && def.access === 'manual').length > 0, 'manual tender channels exist')
+  assert.deepEqual(SOURCES.filter(def => def.group === 'patent').map(def => def.id), ['patent'])
+  // Everything else feeds the news reports, so it must not land in a monitor group.
+  for (const id of ['googlenews', 'bingnews', 'toutiao', 'wechat', 'sogou']) {
+    assert.equal(sourceById(id).group, 'news', id + ' is a news source')
+  }
 })
 
 test('registry: aliases resolve legacy source_health names including GitHub topics', () => {

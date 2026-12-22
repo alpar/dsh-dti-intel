@@ -444,3 +444,40 @@ test('patent adapter maps throttling and bad payloads to gateway errors, and enf
   assert.equal(limited.ok, true)
   assert.equal(limited.items.length, 2)
 })
+
+test('tender-cn adapter pages through ggzy instead of stopping at the first 20', async () => {
+  // One keyword had hundreds of notices upstream while a run reported a couple
+  // dozen candidates: the endpoint pages at 20, so a single request was the cap.
+  const page1 = Array.from({ length: 20 }, (_, i) => ({ title: '第1页公告' + i, publishTime: '2026-12-18', informationTypeText: '采购公告', url: '/p1-' + i + '.html' }))
+  const page2 = Array.from({ length: 20 }, (_, i) => ({ title: '第2页公告' + i, publishTime: '2026-12-18', informationTypeText: '中标公告', url: '/p2-' + i + '.html' }))
+  const calls = []
+  const a = createSourceAdapters({
+    fetchImpl: async (url, init) => {
+      const page = new URLSearchParams(String(init.body)).get('PAGENUMBER')
+      calls.push(page)
+      return resp(JSON.stringify({ code: 200, data: { records: page === '1' ? page1 : page2 } }))
+    },
+    lookupHost,
+  })
+  const got = await a(sourceById('tender-cn'), { source: 'tender-cn', action: 'search', query: '数字孪生', limit: 35 }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 35, 'the caller gets the number it asked for')
+  assert.deepEqual(calls, ['1', '2'], 'the adapter walks pages in order')
+  assert.equal(new Set(got.items.map(item => item.url)).size, 35, 'no repeated notice across pages')
+})
+
+test('patent adapter dedupes and stops when a page adds nothing', async () => {
+  // An endpoint that ignores `page` would otherwise return the same rows
+  // forever; the crawl must stop on a page with no new ids.
+  const same = Array.from({ length: 10 }, (_, i) => ({ id: 'patent/CN' + i + '/zh', patent: { publication_number: 'CN' + i, publication_date: '2026-12-15', language: 'zh', title: '专利' + i } }))
+  let requestCount = 0
+  const a = createSourceAdapters({
+    fetchImpl: async () => { requestCount += 1; return resp(JSON.stringify({ results: { cluster: [{ result: same }] } })) },
+    lookupHost,
+  })
+  const got = await a(sourceById('patent'), { source: 'patent', action: 'search', query: '数字孪生', limit: 30 }, {})
+  assert.equal(got.ok, true)
+  assert.equal(got.items.length, 10, 'the repeated page contributes nothing new')
+  assert.equal(new Set(got.items.map(item => item.url)).size, 10)
+  assert.equal(requestCount, 2, 'the second page adds nothing, so the crawl stops there')
+})

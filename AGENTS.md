@@ -14,7 +14,7 @@
 
 ## 七条先记住的约定
 
-- **改完必须看渲染产物。** 用 `dsh --profile dti-web` 起独立实例，`playwright-core` + 系统 Chrome 截图；测试全绿不代表页面能看。
+- **改完必须看渲染产物。** 用 `dsh --profile dti-web` 起独立实例，用**本机 Playwright** 截图；测试全绿不代表页面能看。Playwright MCP 已停用，改用本机安装的 Playwright：Node 全局包 `$(npm root -g)/playwright`（自带 chromium 等内核，在 `~/Library/Caches/ms-playwright`），脚本里按绝对路径 `import` 其 `index.mjs` 即可，不必装 `playwright-core`。截图流程：带 `?token=` 打开 → 等 networkidle → 点「DTi Intelligence」→「Plugin settings」→ 切到「Data sources」页签 → 定位 `.dti-src-seg` 等目标元素截图。宿主语言跟随系统，英文环境下按钮名是 `Plugin settings` / `Data sources`，脚本按名字匹配时同时兼容中英文。
 - **hook 不能写在提前 `return null` 之后。** 会让整页黑屏，有测试守。
 - **界面文案一律走词条。** 客户端除 `constants.js` 外不得有中文字面量（有测试守）；服务端只返回结构化字段，不返回整句。
 - **分页只有一套：游标。** 服务端 `server/paging.ts`，客户端 `usePagedList` + `Pager`。任务列表例外（全量后前端分页）。

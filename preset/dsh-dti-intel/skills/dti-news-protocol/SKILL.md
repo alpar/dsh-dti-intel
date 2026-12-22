@@ -139,6 +139,8 @@ dti_source_call({ source: "patent", action: "search", query: "数字孪生", sin
 - `patent` 返回 Google Patents 的专利记录：title、url（`https://patents.google.com/patent/<公开号>/<语言>`）、publishedAt（公开日）、summary（公开号 · 申请人 · 发明人 · 申请日 · 摘要片段）、author（申请人）、source、tier=official。一次返回至多 10 条；`since` / `until` 按公开日闭区间过滤。该接口对连续请求敏感，503 会映射为 `rate_limited`（可重试一次，仍失败按缺口记录）。
 - 公告类型（采购公告 / 中标公告 / 合同 / 结果公示 / 招标公告）不在结构化字段里，按 title 与 summary 归类；不要凭标题猜金额或中标人，正文缺失时写未披露。
 - 失败按 §0 的 `error.kind` 处理：`rate_limited` 可退避重试 1 次；`blocked`（验证码）/ `bad_response` 不重试，改走 `web_search` 与 `webfetch` 回查一手公告或专利页，并在信息缺口里说明。不要把源失败写成「无新增」。
+- **`tender-urls`（招投标URL采集）不是检索源**：它是覆盖清单，调用只会返回 `error.kind=manual_access`，这是设计如此，不是故障。要取这些站的公告，先看它的入口页清单（数据源详情里逐条列出，带站点名与检测状态），再用 `web_search` 或 `web_fetch` 抓该站正文；来源写站点名，原文链接写抓到的公告地址。
+- 入口页清单的检测结果是取数可行性的依据：状态「有正文」可直接抓；标注「渲染」的站点是单页应用（Vue / 政采云），直接抓 HTML 只有空壳，需用能渲染页面的方式取证；「无正文」或「取数失败」（如 WAF 返回 412/405）说明该站当前抓不到，应换该省可直连的上级平台或改走 `web_search`。任何情况下都不要据渠道名编造条目，取证失败写进完整性说明，不得写成「无新增」。
 - 其它一手来源（中国政府采购网、各级公共资源交易平台、央企采购平台、CNIPA、USPTO、EPO、WIPO PATENTSCOPE、Lens.org）仍可用于补充与回查。
 
 ### 9.5 一手回查

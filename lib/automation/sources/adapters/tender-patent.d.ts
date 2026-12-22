@@ -16,15 +16,6 @@ export interface TenderPatentDeps {
     timeoutMs?: number;
     maxChars?: number;
 }
-/**
- * Search public tender / award notices on www.ggzy.gov.cn.
- *
- * The endpoint rejects GET (400) and only applies a time filter when both
- * TIMEBEGIN and TIMEEND are sent. Without a full range we ask for its recent
- * window (DEAL_TIME=05) and filter returned days locally. `DEAL_STAGE` is not
- * set: callers search by keyword and classify notice types from the title /
- * summary (e.g. 采购公告 / 中标公告 / 合同 / 结果公示).
- */
 export declare function fetchTenderCn(def: SourceDef, input: SourceCallInput, deps: TenderPatentDeps): Promise<SourceAdapterResult>;
 /**
  * Search Google Patents (covering CNIPA / USPTO / EPO / WIPO publications).

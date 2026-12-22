@@ -1,6 +1,6 @@
 import type { DomainTable } from '../storage/domain-access.js';
 import { type SourceStateEvent } from './source-state.js';
-import type { ObservationErrorKind, ObservationOrigin, ObservationOutcome, ProbeResult, SourceMetaRecord, SourceObservationRecord, SourceProbeRecord, SourceSettingsRecord, SourceStateLogRecord, SourceStateRecord } from './types.js';
+import type { EntryProbeRecord, ObservationErrorKind, ObservationOrigin, ObservationOutcome, ProbeResult, SourceMetaRecord, SourceObservationRecord, SourceProbeRecord, SourceSettingsRecord, SourceStateLogRecord, SourceStateRecord } from './types.js';
 export declare const SOURCE_TABLES: readonly ["source_settings", "source_meta", "source_probes", "source_observations", "source_state", "source_state_log"];
 export type SourceTableName = (typeof SOURCE_TABLES)[number];
 export interface SourceStoreDeps {
@@ -14,6 +14,7 @@ export interface SourceSettingsPatch {
     enabled?: boolean;
     roles?: string[];
     budget?: number;
+    entryUrls?: string[];
 }
 export interface ObservationDelta {
     runId: string;
@@ -40,6 +41,8 @@ export interface SourceStore {
     }>;
     getProbe(sourceId: string): SourceProbeRecord | undefined;
     putProbe(sourceId: string, result: ProbeResult): Promise<SourceProbeRecord>;
+    /** Replace the per-entry fetch results for a manual channel. */
+    putEntryProbes(sourceId: string, entries: Record<string, EntryProbeRecord>, at: string): Promise<SourceProbeRecord>;
     getState(sourceId: string): SourceStateRecord | undefined;
     applyStateEvent(sourceId: string, event: SourceStateEvent): Promise<{
         state: SourceStateRecord;

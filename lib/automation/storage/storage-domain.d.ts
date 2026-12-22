@@ -77,6 +77,7 @@ export declare const SourceSettingsRecordSchema: z.ZodObject<{
     enabled: z.ZodOptional<z.ZodBoolean>;
     roles: z.ZodOptional<z.ZodArray<z.ZodString>>;
     budget: z.ZodOptional<z.ZodNumber>;
+    entryUrls: z.ZodOptional<z.ZodArray<z.ZodString>>;
     updatedAt: z.ZodOptional<z.ZodString>;
 }, z.core.$loose>;
 /** Revision / migration bookkeeping. One row, key "main". */
@@ -91,6 +92,27 @@ export declare const ProbeResultSchema: z.ZodObject<{
     ms: z.ZodOptional<z.ZodNumber>;
     detail: z.ZodOptional<z.ZodString>;
     kind: z.ZodOptional<z.ZodString>;
+}, z.core.$loose>;
+/**
+ * One entry page's fetch result.
+ *
+ * Kept beside the source probe, not inside settings: settings are the user's
+ * configuration, while this is what the last real fetch found. A 200 with no
+ * text is not a pass, so `status` distinguishes ok / empty / fail.
+ */
+export declare const EntryProbeSchema: z.ZodObject<{
+    url: z.ZodOptional<z.ZodString>;
+    name: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<z.ZodString>;
+    at: z.ZodOptional<z.ZodString>;
+    httpStatus: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    ms: z.ZodOptional<z.ZodNumber>;
+    chars: z.ZodOptional<z.ZodNumber>;
+    title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    detail: z.ZodOptional<z.ZodString>;
+    attempts: z.ZodOptional<z.ZodNumber>;
+    mode: z.ZodOptional<z.ZodString>;
 }, z.core.$loose>;
 /** Last probe + a bounded log, one row per source. Probe never feeds successRate. */
 export declare const SourceProbeRecordSchema: z.ZodObject<{
@@ -109,6 +131,21 @@ export declare const SourceProbeRecordSchema: z.ZodObject<{
         detail: z.ZodOptional<z.ZodString>;
         kind: z.ZodOptional<z.ZodString>;
     }, z.core.$loose>>>;
+    entries: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{
+        url: z.ZodOptional<z.ZodString>;
+        name: z.ZodOptional<z.ZodString>;
+        status: z.ZodOptional<z.ZodString>;
+        at: z.ZodOptional<z.ZodString>;
+        httpStatus: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+        ms: z.ZodOptional<z.ZodNumber>;
+        chars: z.ZodOptional<z.ZodNumber>;
+        title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        detail: z.ZodOptional<z.ZodString>;
+        attempts: z.ZodOptional<z.ZodNumber>;
+        mode: z.ZodOptional<z.ZodString>;
+    }, z.core.$loose>>>;
+    entriesAt: z.ZodOptional<z.ZodString>;
 }, z.core.$loose>;
 /** One aggregated observation bucket per run/source/role/settings revision. */
 export declare const SourceObservationRecordSchema: z.ZodObject<{
@@ -211,6 +248,7 @@ export declare const domainSpec: {
                 enabled: z.ZodOptional<z.ZodBoolean>;
                 roles: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 budget: z.ZodOptional<z.ZodNumber>;
+                entryUrls: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 updatedAt: z.ZodOptional<z.ZodString>;
             }, z.core.$loose>;
         };
@@ -238,6 +276,21 @@ export declare const domainSpec: {
                     detail: z.ZodOptional<z.ZodString>;
                     kind: z.ZodOptional<z.ZodString>;
                 }, z.core.$loose>>>;
+                entries: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{
+                    url: z.ZodOptional<z.ZodString>;
+                    name: z.ZodOptional<z.ZodString>;
+                    status: z.ZodOptional<z.ZodString>;
+                    at: z.ZodOptional<z.ZodString>;
+                    httpStatus: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+                    ms: z.ZodOptional<z.ZodNumber>;
+                    chars: z.ZodOptional<z.ZodNumber>;
+                    title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    detail: z.ZodOptional<z.ZodString>;
+                    attempts: z.ZodOptional<z.ZodNumber>;
+                    mode: z.ZodOptional<z.ZodString>;
+                }, z.core.$loose>>>;
+                entriesAt: z.ZodOptional<z.ZodString>;
             }, z.core.$loose>;
         };
         readonly source_observations: {

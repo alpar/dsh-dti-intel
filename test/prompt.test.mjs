@@ -94,6 +94,26 @@ test('the monitor class guidance carries the watch-list detail outside the templ
   assert.ok(prompt.includes('任务分类: monitor'))
 })
 
+test('the monitor guidance names every tender channel and keyword tier', async () => {
+  const { TASK_GUIDANCE } = await import('../lib/automation/roles/prompt-builder.js')
+  const monitor = TASK_GUIDANCE.monitor
+  // Each tier from the scope doc, so a rewrite cannot silently narrow retrieval.
+  for (const marker of [
+    'ccgp', '上海', '浙江', '江西', '山东', '天津', '福建', '河南',
+    '北京', '贵州', '湖北', '广州', '浙江国资',
+    'eps', 'ctg', 'tgtiis', 'ebidding', '华电电招慧采',
+    '东南大学', '重庆建筑工程职业学院', '知了标讯',
+    '数字孪生', '孪生', '数字建模与孪生', '数字孪生体', '数字孪生平台', '孪生服务',
+    '智慧城市', '智慧园区', '工业互联网', 'BIM', 'CIM', '智慧水利', '水库', '电站', '矿山', '高速公路',
+    '招标公告', '采购意向', '事前公示', '竞争性磋商', '竞争性谈判', '询比', '比选',
+    '中标公告', '成交公告', '中标候选人公示', '更正',
+  ]) {
+    assert.ok(monitor.includes(marker), 'monitor guidance missing channel/keyword: ' + marker)
+  }
+  // A bare 孪生 without digital-twin context is not a hit.
+  assert.ok(monitor.includes('不作为命中'), 'a bare 孪生 needs a digital-twin context')
+})
+
 test('an unknown category falls back to the daily guidance', () => {
   const prompt = buildRunPrompt({ instruction: 'x', category: 'nope' })
   assert.ok(prompt.includes(TASK_GUIDANCE.daily))

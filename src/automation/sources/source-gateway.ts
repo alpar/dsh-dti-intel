@@ -21,7 +21,15 @@ export const DEFAULT_MAX_BATCH_CALLS = 16
 export const DEFAULT_CONCURRENCY = 4
 export const DEFAULT_PER_SOURCE = 2
 export const DEFAULT_LIMIT = 5
-export const MAX_LIMIT = 20
+/**
+ * Ceiling for one call's item count.
+ *
+ * ggzy returns 20 notices per page, so a 20-item cap could never read past the
+ * first page — one task run saw 23 candidates while the same keyword had 613
+ * notices upstream. 60 lets the tender adapter page through what the caller
+ * asked for without unbounded fan-out.
+ */
+export const MAX_LIMIT = 60
 export const OBSERVATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 
 export interface SourceCallInput {
@@ -137,6 +145,9 @@ const RETRYABLE: ReadonlySet<string> = new Set(['rate_limited', 'timeout', 'netw
 const SKIP_KINDS: ReadonlySet<string> = new Set([
   'disabled', 'role_not_granted', 'capability_denied', 'credential_missing',
   'budget_exhausted', 'temporarily_blocked',
+  // A manual channel has no automated path by design: calling it says nothing
+  // about the channel's health, so it must not count as a failure.
+  'manual_access',
 ])
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -272,7 +283,7 @@ export function createSourceGateway(deps: SourceGatewayDeps): SourceGateway {
     const revision = revisionOf()
     if (!isObject(input)) return failure('invalid_args', 'source input must be an object')
     const limit = validLimit(input.limit)
-    if (limit === undefined) return failure('invalid_args', 'limit must be an integer in 1..20')
+    if (limit === undefined) return failure('invalid_args', 'limit must be an integer in 1..' + String(MAX_LIMIT))
     const g = await gate(role, input)
     if (!g.ok) {
       if (g.kind && g.kind !== 'role_unknown' && g.kind !== 'unknown_source' && g.kind !== 'action_not_allowed') {
@@ -331,8 +342,13 @@ export function createSourceGateway(deps: SourceGatewayDeps): SourceGateway {
 
     const items = Array.isArray(adapterResult.items) ? adapterResult.items : []
     const success = adapterResult.ok === true
-    const outcome: ObservationOutcome = success ? (adapterResult.outcome === 'partial' ? 'partial' : 'ok') : 'fail'
-    const errorKind = success ? undefined : normalizedKind(adapterResult.error?.kind)
+    const rawErrorKind = success ? undefined : normalizedKind(adapterResult.error?.kind)
+    // A manual channel has no automated path at all, so this call measures
+    // nothing about its health: record it as a skip instead of a failure, or a
+    // working channel would slowly read as broken just because it was asked.
+    const manualSkip = rawErrorKind !== undefined && SKIP_KINDS.has(rawErrorKind)
+    const outcome: ObservationOutcome = manualSkip ? 'skip' : success ? (adapterResult.outcome === 'partial' ? 'partial' : 'ok') : 'fail'
+    const errorKind = manualSkip ? rawErrorKind : rawErrorKind
     const ms = typeof adapterResult.ms === 'number' ? adapterResult.ms : Math.max(0, Date.now() - startedMs)
     const message = adapterResult.error?.message ?? (success ? '' : 'adapter failed')
 
@@ -342,7 +358,9 @@ export function createSourceGateway(deps: SourceGatewayDeps): SourceGateway {
       count: items.length, ms, at,
     })
 
-    if (halfOpen) {
+    if (manualSkip) {
+      // No state event: a skip must not move the health machine either way.
+    } else if (halfOpen) {
       await store.applyStateEvent(def.id, { type: 'half-open-result', at, ok: success })
     } else {
       const rate = rateFromObservations(store.listObservations(def.id), at)
