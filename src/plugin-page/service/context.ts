@@ -12,7 +12,7 @@ import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/typ
 import { createPageStorage } from './page-storage.js'
 import { bindReportIndex } from '../../automation/runs/session-runner-support.js'
 import type { StopTreeResult } from '../../automation/runs/session-tree.js'
-import { taskSettingsFromRuntime } from '../../config/index.js'
+import { getRuntimeConfig, taskSettingsFromRuntime } from '../../config/index.js'
 import { createTaskService, type TaskService } from '../../automation/tasks/task-service.js'
 import { normalizeRunStatus } from '../../automation/runs/run-status.js'
 import { nextFireAt } from '../../automation/scheduling/schedule-calc.js'
@@ -430,10 +430,12 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
    * The workspace path a task runs in.
    *
    * A task stores a workspace id; the path lives in the host's registry. A task
-   * that names no workspace falls back to the page's default workspace.
+   * that names no workspace follows the default workspace from the plugin
+   * config page (the same rule the runner applies), then the page root.
    */
   function workspacePathOf(id: string): string {
-    const wanted = String(id || '')
+    const declared = String(id || '')
+    const wanted = declared || String(getRuntimeConfig().defaultWorkspace || '')
     if (wanted.length > 0) {
       if (wanted.startsWith('/')) return wanted
       for (const row of listWorkspaces() as Array<Record<string, unknown>>) {

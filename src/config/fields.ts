@@ -17,7 +17,7 @@ export const connectionFields = {
 
 export const preferenceFields = {
   pushEnabled: z.boolean().default(true).volatile().description('推送总开关；关闭后所有任务都不推送飞书'),
-  defaultWorkspace: z.string().default('').volatile().description('默认工作区 id；任务模板创建任务时使用'),
+  defaultWorkspace: z.string().default('').volatile().description('默认工作区 id；任务未指定工作区时使用'),
   runTimeoutMinutes: z.number().min(5).max(120).default(60).volatile().description('单次任务最长运行时间（分钟）'),
   idleTimeoutMinutes: z.number().min(1).max(30).default(5).volatile().description('空闲超时（分钟）'),
   maxSteps: z.number().min(100).max(2000).default(300).volatile().description('单次任务最大步骤数'),
