@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.4] - 2026-12-22
+
+把几轮 Release QA 反复踩到的流程坑固化进 `dti-release-qa` 技能，不改产品行为。
+
+**隔离工作区先备好再谈 UI 冒烟。** `qa-env prepare` 把 HOME 钉到隔离目录后，宿主默认工作区尚未注册，页面会停在「选择一个工作区开始」、新建会话输入框是 `inert`。这会被误判成插件缺陷。技能现要求先读 `qa-env.json` 的 `facts.workspace` / `facts.work`，通过页面接口建工作区再冒烟，并注明「添加工作区」走 `webkitdirectory`、Playwright 不支持这条路。
+
+**页面接口参数速查表。** `task/action` 用 `id` 不是 `taskId`、运行详情用 `key`、取消用 `sessionId`、列表是 `/runs` 不是 `/runs/list`、`mode` 必须是 `/modes` 里的 preset id。写错会空转好几轮，现在一张表列清常见错法。另记一条：`task/action run` 超时回 `503 UPSTREAM` 时运行其实已在跑，重试会重复触发。
+
+**收尾必须复查工作区。** 冒烟第 7 步要求 `git status --porcelain` 为空、HEAD 与版本未变；宿主若不指定 workspace，报告会落到启动进程的 cwd 下的 `reports/`，从仓库根起宿主就等于往仓库里写产物。
+
 ## [1.14.3] - 2026-12-22
 
 补齐 1.14.2 取消语义的两处边角。
