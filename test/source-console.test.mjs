@@ -29,7 +29,10 @@ function setup(overrides = {}) {
  * The probe route answers immediately (the fetches take a while), so the only
  * way to read a verdict is to wait for `entryRun.running` to go false.
  */
-async function waitForRun(h, id, timeoutMs = 10_000) {
+// The failing case below retries with backoff (0.8s + 1.6s + 3.2s), so a real
+// network fetch plus three waits sits close to ten seconds on a slow run. The
+// budget is generous on purpose: a flaky gate teaches people to skip the hook.
+async function waitForRun(h, id, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const body = (await call(h.handler, 'GET', '/dti-page/sources/detail?id=' + id)).body
@@ -304,7 +307,19 @@ test('manual tender channels are probed by fetching each entry page for real', a
       return probeEntryList(sourceId, urls, {
         readEntryUrls: () => urls,
         readEntryNames: () => ({ ...(def.entryNames ?? {}) }),
-        fetchEntryDeps: { fetchImpl: fakeFetch, lookupHost: async () => ['93.184.216.34'] },
+        fetchEntryDeps: {
+          fetchImpl: fakeFetch,
+          lookupHost: async () => ['93.184.216.34'],
+          // Rendering is disabled here on purpose: the "shell" case below is a
+          // client-rendered page, and on a machine that happens to have
+          // Playwright installed the fallback would launch a browser and spend
+          // far longer than this test's wait budget. Rendering has its own test.
+          renderEnabled: false,
+          // The "dead" case retries with real backoff (0.8s + 1.6s + 3.2s). The
+          // retry logic itself is covered elsewhere; here it only has to fail,
+          // so the wait is collapsed instead of adding six seconds of nothing.
+          sleep: async () => {},
+        },
       })
     },
   })
