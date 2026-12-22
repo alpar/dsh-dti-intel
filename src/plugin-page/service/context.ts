@@ -8,7 +8,7 @@ import type { IncomingMessage } from 'node:http'
 
 import { createTaskStore, type TaskStore } from '../../automation/tasks/task-store.js'
 import type { SourceStore } from '../../automation/sources/source-store.js'
-import type { ProbeResult } from '../../automation/sources/types.js'
+import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/types.js'
 import { createPageStorage } from './page-storage.js'
 import { bindReportIndex } from '../../automation/runs/session-runner-support.js'
 import { taskSettingsFromRuntime } from '../../config/index.js'
@@ -121,6 +121,14 @@ export interface PageHandlerOptions {
   sourceStore?: unknown
   /** Runs one adapter probe for the console's probe route. */
   probeSource?: (sourceId: string) => Promise<ProbeResult | undefined>
+  /**
+   * Fetches every entry page of a manual channel.
+   *
+   * Kept separate from `probeSource` because the per-URL results must reach the
+   * store, and because the page host owns the fetch dependencies (adapter,
+   * credentials, timeout). The page layer only persists what this returns.
+   */
+  probeEntries?: (sourceId: string, onEntryDone?: (entry: EntryProbeRecord, done: number, total: number) => void) => Promise<{ probe: ProbeResult; entries: Record<string, EntryProbeRecord>; entriesAt: string } | undefined>
   [key: string]: unknown
 }
 
@@ -215,6 +223,8 @@ export interface PageContext {
   readonly sourceStore?: SourceStore
   /** Runs one source probe via its adapter; undefined when no probe exists. */
   probeSource?(sourceId: string): Promise<ProbeResult | undefined>
+  /** Fetches every entry page of a manual channel and returns per-URL results. */
+  probeEntries?(sourceId: string, onEntryDone?: (entry: EntryProbeRecord, done: number, total: number) => void): Promise<{ probe: ProbeResult; entries: Record<string, EntryProbeRecord>; entriesAt: string } | undefined>
 }
 
 /** Human-readable trigger, reusing the page's one formatter. */
@@ -354,6 +364,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     : () => undefined
   const sourceStore = options.sourceStore as SourceStore | undefined
   const probeSourceOption = typeof options.probeSource === 'function' ? options.probeSource : undefined
+  const probeEntriesOption = typeof options.probeEntries === 'function' ? options.probeEntries : undefined
   // A minimal host (or a test fixture) may expose no Agent registry; then there
   // is no way to stop descendants, and the cancel route falls back to the root.
   const stopSessionOption = typeof options.stopSession === 'function'
@@ -590,6 +601,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     getCredentials,
     ...(sourceStore === undefined ? {} : { sourceStore }),
     ...(probeSourceOption === undefined ? {} : { probeSource: probeSourceOption }),
+    ...(probeEntriesOption === undefined ? {} : { probeEntries: probeEntriesOption }),
     stopSession: async (sessionId: string): Promise<boolean> => {
       try { return (await stopSessionOption(sessionId)) === true } catch { return false }
     },

@@ -186,7 +186,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 中文详情页见 `plugin-page/README.zh.md`，英文见 `plugin-page/README.en.md`，由 locale 的 `meta.detail` 按宿主语言选择。
 机器可读 schema 见 `config/plugin-config.schema.json`。
 
-配置卡分「数据源 / 通用 / 包含的组件 11 / 环境检测」四个页签（原「凭据」页签已并入数据源详情）。数据源页管理数据源开关、角色授权、检测与凭据；取数走 gateway 三工具 `dti_source_state` / `dti_source_call` / `dti_source_call_batch`。内置 12 个数据源，其中 `tender-cn`（全国公共资源交易平台）提供招投标与中标公告检索，`patent`（Google Patents）提供按公开日过滤的专利检索，均免凭据；调用方式见技能 `dti-news-protocol` 第 9.4 节。环境检测按包名检测两个依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）；`dsh-free-search` 不再是必需依赖。缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
+配置卡分「数据源 / 通用 / 包含的组件 11 / 环境检测」四个页签（原「凭据」页签已并入数据源详情）。数据源页管理数据源开关、角色授权、检测与凭据；取数走 gateway 三工具 `dti_source_state` / `dti_source_call` / `dti_source_call_batch`。内置 13 个数据源：12 个可直连（新闻 10、招投标 1、专利 1），另有 1 个人工取证来源 `tender-urls`（招投标URL采集）。`tender-cn`（全国公共资源交易平台）提供招投标与中标公告检索，`patent`（Google Patents）提供按公开日过滤的专利检索，均免凭据；调用方式见技能 `dti-news-protocol` 第 9.4 节。`tender-urls` 不是检索源：它持有一份可编辑的入口页清单（预置 16 条，含中国政府采购网各分网、省市公共资源交易平台、央企采购平台），调用返回 `manual_access` 属设计如此；采集端按清单用 `web_search` / `web_fetch` 取证。数据源详情会对每个入口页做真实抓取检测（单次 30s 超时、网络类失败最多重试 4 次、后台运行并回传进度），逐条显示站点名、取数状态、正文字数、错误码与尝试次数；单页应用（Vue/政采云）纯 HTTP 取不到正文，检测会自动用 Playwright 渲染后再判，并在结果里标注「渲染」。Playwright 是运行时可选依赖，未安装时自动退回纯 HTTP 并在说明中写明原因。环境检测按包名检测两个依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）；`dsh-free-search` 不再是必需依赖。缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
 
 运行设置中的最大步骤数和最大工具调用数按主 Agent 与子 Agent 的 session tree 合计，达到上限后的下一次 step/tool 事件会触发树级取消并将运行记为失败。运行页 API `/health` 同时返回当前 profile 的必需与可选宿主能力状态，便于区分插件数据为空和宿主服务缺失。
 
@@ -207,7 +207,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.13.4。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.14.0。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 

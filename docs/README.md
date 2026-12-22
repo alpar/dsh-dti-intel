@@ -15,6 +15,7 @@
 | [engineering-lessons-2026-12-14.md](engineering-lessons-2026-12-14.md) | 配置卡环境检测与插件设置入口 |
 | [engineering-lessons-2026-12-15.md](engineering-lessons-2026-12-15.md) | 空闲看门狗把阻塞等待误判为挂死、运行角色记录截断与回归测试的证伪力 |
 | [engineering-lessons-2026-12-19.md](engineering-lessons-2026-12-19.md) | dti-web 的 `/dti-page` 鉴权：`?token=` 换 `dsh-auth-*` Cookie、按端口绑定与 QA 的 401 预期 |
+| [engineering-lessons-2026-12-22.md](engineering-lessons-2026-12-22.md) | 数据源控制台：草稿式编辑失效、进度回调未接线、412 误重试、按字数误判 WAF 页、可选浏览器渲染与降级不阻断 |
 | [../RELEASING.md](../RELEASING.md) | 发布流程：合并、打 tag、发 GitHub Release 与三件事的边界 |
 | [../SECURITY.md](../SECURITY.md) | 隐私与凭据安全：什么不能进入仓库与发布物 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 分层、命令、硬性约束与已知的坑 |

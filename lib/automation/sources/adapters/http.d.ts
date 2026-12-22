@@ -14,6 +14,14 @@ export interface FetchTextOptions {
     signal?: AbortSignal;
     timeoutMs?: number;
     maxChars?: number;
+    /**
+     * Allow plain http as well as https.
+     *
+     * Most government tender portals publish only on http, so the entry-page
+     * fetch would fail every one of them if this stayed https-only. The private
+     * address and DNS checks still run, so this widens the scheme, not the reach.
+     */
+    allowHttp?: boolean;
 }
 export type FetchTextResult = {
     ok: true;

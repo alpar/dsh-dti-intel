@@ -6,7 +6,15 @@ export declare const DEFAULT_MAX_BATCH_CALLS = 16;
 export declare const DEFAULT_CONCURRENCY = 4;
 export declare const DEFAULT_PER_SOURCE = 2;
 export declare const DEFAULT_LIMIT = 5;
-export declare const MAX_LIMIT = 20;
+/**
+ * Ceiling for one call's item count.
+ *
+ * ggzy returns 20 notices per page, so a 20-item cap could never read past the
+ * first page — one task run saw 23 candidates while the same keyword had 613
+ * notices upstream. 60 lets the tender adapter page through what the caller
+ * asked for without unbounded fan-out.
+ */
+export declare const MAX_LIMIT = 60;
 export declare const OBSERVATION_WINDOW_MS: number;
 export interface SourceCallInput {
     source: string;

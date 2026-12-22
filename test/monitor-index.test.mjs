@@ -9,6 +9,38 @@ import { ALLOWED_SCRIPTS, SCRIPT_FLAGS, WRITING_SCRIPTS, scriptArgv } from '../l
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
+test('孪生 variants normalise into the digital-twin domain', () => {
+  // The scope doc lists 孪生 / 数字建模与孪生 / 孪生服务 as synonyms of 数字孪生.
+  // A record carrying one of them must land on 数字孪生, not on a domain of its
+  // own, or the per-domain counts silently lose those notices.
+  const dir = mkdtempSync(join(tmpdir(), 'dti-monitor-variant-'))
+  try {
+    const variants = ['孪生', '数字建模与孪生', '数字孪生体', '数字孪生平台', '孪生服务']
+    const write = (name, value) => writeFileSync(join(dir, name), JSON.stringify(value))
+    write('verified_items.json', {
+      run_id: 'run-variant', items: variants.map((domain, i) => ({
+        candidate_id: 'v' + i, verdict: 'keep', title: '某孪生项目 ' + i + ' 招标公告',
+        url: 'https://example.com/v' + i, source: 'tender-cn',
+        published_at: '2026-12-17T00:00:00+08:00', source_grade: 'A',
+      })),
+    })
+    write('candidates_cn.json', {
+      items: variants.map((domain, i) => ({
+        candidate_id: 'v' + i, 领域: domain, 类型: '招标', 项目名称: '某孪生项目 ' + i,
+        地区: '上海', 关键日期: "{'发布日期': '2026-12-17'}", 来源链接: 'https://example.com/v' + i,
+      })),
+    })
+    write('candidates_en.json', { items: [] })
+    execFileSync('python3', [join(ROOT, 'pipeline/build_monitor_index.py'), '--run-dir', dir, '--today', '2026-12-21'], { cwd: ROOT, encoding: 'utf8' })
+    const index = JSON.parse(readFileSync(join(dir, 'monitor_index.json'), 'utf8'))
+    const domains = index.groups.flatMap(group => group.items).map(item => item.domain)
+    assert.equal(domains.length, variants.length)
+    for (const domain of domains) assert.equal(domain, '数字孪生')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'dti-monitor-index-'))
   const verified = {

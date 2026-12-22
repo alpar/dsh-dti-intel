@@ -268,3 +268,48 @@ test('gateway tools: registration, role from preset, runId from cwd, and state/c
   assert.equal(r.ok, true)
   assert.equal(h.store.listObservations()[0].runId, 'run-77')
 })
+
+test('the gateway accepts a limit big enough to page past one upstream page', async () => {
+  // ggzy serves 20 notices per page; capping at 20 meant the adapter could never
+  // read a second page. The ceiling has to clear one page by a useful margin.
+  const h = harness()
+  await h.store.ensureSeeded()
+  const accepted = await h.gateway.call('dti-collector-cn', { source: 'tender-cn', action: 'search', query: '数字孪生', limit: 60 }, { runId: 'r1' })
+  assert.equal(accepted.ok, true, '60 is an accepted limit')
+  const tooBig = await h.gateway.call('dti-collector-cn', { source: 'tender-cn', action: 'search', query: '数字孪生', limit: 61 }, { runId: 'r2' })
+  assert.equal(tooBig.ok, false)
+  assert.equal(tooBig.error.kind, 'invalid_args', 'the ceiling still rejects larger values')
+})
+
+test('calling a manual channel records a skip, never a failure or a state change', async () => {
+  // Manual channels are real sites with no automated path. They are managed in
+  // the console (switch, roles, notes), so a call can still arrive; that call
+  // must not make a perfectly good channel look broken.
+  const h = harness({ callAdapter: async () => ({ ok: false, error: { kind: 'manual_access', message: 'no automated channel' }, ms: 1 }) })
+  await h.store.ensureSeeded()
+  for (let i = 1; i <= 3; i += 1) {
+    const r = await h.gateway.call('dti-collector-cn', { source: 'tender-urls', action: 'fetch', query: '数字孪生' }, { runId: 'm' + i })
+    assert.equal(r.ok, false)
+    assert.equal(r.error.kind, 'manual_access')
+  }
+  const obs = h.store.listObservations('tender-urls')
+  assert.equal(obs.reduce((sum, row) => sum + row.skip, 0), 3, 'every call is a skip')
+  assert.equal(obs.reduce((sum, row) => sum + row.fail, 0), 0, 'no call is a failure')
+  assert.equal(obs.reduce((sum, row) => sum + row.ok, 0), 0, 'and none is a success either')
+  assert.equal(h.store.getState('tender-urls'), undefined, 'the health machine is never moved by a manual call')
+})
+
+test('a batch counts manual channels as skipped, not failed', async () => {
+  const h = harness({ callAdapter: async () => ({ ok: false, error: { kind: 'manual_access', message: 'no automated channel' }, ms: 1 }) })
+  await h.store.ensureSeeded()
+  const batch = await h.gateway.callBatch('dti-collector-cn', {
+    concurrency: 1,
+    calls: [
+      { source: 'tender-urls', action: 'fetch', query: 'a' },
+      { source: 'tender-urls', action: 'fetch', query: 'b' },
+    ],
+  }, { runId: 'batch1' })
+  assert.equal(batch.ok, true)
+  assert.equal(batch.summary.skip, 2, 'manual channels are skipped in the summary')
+  assert.equal(batch.summary.fail, 0, 'and never counted as failures')
+})
