@@ -528,3 +528,36 @@ test('the collector prompt tells the agent not to call web_fetch-only channels',
   const src = await readFile(new URL('../config-ui/src/source-console.js', import.meta.url), 'utf8')
   assert.match(src, /accessManual: '仅 web_fetch 取证'/)
 })
+
+test('the records table headers and notices come from the locale tables', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../config-ui/src/source-console.js', import.meta.url), 'utf8')
+  // The four records-table headers were hard-coded Chinese, so the English UI
+  // showed 时间/结果/条数/说明. They must be read through sct() and exist in both
+  // locale tables.
+  for (const key of ['recordsTime', 'recordsResult', 'recordsCount', 'recordsNote']) {
+    assert.ok(src.includes("sct('" + key + "')"), 'records header must read copy key ' + key)
+    assert.ok(src.includes(key + ": '"), 'zh copy missing ' + key)
+  }
+  assert.equal(src.includes("h('th', null, '时间')"), false, 'no hard-coded Chinese table header')
+  for (const marker of ["recordsTime: '时间'", "recordsTime: 'Time'", "recordsNote: '说明'", "recordsNote: 'Note'"]) {
+    assert.ok(src.includes(marker), 'missing zh/en copy: ' + marker)
+  }
+})
+
+test('the source console follows host theme tokens instead of hard-coded light surfaces', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../config-ui/src/source-console.js', import.meta.url), 'utf8')
+  const start = src.indexOf('function ensureSourceConsoleStyle')
+  const end = src.indexOf('async function sourceApi')
+  assert.ok(start > 0 && end > start, 'style block must exist')
+  const style = src.slice(start, end)
+  // Light-only literals made the drawer/toolbar/rows stay white under the host's
+  // dark palette. Host alias tokens flip with body[data-ds-dark-theme].
+  for (const literal of ['#fff', '#f7f9fc', '#f2f4f8', '#eef2f8', '#f1f3f7', '#fcfcfd', '#fafbfc', '#eef1f6', '#eef7f1', '#c8d0db', '#1f7a52', '#1c2434']) {
+    assert.equal(style.includes(literal), false, 'hard-coded light colour ' + literal + ' breaks dark theme')
+  }
+  for (const token of ['var(--dsw-alias-bg-base)', 'var(--dsw-alias-bg-module-platform)', 'var(--dsw-alias-interactive-bg-hover)', 'var(--dsw-alias-tooltip-bg)']) {
+    assert.ok(style.includes(token), 'style must use ' + token)
+  }
+})

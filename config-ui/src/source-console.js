@@ -40,7 +40,14 @@
       credHint: '密钥经 DSH 凭据库加密存储，只写不回读；配置保存在宿主凭据中心，删除 dsh-free-search 前在这里完成搜索 token 配置。',
       saving: '保存中…', saved: '已保存', clickProbe: '检测完成', opFailed: '操作失败',
       groupLabel: '用途', groupAll: '全部用途', groupNews: '新闻通用', groupTender: '招投标', groupPatent: '专利',
-      stateLabel: '状态'
+      stateLabel: '状态',
+      recordsTime: '时间', recordsResult: '结果', recordsCount: '条数', recordsNote: '说明',
+      sourceEnabled: '已启用', sourceDisabled: '已停用，设置已保留',
+      probeAllSummary: '已检测 {total} 个可检测源 · {ok} 成功 · {fail} 失败', probeAllSkipped: ' · 另有 {skipped} 个未检测（无直连检测方式）',
+      recoveredNotice: '已手动恢复并重新检测',
+      roleGranted: '已给 {role}（下一次调用生效）', roleRevoked: '已收回 {role}（下一次调用生效）',
+      disableSource: '停用 {name}', enableSource: '启用 {name}',
+      closeLabel: '关闭', newCredential: '新的 {ref}', listSep: '、'
     },
     en: {
       tabSources: 'Data sources', title: 'Data sources',
@@ -79,7 +86,14 @@
       credHint: 'Secrets live in the encrypted DSH credential store (write-only); configure search tokens here before removing dsh-free-search.',
       saving: 'Saving…', saved: 'Saved', clickProbe: 'Probe finished', opFailed: 'Operation failed',
       groupLabel: 'Purpose', groupAll: 'All purposes', groupNews: 'News', groupTender: 'Tenders', groupPatent: 'Patents',
-      stateLabel: 'State'
+      stateLabel: 'State',
+      recordsTime: 'Time', recordsResult: 'Result', recordsCount: 'Count', recordsNote: 'Note',
+      sourceEnabled: 'enabled', sourceDisabled: 'disabled; settings kept',
+      probeAllSummary: 'Checked {total} probeable sources · {ok} ok · {fail} failed', probeAllSkipped: ' · {skipped} more untested (no direct probe)',
+      recoveredNotice: 'Recovered and re-checked',
+      roleGranted: 'Granted {role} (takes effect on the next call)', roleRevoked: 'Revoked {role} (takes effect on the next call)',
+      disableSource: 'Disable {name}', enableSource: 'Enable {name}',
+      closeLabel: 'Close', newCredential: 'New {ref}', listSep: ', '
     }
   };
   const SOURCE_TONE_COPY = { ok: 'ok', degraded: 'degradedTone', fail: 'fail', off: 'offTone', unknown: 'unknown' };
@@ -105,9 +119,13 @@
   const SOURCE_ROLE_NAMES = {
     'dti-collector-cn': ['中文采集', 'CN'], 'dti-collector-en': ['英文采集', 'EN'], 'dti-verifier': ['验收', 'V']
   };
-  function sct(key) {
+  function sct(key, vars) {
     const t = SOURCE_COPY[currentLocale] || SOURCE_COPY.zh;
-    return Object.prototype.hasOwnProperty.call(t, key) ? t[key] : SOURCE_COPY.zh[key];
+    const text = Object.prototype.hasOwnProperty.call(t, key) ? t[key] : SOURCE_COPY.zh[key];
+    if (!vars || typeof text !== 'string') return text;
+    return text.replace(/\{(\w+)\}/g, function (whole, name) {
+      return vars[name] === undefined || vars[name] === null ? whole : String(vars[name]);
+    });
   }
   function sourceRoleName(role) { const x = SOURCE_ROLE_NAMES[role]; return x === undefined ? role : x[0]; }
   function sourceRoleShort(role) { const x = SOURCE_ROLE_NAMES[role]; return x === undefined ? '?' : x[1]; }
@@ -118,25 +136,25 @@
     const style = document.createElement('style');
     style.id = 'dti-source-console-style';
     style.textContent = [
-      '.dti-src-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 11px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:9px;background:linear-gradient(180deg,#fcfdff,#f7f9fc);margin-bottom:10px}',
+      '.dti-src-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 11px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-module-platform);margin-bottom:10px}',
       '.dti-src-toolbar-right{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}',
       '.dti-src-filters{display:flex;gap:4px;flex-wrap:wrap;align-items:center}',
       // Segmented control: the selected item is the only one with weight, colour
       // and a shadow, so "what am I filtering by" reads at a glance. Unselected
       // items stay quiet rather than looking equally chosen.
-      '.dti-src-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:#f2f4f8;border:0.5px solid var(--dsw-alias-border-l2)}',
+      '.dti-src-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-module-platform);border:0.5px solid var(--dsw-alias-border-l2)}',
       '.dti-src-seg .dti-btn{height:24px;padding:0 9px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);opacity:.72;font-size:11.5px;border-radius:6px;transition:background .12s,color .12s,opacity .12s}',
-      '.dti-src-seg .dti-btn:hover{background:rgba(255,255,255,.75);color:var(--dsw-alias-label-secondary)}',
-      '.dti-src-seg .dti-btn.is-on{background:#fff;color:var(--dsw-alias-label-primary);opacity:1;font-weight:600;box-shadow:0 1px 3px rgba(20,30,50,.12)}',
-      '.dti-src-seg .dti-btn.is-on:hover{background:#fff}',
-      '.dti-src-seg-count{display:inline-block;margin-left:5px;padding:0 5px;border-radius:999px;background:rgba(15,20,30,.06);font-size:10.5px;line-height:15px;font-variant-numeric:tabular-nums}',
-      '.dti-src-seg .dti-btn.is-on .dti-src-seg-count{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,#fff);color:var(--dsw-alias-state-business-primary)}',
+      '.dti-src-seg .dti-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}',
+      '.dti-src-seg .dti-btn.is-on{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);opacity:1;font-weight:600;box-shadow:0 1px 3px rgba(20,30,50,.12)}',
+      '.dti-src-seg .dti-btn.is-on:hover{background:var(--dsw-alias-bg-base)}',
+      '.dti-src-seg-count{display:inline-block;margin-left:5px;padding:0 5px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);font-size:10.5px;line-height:15px;font-variant-numeric:tabular-nums}',
+      '.dti-src-seg .dti-btn.is-on .dti-src-seg-count{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,transparent);color:var(--dsw-alias-state-business-primary)}',
       '.dti-src-seg-label{font-size:11px;color:var(--dsw-alias-label-tertiary);margin-right:2px}',
       '.dti-src-list{border-top:0.5px solid var(--dsw-alias-border-l2);padding:2px 0}',
       '.dti-src-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;align-items:center;column-gap:10px;padding:9px 8px;margin:1px 0;border-radius:7px;border-bottom:0.5px solid var(--dsw-alias-border-l2);cursor:pointer;transition:background .12s}',
       '.dti-src-row:last-child{border-bottom:0}',
-      '.dti-src-row:hover{background:#f7f9fc}',
-      '.dti-src-row:active{background:#eef2f8}',
+      '.dti-src-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dti-src-row:active{background:var(--dsw-alias-interactive-bg-active)}',
       '.dti-src-row:focus-visible{outline:2px solid var(--dsw-alias-border-focus);outline-offset:2px}',
       '.dti-src-main{min-width:0}',
       '.dti-src-name{font-size:13px;font-weight:600;line-height:19px;letter-spacing:.1px}',
@@ -145,30 +163,30 @@
       '.dti-src-sub{font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.dti-src-empty{padding:24px 0;text-align:center;color:var(--dsw-alias-label-tertiary);font-size:12px}',
       '.dti-role-pills{display:inline-flex;align-items:center;gap:0}',
-      '.dti-role-pill{display:inline-flex;align-items:center;height:17px;padding:0 6px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:999px;font-size:10.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;background:#fff;margin-left:-4px;position:relative}',
+      '.dti-role-pill{display:inline-flex;align-items:center;height:17px;padding:0 6px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:999px;font-size:10.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;background:var(--dsw-alias-bg-module-platform);margin-left:-4px;position:relative}',
       '.dti-role-pill:first-child{margin-left:0}',
-      '.dti-role-pill[data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#1c2434;color:#fff;font-size:11.5px;line-height:1.4;padding:3px 8px;border-radius:6px;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s;z-index:30}',
+      '.dti-role-pill[data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:var(--dsw-alias-tooltip-bg);color:var(--dsw-alias-tooltip-label);font-size:11.5px;line-height:1.4;padding:3px 8px;border-radius:6px;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s;z-index:30}',
       '.dti-role-pill[data-tip]:hover::after{opacity:1;visibility:visible}',
       '.dti-role-pill-more{background:var(--dsw-alias-bg-module-platform)}',
       '.dti-role-pill-none{opacity:.5}',
       '.dti-src-row.is-off .dti-src-name,.dti-src-row.is-off .dti-src-sub{opacity:.55}',
-      '.dti-cat{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:999px;font-size:10.5px;font-weight:500;background:color-mix(in srgb,var(--cat-text,#2f6fd0) 12%,#fff);color:var(--cat-text,#2f6fd0)}',
+      '.dti-cat{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:999px;font-size:10.5px;font-weight:500;background:color-mix(in srgb,var(--cat-text,#2f6fd0) 12%,transparent);color:var(--cat-text,#2f6fd0)}',
       '.dti-cat-st-ok{--cat-text:var(--dsw-alias-state-success-primary)}',
       '.dti-cat-st-degraded{--cat-text:var(--dsw-alias-state-warn-label)}',
       '.dti-cat-st-fail{--cat-text:var(--dsw-alias-state-error-primary)}',
       '.dti-cat-st-off,.dti-cat-st-unknown{--cat-text:var(--dsw-alias-label-tertiary)}',
-      '.dti-src-switch{width:32px;height:18px;border-radius:99px;border:0;background:#c8d0db;position:relative;cursor:pointer;padding:0;flex:none}',
-      '.dti-src-switch span{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:left .12s}',
-      '.dti-src-switch[aria-checked=\"true\"]{background:#1f7a52}',
+      '.dti-src-switch{width:32px;height:18px;border-radius:99px;border:0;background:var(--dsw-alias-border-l3);position:relative;cursor:pointer;padding:0;flex:none}',
+      '.dti-src-switch span{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground);box-shadow:0 1px 2px rgba(0,0,0,.18);transition:left .12s}',
+      '.dti-src-switch[aria-checked=\"true\"]{background:var(--dsw-alias-state-success-primary)}',
       '.dti-src-switch[aria-checked=\"true\"] span{left:16px}',
       '.dti-src-legend{font-size:11.5px;color:var(--dsw-alias-label-tertiary)}',
       '.dti-src-legend summary{cursor:pointer}',
       '.dti-src-legend ul{margin:6px 0 0;padding-left:18px}',
-      '.dti-src-scrim{position:fixed;inset:0;background:rgba(15,20,30,.36);z-index:90}',
-      '.dti-src-drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;z-index:100;box-shadow:-8px 0 30px rgba(20,30,50,.12);overflow:auto}',
-      '.dti-src-drawer-head{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--dsw-alias-border-l2);padding:16px 22px 13px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;z-index:2}',
+      '.dti-src-scrim{position:fixed;inset:0;background:var(--dsw-alias-bg-mask-1);z-index:90}',
+      '.dti-src-drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--dsw-alias-bg-base);z-index:100;box-shadow:-8px 0 30px rgba(20,30,50,.12);overflow:auto}',
+      '.dti-src-drawer-head{position:sticky;top:0;background:var(--dsw-alias-bg-base);border-bottom:1px solid var(--dsw-alias-border-l2);padding:16px 22px 13px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;z-index:2}',
       '.dti-src-drawer-head h2{font-size:16px;margin:0;line-height:1.3}',
-      '.dti-src-drawer-close{border:0;background:#f1f3f7;border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:18px;line-height:1;color:var(--dsw-alias-label-secondary)}',
+      '.dti-src-drawer-close{border:0;background:var(--dsw-alias-bg-module-platform);border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:18px;line-height:1;color:var(--dsw-alias-label-secondary)}',
       '.dti-src-drawer-body{padding:14px 22px 40px}',
       '.dti-src-meta{display:grid;grid-template-columns:76px 1fr;gap:4px 12px;margin:0 0 14px;font-size:12px}',
       '.dti-src-meta dt{color:var(--dsw-alias-label-tertiary)}',
@@ -177,7 +195,7 @@
       '.dti-src-role-checks{display:flex;flex-wrap:wrap;gap:6px}',
       '.dti-src-role-check{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}',
       '.dti-src-role-check input{accent-color:var(--dsw-alias-state-business-primary);margin:0}',
-      '.dti-src-role-check:has(input:checked){border-color:#b9c6ff;background:#eef1ff}',
+      '.dti-src-role-check:has(input:checked){border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-state-business-tertiary)}',
       '.dti-src-probe-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--dsw-alias-bg-module-platform);border:0.5px solid var(--dsw-alias-border-l2);border-radius:6px;padding:7px 9px;font-size:12px}',
       '.dti-src-probe-log{list-style:none;margin:0;padding:0}',
       '.dti-src-probe-log li{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:11.5px}',
@@ -186,15 +204,15 @@
       '.dti-src-table td{padding:4px 6px;border-bottom:0.5px solid var(--dsw-alias-border-l2);vertical-align:top}',
       '.dti-src-cred{border:0.5px solid var(--dsw-alias-border-l2);border-radius:6px;padding:8px 10px;background:var(--dsw-alias-bg-module-platform);margin-bottom:6px}',
       '.dti-src-cred-row{display:flex;gap:6px;align-items:center;margin-top:6px}',
-      '.dti-src-cred input{flex:1;min-width:0;height:28px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:6px;padding:0 8px;font-size:12px}',
+      '.dti-src-cred input{flex:1;min-width:0;height:28px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:6px;padding:0 8px;font-size:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}',
       '.dti-src-pill{font-size:10.5px;border-radius:4px;padding:0 5px;line-height:17px;white-space:nowrap}',
-      '.dti-src-pill.ok{color:var(--dsw-alias-state-success-primary);background:#e9f5ee}',
-      '.dti-src-pill.fail{color:var(--dsw-alias-state-error-primary);background:#fbeaea}',
-      '.dti-src-pill.skip{color:var(--dsw-alias-label-tertiary);background:#eef0f4}',
+      '.dti-src-pill.ok{color:var(--dsw-alias-state-success-primary);background:var(--dsw-alias-state-success-tertiary)}',
+      '.dti-src-pill.fail{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}',
+      '.dti-src-pill.skip{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-module-platform)}',
       // Entry pages: a coverage list the operator edits, so it gets a summary
       // bar, numbered rows and a real editor instead of a bare ul.
       '.dti-src-entries{margin-top:4px}',
-      '.dti-src-entry-card{border:0.5px solid var(--dsw-alias-border-l2);border-radius:8px;background:#fff;overflow:hidden}',
+      '.dti-src-entry-card{border:0.5px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-base);overflow:hidden}',
       '.dti-src-entry-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:var(--dsw-alias-bg-module-platform);border-bottom:0.5px solid var(--dsw-alias-border-l2)}',
       '.dti-src-entry-count{font-size:12.5px;font-weight:600;line-height:18px}',
       '.dti-src-entry-note{font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary);margin-left:auto}',
@@ -202,23 +220,23 @@
       '.dti-src-entry-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto auto;align-items:center;column-gap:8px;padding:7px 12px;border-bottom:0.5px solid var(--dsw-alias-border-l2);font-size:11.5px}',
       '.dti-src-entry-meta{font-size:10.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;font-variant-numeric:tabular-nums}',
       '.dti-src-entry-row:last-child{border-bottom:0}',
-      '.dti-src-entry-row:hover{background:#fafbfc}',
+      '.dti-src-entry-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       '.dti-src-entry-idx{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;text-align:right;font-size:10.5px}',
       '.dti-src-entry-body{min-width:0;display:flex;flex-direction:column;gap:1px}',
       '.dti-src-entry-host{font-size:12px;font-weight:500;line-height:16px;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.dti-src-entry-link{font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.dti-src-entry-link:hover{color:var(--dsw-alias-state-business-primary);text-decoration:underline}',
       '.dti-src-entry-del{border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:11.5px;line-height:22px;padding:0 6px;border-radius:4px;cursor:pointer;flex:none}',
-      '.dti-src-entry-del:hover{background:#fbeaea;color:var(--dsw-alias-state-error-primary)}',
+      '.dti-src-entry-del:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary)}',
       '.dti-src-entry-empty{padding:18px 12px;text-align:center;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}',
-      '.dti-src-entry-add{display:flex;gap:6px;align-items:center;padding:9px 12px;border-top:0.5px solid var(--dsw-alias-border-l2);background:#fcfcfd;flex-wrap:wrap}',
-      '.dti-src-entry-add input{flex:1;min-width:180px;height:28px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:6px;padding:0 8px;font-size:12px}',
+      '.dti-src-entry-add{display:flex;gap:6px;align-items:center;padding:9px 12px;border-top:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform);flex-wrap:wrap}',
+      '.dti-src-entry-add input{flex:1;min-width:180px;height:28px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:6px;padding:0 8px;font-size:12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}',
       '.dti-src-entry-actions{display:flex;gap:6px;align-items:center;margin-left:auto}',
-      '.dti-src-entry-tip{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);padding:0 12px 9px;background:#fcfcfd}'
-      + '\n' + '.dti-src-entry-progress{position:relative;height:22px;background:#eef1f6;border-bottom:0.5px solid var(--dsw-alias-border-l2);overflow:hidden}'
-      + '\n' + '.dti-src-entry-progress-bar{height:100%;background:linear-gradient(90deg,#bcd2ff,#8fb4ff);transition:width .3s}'
+      '.dti-src-entry-tip{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);padding:0 12px 9px;background:var(--dsw-alias-bg-module-platform)}'
+      + '\n' + '.dti-src-entry-progress{position:relative;height:22px;background:var(--dsw-alias-bg-module-platform);border-bottom:0.5px solid var(--dsw-alias-border-l2);overflow:hidden}'
+      + '\n' + '.dti-src-entry-progress-bar{height:100%;background:linear-gradient(90deg,color-mix(in srgb,var(--dsw-alias-state-business-primary) 40%,transparent),var(--dsw-alias-state-business-primary));transition:width .3s}'
       + '\n' + '.dti-src-entry-progress-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}'
-      + '\n' + '.dti-src-entry-notice{font-size:11.5px;line-height:17px;padding:6px 12px;background:#eef7f1;color:var(--dsw-alias-state-success-primary);border-top:0.5px solid var(--dsw-alias-border-l2)}'
+      + '\n' + '.dti-src-entry-notice{font-size:11.5px;line-height:17px;padding:6px 12px;background:var(--dsw-alias-state-success-tertiary);color:var(--dsw-alias-state-success-primary);border-top:0.5px solid var(--dsw-alias-border-l2)}'
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -322,7 +340,7 @@
       setBusy(function (b) { return Object.assign({}, b, { [row.id]: true }); });
       try {
         await sourceApi('/sources/set', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: row.id, enabled }) });
-        setNotice(row.name + (enabled ? ' 已启用' : ' 已停用，设置已保留'));
+        setNotice(row.name + ' ' + (enabled ? sct('sourceEnabled') : sct('sourceDisabled')));
         await refresh();
         if (openId === row.id) await loadDetail(row.id);
       } catch (e) { setNotice(sct('opFailed') + ': ' + String((e && e.message) || e)); }
@@ -367,13 +385,13 @@
     };
     const probeAll = async function () {
       setProbeAllBusy(true); setNotice('');
-      try { const r = await sourceApi('/sources/probe-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); setNotice('已检测 ' + r.summary.total + ' 个可检测源 · ' + r.summary.ok + ' 成功 · ' + r.summary.fail + ' 失败' + (r.summary.skipped ? ' · 另有 ' + r.summary.skipped + ' 个未检测（无直连检测方式）' : '')); await refresh(); if (openId) await loadDetail(openId); }
+      try { const r = await sourceApi('/sources/probe-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); setNotice(sct('probeAllSummary', { total: r.summary.total, ok: r.summary.ok, fail: r.summary.fail }) + (r.summary.skipped ? sct('probeAllSkipped', { skipped: r.summary.skipped }) : '')); await refresh(); if (openId) await loadDetail(openId); }
       catch (e) { setNotice(sct('opFailed') + ': ' + String((e && e.message) || e)); }
       finally { setProbeAllBusy(false); }
     };
     const recover = async function (id) {
       setBusy(function (b) { return Object.assign({}, b, { [id]: true }); });
-      try { await sourceApi('/sources/recover', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); setNotice('已手动恢复并重新检测'); await refresh(); if (openId === id) await loadDetail(id); }
+      try { await sourceApi('/sources/recover', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }); setNotice(sct('recoveredNotice')); await refresh(); if (openId === id) await loadDetail(id); }
       catch (e) { setNotice(sct('opFailed') + ': ' + String((e && e.message) || e)); }
       finally { setBusy(function (b) { const n = Object.assign({}, b); delete n[id]; return n; }); }
     };
@@ -391,7 +409,7 @@
       const current = Array.isArray(detail.settings.roles) ? detail.settings.roles : [];
       const roles = current.filter(function (x) { return x !== role; });
       if (checked) roles.push(role);
-      try { await sourceApi('/sources/roles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, roles }) }); await refresh(); await loadDetail(id); setNotice((checked ? '已给 ' : '已收回 ') + sourceRoleName(role) + '（下一次调用生效）'); }
+      try { await sourceApi('/sources/roles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, roles }) }); await refresh(); await loadDetail(id); setNotice(sct(checked ? 'roleGranted' : 'roleRevoked', { role: sourceRoleName(role) })); }
       catch (e) { setNotice(sct('opFailed') + ': ' + String((e && e.message) || e)); }
     };
 
@@ -414,8 +432,8 @@
       if (list.length === 0) return h('span', { className: 'dti-role-pills' }, h('span', { className: 'dti-role-pill dti-role-pill-none' }, '—'));
       const showList = list.slice(0, 3);
       const nodes = showList.map(function (role) { return h('span', { key: role, className: 'dti-role-pill', 'data-tip': sourceRoleName(role), title: sourceRoleName(role) }, sourceRoleShort(role)); });
-      if (list.length > 3) nodes.push(h('span', { key: 'more', className: 'dti-role-pill dti-role-pill-more', title: list.slice(3).map(sourceRoleName).join('、') }, '+' + (list.length - 3)));
-      return h('span', { className: 'dti-role-pills', title: list.map(sourceRoleName).join('、') }, nodes);
+      if (list.length > 3) nodes.push(h('span', { key: 'more', className: 'dti-role-pill dti-role-pill-more', title: list.slice(3).map(sourceRoleName).join(sct('listSep')) }, '+' + (list.length - 3)));
+      return h('span', { className: 'dti-role-pills', title: list.map(sourceRoleName).join(sct('listSep')) }, nodes);
     }
 
     function lastText(r) {
@@ -460,7 +478,7 @@
         rowPills(r),
         h('button', {
           type: 'button', className: 'dti-src-switch', role: 'switch', 'aria-checked': r.enabled ? 'true' : 'false',
-          'aria-label': (r.enabled ? '停用 ' : '启用 ') + r.name, disabled: busy[r.id] === true,
+          'aria-label': sct(r.enabled ? 'disableSource' : 'enableSource', { name: r.name }), disabled: busy[r.id] === true,
           onClick: function (e) { e.stopPropagation(); void toggle(r, !r.enabled); }
         }, h('span', { 'aria-hidden': 'true' }))
       );
@@ -484,7 +502,7 @@
 
     const detailNode = (function () {
       if (openId === null) return null;
-      if (detail === null) return h('aside', { className: 'dti-src-drawer' }, h('div', { className: 'dti-src-drawer-body' }, h('p', { className: 'dti-field-hint' }, detailError || sct('loading'))), h('button', { type: 'button', className: 'dti-src-drawer-close', onClick: closeDetail, 'aria-label': '关闭' }, '×'));
+      if (detail === null) return h('aside', { className: 'dti-src-drawer' }, h('div', { className: 'dti-src-drawer-body' }, h('p', { className: 'dti-field-hint' }, detailError || sct('loading'))), h('button', { type: 'button', className: 'dti-src-drawer-close', onClick: closeDetail, 'aria-label': sct('closeLabel') }, '×'));
       const s = detail.source; const st = detail.state; const lastProbe = detail.probe;
       const tread = current ? current.tone : 'unknown';
       const credentialRows = Array.isArray(detail.credentials) ? detail.credentials : [];
@@ -495,13 +513,13 @@
           h('div', null,
             h('div', { className: 'dti-cat dti-cat-st-' + tread }, sourceToneLabel(tread)),
             h('h2', null, s.name)),
-          h('button', { type: 'button', className: 'dti-src-drawer-close', onClick: closeDetail, 'aria-label': '关闭' }, '×')),
+          h('button', { type: 'button', className: 'dti-src-drawer-close', onClick: closeDetail, 'aria-label': sct('closeLabel') }, '×')),
         h('div', { className: 'dti-src-drawer-body' },
           h('p', { className: 'dti-field-hint' }, s.description),
           h('dl', { className: 'dti-src-meta' },
             h('dt', null, sct('channel')), h('dd', null, s.adapter ? s.adapter.ref : '—'),
             h('dt', null, sct('need')), h('dd', null, s.need),
-            h('dt', null, sct('aliases')), h('dd', null, (s.aliases || []).join('、')),
+            h('dt', null, sct('aliases')), h('dd', null, (s.aliases || []).join(sct('listSep'))),
             // A manual channel is never called, so a success rate would always
             // read "— · 0 success": show the list it is judged by instead.
             s.access === 'manual'
@@ -518,7 +536,7 @@
             return h('div', { key: c.ref, className: 'dti-src-cred' },
               h('div', null, h('code', null, c.ref), ' ', h('span', { className: 'dti-src-pill ' + (c.configured ? 'ok' : 'skip') }, c.configured ? sct('configured') : sct('notConfigured')), c.mask ? h('span', { className: 'dti-field-hint' }, ' ' + c.mask) : null),
               h('div', { className: 'dti-src-cred-row' },
-                h('input', { type: 'password', 'aria-label': '新的 ' + c.ref, placeholder: '新的 ' + c.ref, value: credDraft[c.ref] || '', onChange: function (e) { const v = e.target.value; setCredDraft(function (d) { const n = Object.assign({}, d); n[c.ref] = v; return n; }); } }),
+                h('input', { type: 'password', 'aria-label': sct('newCredential', { ref: c.ref }), placeholder: sct('newCredential', { ref: c.ref }), value: credDraft[c.ref] || '', onChange: function (e) { const v = e.target.value; setCredDraft(function (d) { const n = Object.assign({}, d); n[c.ref] = v; return n; }); } }),
                 h('button', { type: 'button', className: 'dti-btn', onClick: function () { void saveCredential(c.ref); } }, sct('save')),
                 h('button', { type: 'button', className: 'dti-btn', onClick: function () { void clearCredential(c.ref); } }, sct('clear'))));
           }),
@@ -624,7 +642,7 @@
           h('ul', { className: 'dti-src-probe-log' }, (detail.probeLog || []).length === 0 ? h('li', { className: 'dti-field-hint' }, sct('noRecord')) : detail.probeLog.map(function (p, i) { return h('li', { key: i }, h('span', { className: 'dti-src-pill ' + (p.ok ? 'ok' : 'fail') }, p.ok ? sct('success') : sct('failed')), h('span', null, p.at), h('span', null, p.ms + 'ms'), h('span', null, p.detail)); })),
           h('h3', null, sct('records')),
           (detail.records || []).length === 0 && s.access === 'manual' ? h('p', { className: 'dti-field-hint' }, sct('recordsEmptyManual')) : null,
-          h('table', { className: 'dti-src-table' }, h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '结果'), h('th', null, '条数'), h('th', null, '说明'))), h('tbody', null, (detail.records || []).length === 0 ? h('tr', null, h('td', { colSpan: 4, className: 'dti-field-hint' }, sct('noRecord'))) : detail.records.map(function (rec, i) { return h('tr', { key: i }, h('td', null, rec.at), h('td', null, rec.status === 'ok' ? sct('success') : (rec.status === 'skip' ? sct('skip') : sct('failed'))), h('td', null, String(rec.count || 0)), h('td', null, rec.note || '—')); })))
+          h('table', { className: 'dti-src-table' }, h('thead', null, h('tr', null, h('th', null, sct('recordsTime')), h('th', null, sct('recordsResult')), h('th', null, sct('recordsCount')), h('th', null, sct('recordsNote')))), h('tbody', null, (detail.records || []).length === 0 ? h('tr', null, h('td', { colSpan: 4, className: 'dti-field-hint' }, sct('noRecord'))) : detail.records.map(function (rec, i) { return h('tr', { key: i }, h('td', null, rec.at), h('td', null, rec.status === 'ok' ? sct('success') : (rec.status === 'skip' ? sct('skip') : sct('failed'))), h('td', null, String(rec.count || 0)), h('td', null, rec.note || '—')); })))
         ));
     })();
 

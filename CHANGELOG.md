@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.6] - 2026-12-22
+
+配置页「数据源」面板适配暗色主题，使用记录表表头并入多语言词条。
+
+**暗色主题适配。** 数据源控制台样式里硬编码的浅色背景与边框（`#fff`、`#f7f9fc`、`#f2f4f8`、`#eef2f8`、`#e9f5ee` 等）换成宿主语义 token（`--dsw-alias-bg-base`、`--dsw-alias-bg-module-platform`、`--dsw-alias-interactive-bg-hover`、`--dsw-alias-tooltip-bg` 等），在宿主 `body[data-ds-dark-theme]` 下自动翻转。覆盖工具栏、分段筛选器、行悬停/按压、状态与角色标签、抽屉与遮罩、入口页卡片、进度条、凭据与入口页输入框；亮色主题外观基本不变。
+
+**表头与提示词条。** 「使用记录（source_health）」表的表头（时间 / 结果 / 条数 / 说明）原先硬编码中文，现改走 `sct()` 并补齐 zh / en 词条（Time / Result / Count / Note）；同一文件里硬编码的启停提示、全部检测汇总、手动恢复提示、角色授权提示、`aria-label`、`新的 {ref}`、列表分隔符一并并入 `SOURCE_COPY`，`sct` 支持 `{name}` 占位符替换。
+
+**测试与截图。** 新增两条守卫：记录表表头必须走词条且 zh/en 齐备；数据源样式块不得含浅色硬编码字面量并必须使用宿主主题 token。dti-web 实机验证：亮色/暗色主题下数据源列表与抽屉显示正常，英文 locale 下表头为 Time / Result / Count / Note。
+
 ## [1.14.5] - 2026-12-22
 
 自定义任务不填 workspace 时改用插件配置页的默认工作区。
