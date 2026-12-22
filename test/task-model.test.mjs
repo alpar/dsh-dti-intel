@@ -162,3 +162,33 @@ test('mode defaults to the DTI preset and round-trips through the stored patch',
   const patch = buildStoredPatch({ mode: 'research-mode' }, 'custom', {})
   assert.equal(patch.custom.mode, 'research-mode')
 })
+
+test('a custom task resolves to lossless JSON so dti_task_list can serialise it', () => {
+  // Regression: `sourceBuiltinId` and `limits` were assigned unconditionally, so
+  // every custom task carried those keys with value undefined. The host validates
+  // tool output as lossless JSON, where any undefined value fails the whole call
+  // with INVALID_TOOL_OUTPUT as soon as the table held one custom task.
+  const resolved = resolveTask({
+    id: 'custom-json', origin: 'custom', state: 'active',
+    custom: { title: '自定义', instruction: 'x', trigger: {} },
+  }, null, {})
+  assert.equal('sourceBuiltinId' in resolved, false, 'a custom task must not carry the key at all')
+  assert.equal('limits' in resolved, false, 'inherited limits are absent, not undefined')
+  for (const [key, value] of Object.entries(resolved)) {
+    assert.notEqual(value, undefined, `${key} must not hold undefined`)
+  }
+
+  // A builtin task with pinned limits keeps both fields.
+  const builtin = resolveTask(
+    { id: 'b', origin: 'builtin', sourceBuiltinId: 'daily', state: 'active' },
+    { title: 't', instruction: 'i' },
+    {},
+  )
+  assert.equal(builtin.sourceBuiltinId, 'daily')
+
+  const pinned = resolveTask({
+    id: 'pinned', origin: 'custom', state: 'active',
+    custom: { title: 'x', instruction: 'y', limits: { ...LIMIT_DEFAULTS, runTimeoutMinutes: 90 }, trigger: {} },
+  }, null, {})
+  assert.equal(pinned.limits.runTimeoutMinutes, 90)
+})

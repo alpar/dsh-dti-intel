@@ -4,6 +4,14 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.1] - 2026-12-22
+
+修复 `dti_task_list` 对自定义任务必然失败的问题，并统一监控报告的页脚文案。
+
+**修复 `dti_task_list` 对自定义任务必失败。** 任务表里只要有任意自定义任务，该工具就返回 `INVALID_TOOL_OUTPUT: value is not lossless JSON`，模型取不到任务列表。根因是 `resolveTask` 无条件写入 `sourceBuiltinId` 与 `limits`，自定义任务上二者取值为 `undefined`；宿主对工具输出做无损 JSON 校验，任何一个 undefined 值都会让整次调用失败。现改为缺省即不写该键（与 `output`、`context` 同款条件展开），`ResolvedTask` 的两个字段同步改为可选，并在读取侧维持「缺省=继承设置卡」的既有语义。补回归用例断言自定义任务与内置任务两种形态都能通过无损 JSON 校验。
+
+**监控报告页脚文案统一。** 画报系列监控报告的页脚由「DTi 画报 · 监控报告」改为「DTi 监控报告」，「DTi 专利监测，下期见」「DTi 招投标监测，下期见」去掉句尾的「下期见」，与页脚末尾既有的「· 下期见」不再重复。
+
 ## [1.14.0] - 2026-12-22
 
 数据源控制台把「招投标URL采集」从占位渠道做成可维护的取证来源：入口页清单可编辑、逐页真实抓取检测、可选浏览器渲染。
@@ -32,7 +40,7 @@
 
 **数据源 HTTP 取数加固。** http.ts 现在把每个请求钉在已做 SSRF 校验的 DNS 地址上连接，重定向到其他 origin 时清除自定义请求头；响应体按流式读取，字节数超出上限即取消流并拒绝，不再整包缓冲后才判断大小，超时信号在整个 body 读取阶段持续生效，畸形重定向按无效参数拒绝。
 
-**宿主能力诊断与数据源优化。** 运行页 `/health` 返回必需与可选宿主能力状态（configuredProfileHint、ok、required、optional），区分插件数据为空与宿主服务缺失；/health 不暴露服务内容。Source Gateway 健康率计算只读取并统计相关 source 的观测记录，避免每次成功调用排序全部历史。运行列表响应不再内嵌错误详情，错误面板展开时按 `runId` 请求 `/run/detail` 加载；`runDetail` 的查找键补上 `runId`。文档补充 [重构计划](docs/refactor-plan.md) 与 [DSH 宿主兼容性记录](docs/dsh-compatibility.md)。
+**宿主能力诊断与数据源优化。** 运行页 `/health` 返回必需与可选宿主能力状态（configuredProfileHint、ok、required、optional），区分插件数据为空与宿主服务缺失；/health 不暴露服务内容。Source Gateway 健康率计算只读取并统计相关 source 的观测记录，避免每次成功调用排序全部历史。运行列表响应不再内嵌错误详情，错误面板展开时按 `runId` 请求 `/run/detail` 加载（该接口的查询参数名是 `key`，值是 runId）。文档补充 [重构计划](docs/refactor-plan.md) 与 [DSH 宿主兼容性记录](docs/dsh-compatibility.md)。
 
 ## [1.12.0] - 2026-12-20
 

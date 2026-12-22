@@ -60,7 +60,14 @@ export type TaskState = 'dormant' | 'active' | 'paused';
 export interface ResolvedTask {
     id: string;
     origin: TaskOrigin;
-    sourceBuiltinId: string | undefined;
+    /**
+     * The builtin definition this task came from; absent for a custom task.
+     *
+     * Optional rather than `string | undefined` on purpose: the property must not
+     * be present at all when there is no source, or serialising the row for a tool
+     * result fails the lossless-JSON check. See `resolveTask`.
+     */
+    sourceBuiltinId?: string;
     state: TaskState;
     category: string;
     title: string;
@@ -72,7 +79,8 @@ export interface ResolvedTask {
     instruction: string;
     /** The deliverable path the template declares, placeholders unresolved. */
     output?: string;
-    limits: TaskLimits | undefined;
+    /** Pinned limits, absent when the task inherits the card defaults. */
+    limits?: TaskLimits;
     effectiveLimits: TaskLimits;
     notifications: NotificationSettings;
     createdAt: string;

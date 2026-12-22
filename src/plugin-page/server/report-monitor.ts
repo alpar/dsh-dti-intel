@@ -447,11 +447,11 @@ export function renderMonitorHtml(input: MonitorInput = {}): string {
     : ''
 
   // ---------- footer ----------
-  const footNight = isPatent ? 'DTi 专利监测，下期见' : 'DTi 招投标监测，下期见'
+  const footNight = isPatent ? 'DTi 专利监测' : 'DTi 招投标监测'
   const footSub = isPatent
     ? '本期专利监测已归档 · 数据来源：Google Patents / CNIPA / USPTO / EPO / WIPO 公开与授权公告'
     : '本期监测已归档 · 数据来源：公开招标采购渠道 · 已按项目编号 + 原文链接去重'
-  const footMeta = 'DTi 画报 · 监控报告' + (date ? ' · ' + date : '') + (issue ? ' · 第 ' + issue + ' 期' : '') + ' · 下期见'
+  const footMeta = 'DTi 监控报告' + (date ? ' · ' + date : '') + (issue ? ' · 第 ' + issue + ' 期' : '') + ' · 下期见'
   const footer = '<footer class="foot"><div class="foot-card rv">' + FOOT_DECOR +
     '<div class="foot-inner"><div class="foot-copy"><span class="foot-badge">✦ 本期监控完成</span>' +
     '<p class="foot-night">' + escapeHtml(footNight) + '</p>' +
