@@ -67,6 +67,8 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
 - 隔离 profile 的 `node_modules` 是指向真实 profile 的符号链接，不要对它跑会改依赖的 `dsh plugin` 命令；停用验证改隔离 profile 的 `package.json` bundles 即可，验证后恢复。
 - 启动的隔离宿主、job 与端口结束时必须终止并验证无残留；清理临时目录前保留证据摘要。
 - 本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果，并注明这是 CI 证据而非本地执行。
+- **先确认隔离工作区可用，再谈 UI 冒烟**。`prepare` 会把 HOME 钉到隔离目录，宿主默认工作区因此落在 `<facts.workspace>`，全新隔离 home 里它尚未注册。UI 上的表现是页面停在「选择一个工作区开始」，新建会话的输入框是 `inert`，点侧栏进去也发不了指令——这不是插件缺陷，不要记成 bug。冒烟前先读 `qa-env.json` 的 `facts.workspace` / `facts.work`，通过页面接口建一个工作区指向它，或直接走页面接口跑任务。**「添加工作区」按钮走的是 `webkitdirectory` 原生目录选择，Playwright 报 `File input does not support directories`，这条路在当前工具链下走不通**，不要在这上面耗时间。
+- **隔离宿主的 cwd 不是保险箱**。宿主若不指定 workspace，报告会落到**启动进程的 cwd** 下的 `reports/`；从仓库根起宿主就等于往仓库里写产物。起宿主前 `cd` 到 `<facts.work>`，或建任务时显式带 workspace。收尾必须 `git status --porcelain` 复查一次，见 Stage 3 第 7 步。
 
 ## 三、执行流程
 
@@ -152,8 +154,21 @@ npm pack --dry-run --json
 4. 报告渲染两套生产版式可打开，链接可点击且协议合法
 5. 触发一次超时或失败，确认终态与通知路径正常
 6. 卸载插件后钩子与定时器被清理（无残留 tick、无残留写入）
+7. **收尾复查工作区**：`git status --porcelain` 必须为空、`HEAD` 与版本未变。冒烟若产出了 `reports/`、`runs/` 之类的文件，删除后重新复查；带着脏工作区交报告，等于让主会话分不清是你的产物还是别人的改动。
 
 任一步不可执行且无替代证据 → 记 `NOT RUN` 并提升为 CONDITIONAL，不得视为通过。
+
+**页面接口参数速查（写错会空转好几轮）**：
+
+| 动作 | 形状 | 常见错法 |
+|---|---|---|
+| 跑任务 | `POST /dti-page/task/action`，体 `{"id":"<taskId>","action":"run"}` | 传 `taskId` → `400 invalid_request: id and action are required` |
+| 运行列表 | `GET /dti-page/runs?limit=N` | 写成 `/runs/list` → 404 |
+| 运行详情 | `GET /dti-page/run/detail?key=<runId>` | 传 `runId=` → `400 key is required` |
+| 取消运行 | `POST /dti-page/run/cancel`，体 `{"sessionId":"<sessionId>"}` | 传 `runId` / `taskId` → 会话找不到 |
+| 可用预设 | `GET /dti-page/modes` | 猜 `mode: "auto"` → 运行 15ms 即 `Unknown agent preset` |
+
+`task/create` 的 `mode` 是 **agent preset id**，不是「自动模式」开关，合法值只能从 `/modes` 取。`task/action run` 在浏览器/网关超时后会回 `503 UPSTREAM`，但**运行其实已经在跑**：看到 503 不要重试，去 `GET /runs` 轮询，否则会重复触发一轮。
 
 **成功链路的最小闭环（务必真实跑一次）**：用 `qa-env` 起的隔离宿主，通过 UI（Playwright）或页面接口新建一个轻量任务（指令只回一个短词，如“只回复 pong”），手动运行，等终态；确认 `status=succeeded`、run 记录与通知落盘，且 session 日志里的模型是 `provider: magpie / model: auto/deepseek-v4.1-flash`。不要用 `workbuddy/deepseek-v4.1-flash`，也不要因为首轮 `UNKNOWN_MODEL` 就把模型链路记成 `NOT RUN`——那是隔离配置没按 `qa-env` 准备。
 
