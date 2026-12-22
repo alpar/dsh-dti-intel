@@ -89,7 +89,14 @@ export type TaskState = 'dormant' | 'active' | 'paused'
 export interface ResolvedTask {
   id: string
   origin: TaskOrigin
-  sourceBuiltinId: string | undefined
+  /**
+   * The builtin definition this task came from; absent for a custom task.
+   *
+   * Optional rather than `string | undefined` on purpose: the property must not
+   * be present at all when there is no source, or serialising the row for a tool
+   * result fails the lossless-JSON check. See `resolveTask`.
+   */
+  sourceBuiltinId?: string
   state: TaskState
   category: string
   title: string
@@ -101,7 +108,8 @@ export interface ResolvedTask {
   instruction: string
   /** The deliverable path the template declares, placeholders unresolved. */
   output?: string
-  limits: TaskLimits | undefined
+  /** Pinned limits, absent when the task inherits the card defaults. */
+  limits?: TaskLimits
   effectiveLimits: TaskLimits
   notifications: NotificationSettings
   createdAt: string
@@ -331,7 +339,12 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
   return {
     id: String(s.id ?? ''),
     origin,
-    sourceBuiltinId: s.sourceBuiltinId === undefined ? undefined : String(s.sourceBuiltinId),
+    // A custom task has no source definition, and an explicit `undefined` is
+    // not lossless JSON: `dti_task_list` serialises these rows, so a property
+    // whose value is undefined makes the whole tool call fail with
+    // INVALID_TOOL_OUTPUT as soon as one custom task exists. Leave the key out
+    // instead — same shape as `output` and `context` below.
+    ...(s.sourceBuiltinId === undefined ? {} : { sourceBuiltinId: String(s.sourceBuiltinId) }),
     state,
     category: typeof categoryKey === 'string' && CATEGORIES.includes(categoryKey) ? categoryKey : DEFAULT_CATEGORY,
     title: String(pick('title') ?? ''),
@@ -344,7 +357,11 @@ export function resolveTask(stored?: unknown, definition?: unknown, settings: Ta
     ...(typeof pick('output') === 'string' && String(pick('output')).trim()
       ? { output: String(pick('output')).trim() }
       : {}),
-    limits: pinnedLimits,
+    // Absent, not undefined: a task that inherits the card defaults pins no
+    // limits block, and an explicit undefined makes the row non-lossless JSON,
+    // which fails every `dti_task_list` call. Readers already treat a missing
+    // `limits` as "inherit" (`session-runner` guards with isObjectLike).
+    ...(pinnedLimits === undefined ? {} : { limits: pinnedLimits }),
     effectiveLimits: limits,
     notifications,
     createdAt: String(s.createdAt ?? ''),
