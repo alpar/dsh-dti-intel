@@ -35,6 +35,8 @@ export const ERROR_CODES = {
   templateHasNoTiming: 'template_has_no_timing',
   cancelUnavailable: 'cancel_unavailable',
   cancelFailed: 'cancel_failed',
+  /** The run holds no live turn: nothing was cancelled, and nothing is wrong. */
+  cancelNotRunning: 'cancel_not_running',
   patchFailed: 'patch_failed',
   saveFailed: 'save_failed',
   createFailed: 'create_failed',
@@ -68,6 +70,7 @@ export const ERROR_STATUS: Readonly<Record<string, number>> = {
   [ERROR_CODES.templateHasNoTiming]: 422,
   [ERROR_CODES.cancelUnavailable]: 503,
   [ERROR_CODES.cancelFailed]: 422,
+  [ERROR_CODES.cancelNotRunning]: 409,
   [ERROR_CODES.patchFailed]: 400,
   [ERROR_CODES.saveFailed]: 422,
   [ERROR_CODES.createFailed]: 422,

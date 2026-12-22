@@ -10,6 +10,10 @@
 
 **取消运行如实返回结果。** `POST /run/cancel` 原先只要拿到 session 就返回 `{ok:true}`，但宿主的 `agent.cancel` 对不在运行态的 Agent 是空操作：用户点了取消，页面答「已取消」，运行却继续跑完并记为 succeeded。现在先读 Agent 生命周期状态，只在 `running` 时下发取消并回报成功；Agent 存在但已无活回合时返回 `409 not_running`，页面给出「这次运行已经结束，没有可取消的回合」而不是「取消失败」。`stopSessionTree` 的返回值从 boolean 改为 `{found, canceled, status}`，区分「找不到 Agent」与「Agent 已空闲」——限额停止路径同样受益，不再把「无需停止」记成「无法停止」。status 读不到的旧宿主仍按可取消处理，不会因缺字段拒绝真实请求。
 
+**`not_running` 独立错误码。** 该响应原复用 `cancel_failed`（契约里映射 422）却返回 409，错误码与状态码语义不自洽。现新增 `cancel_not_running` 映射 409，并补齐中英文客户端文案。
+
+**`status: null` 不再误拒取消。** 判空从 `!== undefined` 改为 `!= null`：宿主若用 null 表示未知状态，原写法会把它当成「不可取消」直接返回 409，真实取消被误拒。
+
 **文档旧名修正。** README、`reports.ts` 与 `report-monitor.ts` 文件头注释里残留的「DTi 画报 · 监控报告」改为实际输出的「DTi 监控报告」。
 
 ## [1.14.1] - 2026-12-22
