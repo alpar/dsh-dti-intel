@@ -52,7 +52,7 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
 不要修改脚本生成的隔离配置；模型固定为 magpie/auto/deepseek-v4.1-flash，不要改回 workbuddy/deepseek-v4.1-flash（provider 清单里没有它，会 UNKNOWN_MODEL）。
 不读写真实 ~/.dsh 的 profile/storage；凭据只在隔离副本内只读使用，不打印 secret；挂起的隔离宿主、job 与端口结束时要 kill/stop 并验证无残留；清理临时目录前保留证据摘要。没有凭据或某项不可执行就写 NOT RUN，不得冒充通过。
 本机只有 Node 22 时，可引用同 commit 的 GitHub CI node20 job 结果，并注明是 CI 证据而非本地执行。
-冒烟时的已踩坑（直接照做）：先 `cd` 到 `<facts.work>` 再起宿主（隔离宿主 `/workspaces` 为空，无 workspace 时报告会落到宿主 cwd）；首次进宿主有「预览版说明」弹窗，先点「继续」；侧栏入口是 `inert` 的 `span.panelTitle`，`getByText('DTi 情报站').first()` 需加 `force:true`；新建任务按钮用 `getByRole('button',{name:/新建任务/})`；会话日志用 `npm run session:log -- <文件|会话目录|session-id> [--json] [--full]` 直接取模型/终态/回复，不要手写多帧解压（Node 22 的 `zstdDecompressSync` 只解第一帧）；失败链路用 `mode:"no-such-preset-qa"` 最确定；`/runs` 等 JSON 别截断到 4000 字符，否则解析失败。
+冒烟时的已踩坑（直接照做）：先 `cd` 到 `<facts.work>` 再起宿主（隔离宿主 `/workspaces` 为空，无 workspace 时报告会落到宿主 cwd）；首次进宿主有「预览版说明」弹窗，先点「继续」；侧栏入口是 `inert` 的 `span.panelTitle`，`getByText('DTi 情报站').first()` 需加 `force:true`；新建任务按钮用 `getByRole('button',{name:/新建任务/})`；会话日志用 `npm run --silent session:log -- <文件|会话目录|session-id> [--json] [--full]` 直接取模型/终态/回复（`--silent` 别漏，否则 npm 横幅会破坏 JSON 管道），不要手写多帧解压（Node 22 的 `zstdDecompressSync` 只解第一帧）；失败链路用 `mode:"no-such-preset-qa"` 最确定；`/runs` 等 JSON 别截断到 4000 字符，否则解析失败。
 请原样返回 dti-release-qa 的六段报告（结论、基线、门禁结果、问题清单、未覆盖项、放行条件），带命令和证据。
 ```
 
