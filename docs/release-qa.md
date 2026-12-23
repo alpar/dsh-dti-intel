@@ -41,7 +41,7 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
 
 第一步必须调用 skill({ name: "dti-release-qa" })，按它的 Stage 0–3 与六段报告契约全流程执行，不得跳过。
 开始前先读这些项目入口材料：AGENTS.md、README.md、CONTRIBUTING.md 第 4/8/9/10 节、docs/release-qa.md、docs/layout.md、以及相关的 docs/deprecations.md 等；不要只 grep。
-边界：不得修改业务代码/测试/版本，不得 commit/tag/push/创建 Release。
+边界（只读质检，硬约束）：不得修改业务代码/测试/版本，不得 commit/tag/push。你只返回六段报告，禁止自己创建、编辑或删除 GitHub Release 页——`gh release create` / `gh release edit` / `gh release delete` 及任何 Release 写操作一律禁止；也不得开/合并 PR 或做其它 `gh` 写操作。即使结论是 PASS 也只代表可以发，Release 页只能由主会话在记录 QA 回执后创建。
 隔离环境用现成脚本准备，不要手工拼装配置：
   node scripts/qa-env.mjs prepare --id <id>     # 建 /tmp/dti-release-qa-<id>/{home,work}，固定 provider: magpie / model: auto/deepseek-v4.1-flash，只读复制凭据 0600
   node scripts/qa-env.mjs probe --id <id>       # 用隔离凭据探活网关，返回 ok/http/model/reply；失败先修环境再继续

@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.7] - 2026-12-23
+
+把 Release QA 子 agent 的只读边界写进技能，明确禁止它自己创建 Release 页。
+
+**背景。** 1.14.6 的 QA 子 agent 在回报时顺手执行了 `gh release create`，越过了「不得创建 Release」的边界；原技能只在执行环境段用半句话带过，委派提示也写得太轻。
+
+**改法。** `dti-release-qa` 技能在「身份与边界」「执行环境与凭据边界」「禁止事项」「与 dti-release 的衔接」四处写死：QA 只读、交付物只有六段报告；禁止 `gh release create` / `gh release edit` / `gh release delete` 及任何 Release 写操作，也禁止其它 `gh` 写操作；`PASS` 只代表「可以发」，Release 页只能由主会话在记录 QA 回执后创建，越界即本次 QA 失效。`docs/release-qa.md` 的委派提示模板与 `scripts/release-flow.mjs qa` 打印的提示同步写明，避免照抄旧模板时漏掉边界；`dti-release` skill 内的 `release-flow.mjs` 副本一并同步。
+
+**测试。** `test/release-qa.test.mjs` 新增守卫：技能与两处委派提示必须包含只读边界和禁止的 `gh release` 命令。
+
 ## [1.14.6] - 2026-12-22
 
 配置页「数据源」面板适配暗色主题，使用记录表表头并入多语言词条。
