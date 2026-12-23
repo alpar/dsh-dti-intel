@@ -76,3 +76,25 @@ test('the report kind is read from the whole filename, not just its prefix', asy
   assert.equal(reportKindOf('2026-12-tech-deepdive.md'), 'monthly')
   assert.equal(reportKindOf('2026-12-11-newspaper.md'), 'daily')
 })
+
+test('a workspace named by an alias spelling still counts its published reports', async () => {
+  // A symlink gives one directory two spellings. A task may carry the alias
+  // while the index recorded the real path; a raw compare restarts the edition.
+  const { symlinkSync } = await import('node:fs')
+  const root = workspaceWith(['2026-12-01-newspaper.md'])
+  const alias = root + '-link'
+  symlinkSync(root, alias)
+  bindReportIndex(async () => [
+    { file: '2026-12-01-newspaper.md', date: '2026-12-01', workspacePath: root },
+    { file: '2026-12-08-newspaper.md', date: '2026-12-08', workspacePath: root },
+  ])
+  try {
+    const rows = await publishedReports(alias)
+    assert.deepEqual(rows.map(r => r.file).sort(), ['2026-12-01-newspaper.md', '2026-12-08-newspaper.md'],
+      'the alias spelling matches the real-path rows')
+  } finally {
+    bindReportIndex(undefined)
+    rmSync(alias, { force: true })
+    rmSync(root, { recursive: true, force: true })
+  }
+})

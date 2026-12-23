@@ -66,12 +66,15 @@ description: DTi 情报站发 GitHub Release 前的独立质检闸门。只有�
 - 需要真实模型凭据时，只能把既有凭据只读复制到隔离副本（权限不放开，绝不打印 secret）；拿不到或 `probe` 不通就记 `NOT RUN`，不得冒充通过。
 - 浏览器检查用既有 playwright-core 与系统 Chrome，截图放 `/tmp` 并在报告给路径。
 - 页面接口的宿主鉴权：`/dti-page/*` 无 Cookie 会 401，这是 C3 的预期，不是插件坏了。要调授权后的接口，先用自己启动日志里带 `?token=` 的 URL 发一次请求（`redirect: 'manual'`）拿 `set-cookie` 的 `dsh-auth-*`，再带同一个 Cookie 调 `/dti-page/*`；Cookie 按 host:port 绑定，换端口/实例都要重新换票（Playwright 直接 `page.goto(tokenURL)` 即可带上）。URL 里的 token 与 Cookie 不得写进报告或留档，临时 cookie jar 用 0600 并在收尾删除。详见 `docs/engineering-lessons-2026-12-19.md`。
-- UI 选择器经验（已踩过）：看板/任务/运行三页顶栏是 `SegmentedControl` 不是 `button` 角色，用 `getByText('任务', {exact:true}).first().click()`；新建任务的指令框是 `contentEditable`（`getByRole('textbox', {name:'任务指令'}).fill(...)`）；新建弹窗 4 个通知开关默认全开（含飞书推送），隔离冒烟先关闭「推送到飞书」，否则会尝试真实外发。
-- 隔离 profile 的 `node_modules` 是指向真实 profile 的符号链接，不要对它跑会改依赖的 `dsh plugin` 命令；停用验证改隔离 profile 的 `package.json` bundles 即可，验证后恢复。
+- UI 选择器经验（已踩过）：看板/任务/运行三页顶栏是 `SegmentedControl` 不是 `button` 角色，用 `getByText('任务', {exact:true}).first().click()`；新建任务的指令框是 `contentEditable`（`getByRole('textbox', {name:'任务指令'}).fill(...)`）；新建弹窗 4 个通知开关默认全开（含飞书推送），隔离冒烟先关闭「推送到飞书」，否则会尝试真实外发。首次进宿主有「预览版说明」弹窗挡页，先点「继续」；侧栏入口是 `inert` 的 `span.panelTitle`，Playwright 对 `getByText('DTi 情报站').first()` 需加 `force:true` 才能点中。新建任务按钮文案是「+ 新建任务」，`getByText('新建任务',{exact:true})` 匹配不到，用 `getByRole('button',{name:/新建任务/})`；弹窗里的标题框不是实际标题输入，UI 建出的任务标题会落回默认「我的情报任务」，属产品正常行为，不是缺陷。
+- 隔离 profile 的 `node_modules` 是指向真实 profile 的符号链接，不要对它跑会改依赖的 `dsh plugin` 命令；停用验证改隔离 profile 的 `package.json` bundles 即可，验证后恢复。若该修改被自动审查拒绝，不要绕过：改用 `/tmp` 独立脚本调用真实 `createScheduler` + `createBundleEnabledProbe` 做行为级验证（启用 tick `skipped:false`；移除后 `skipped:true, reason:"disabled"`，定时器不再新增 tick），并在报告注明这是行为级证据。
 - 启动的隔离宿主、job 与端口结束时必须终止并验证无残留；清理临时目录前保留证据摘要。
 - 本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果，并注明这是 CI 证据而非本地执行。
 - **先确认隔离工作区可用，再谈 UI 冒烟**。`prepare` 会把 HOME 钉到隔离目录，宿主默认工作区因此落在 `<facts.workspace>`，全新隔离 home 里它尚未注册。UI 上的表现是页面停在「选择一个工作区开始」，新建会话的输入框是 `inert`，点侧栏进去也发不了指令——这不是插件缺陷，不要记成 bug。冒烟前先读 `qa-env.json` 的 `facts.workspace` / `facts.work`，通过页面接口建一个工作区指向它，或直接走页面接口跑任务。**「添加工作区」按钮走的是 `webkitdirectory` 原生目录选择，Playwright 报 `File input does not support directories`，这条路在当前工具链下走不通**，不要在这上面耗时间。
-- **隔离宿主的 cwd 不是保险箱**。宿主若不指定 workspace，报告会落到**启动进程的 cwd** 下的 `reports/`；从仓库根起宿主就等于往仓库里写产物。起宿主前 `cd` 到 `<facts.work>`，或建任务时显式带 workspace。收尾必须 `git status --porcelain` 复查一次，见 Stage 3 第 7 步。
+- **隔离宿主的 cwd 不是保险箱**。宿主若不指定 workspace，报告会落到**启动进程的 cwd** 下的 `reports/`；从仓库根起宿主就等于往仓库里写产物。起宿主前 `cd` 到 `<facts.work>`，或建任务时显式带 workspace。隔离 qa-web 的 `/workspaces` 为空、页面路由也没有创建工作区的接口，`task/create` 传 `workspace` 路径在注册表为空时会回退到宿主 cwd——所以起宿主前必须先 `cd` 到 `<facts.work>`。收尾必须 `git status --porcelain` 复查一次，见 Stage 3 第 7 步。
+- **会话日志是多帧 zstd，要逐帧解**。Node 22 的 `zlib.zstdDecompressSync` 对 `session.v4.jsonl.zstd` 只解第一帧（约 225B）；文件实际有 4 帧，需按帧 magic `28 B5 2F FD` 切分逐帧解压，才能拿到完整 18 行事件（含 `provider`/`model` 与回复内容）。
+- **失败链路最确定的构造**：用 `mode:"no-such-preset-qa"` 建任务并运行，9ms 即 `failed`、`errorCount=1`、`errors[0].code=agent-preset/not-found`，`/dti-page/notices` 出现 `level:error, kind:failed` 通知。任务默认每天 09:00，创建后首个 tick 会被调度器补跑一次（「定时触发」run），这是既有 `isDue` catch-up 语义，不是缺陷。
+- **辅助脚本别截断响应**。`/runs`、`/run/detail` 这类 JSON 截到 4000 字符会解析失败，加 `QA_FULL=1` 输出完整响应。
 
 ## 三、执行流程
 
@@ -135,7 +138,7 @@ npm pack --dry-run --json
 **2.4 存储与调度（L1）**
 - 宿主无 `storageDomain` 时落到 JSON 域，不写工作区
 - 内存表模式可读写，不产生半写记录
-- 迁移注册表：全新安装不执行迁移；旧域升级执行一次且幂等
+- 迁移注册表：全新安装首启会跑三个 no-op 迁移（没有旧域可改）并写 `migrations.json` 水位，二启起跳过；旧域升级执行一次且幂等。判据是 `runMigrations(dir)` 的返回值：首轮 `ran=3`、二轮 `skipped=3`。
 - `backfill:runs` 已于 1.8.0 退役：旧脚本路径只以非零码提示，不得读写 `runs.jsonl`；当前运行历史只在 storageDomain 的 `runs` 表
 
 **2.5 架构守卫（L2）**

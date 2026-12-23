@@ -14,6 +14,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { readSessionIndex, repairRunSessions } from '../../automation/runs/run-session-repair.js'
+import { canonicalWorkspacePath } from '../../shared/paths.js'
 
 import { listReports, type ReportRow } from '../server/index.js'
 
@@ -97,7 +98,16 @@ export function createPageStorage(options: StorageOptions): PageStorage {
   /** Distinct workspace paths: the default one plus every task's. */
   async function workspaceRoots(): Promise<string[]> {
     const roots = new Set<string>()
-    if (workspaceRoot) roots.add(workspaceRoot)
+    // One workspace must not enter twice under two spellings. macOS exposes
+    // the same directory as `/tmp/x` and `/private/tmp/x`; the host normalises
+    // the path it records while a task or run may still carry the other form.
+    // Without this, the index gets two roots for one workspace and stores every
+    // report twice.
+    const add = (value: unknown): void => {
+      const root = canonicalWorkspacePath(value)
+      if (root.length > 0) roots.add(root)
+    }
+    add(workspaceRoot)
     const known = new Map<string, string>()
     for (const row of (typeof options.listWorkspaces === 'function' ? options.listWorkspaces() : []) as Array<Record<string, unknown>>) {
       if (row && row.id !== undefined) known.set(String(row.id), String(row.path || ''))
@@ -106,8 +116,8 @@ export function createPageStorage(options: StorageOptions): PageStorage {
       for (const task of (await options.tasks?.()) ?? []) {
         const wanted = String(task.workspace || '')
         const byId = wanted ? known.get(wanted) : ''
-        if (byId) { roots.add(byId); continue }
-        if (wanted.startsWith('/')) roots.add(wanted)
+        if (byId) { add(byId); continue }
+        if (wanted.startsWith('/')) add(wanted)
       }
     } catch { /* a read failure must not empty the page */ }
     // A run records the workspace it actually wrote into, and that is the only
@@ -120,7 +130,7 @@ export function createPageStorage(options: StorageOptions): PageStorage {
         for (const [, value] of table.entries()) {
           if (value === null || typeof value !== 'object') continue
           const path = String((value as Record<string, unknown>).workspacePath || '').trim()
-          if (path.startsWith('/')) roots.add(path)
+          if (path.startsWith('/')) add(path)
         }
       } catch { /* a read failure must not empty the page */ }
     }
@@ -182,7 +192,10 @@ export function createPageStorage(options: StorageOptions): PageStorage {
     // rows of workspaces that were actually readable this pass.
     for (const [key, value] of [...reportTable.entries()]) {
       const row = value as ReportIndexRow
-      const root = String(row?.workspacePath || '')
+      // Compare the canonical path so a row written under an alias spelling
+      // (`/tmp/x` vs `/private/tmp/x`) is pruned once the workspace is scanned
+      // under its real path — otherwise it lingers as a duplicate.
+      const root = canonicalWorkspacePath(row?.workspacePath)
       if (!readable.has(root)) continue
       // Compare the stored key, not the row's `key` field: rows written before
       // the workspace+filename key change are stored under the bare filename,
