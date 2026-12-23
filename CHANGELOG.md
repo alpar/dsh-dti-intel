@@ -4,6 +4,14 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.11] - 2026-12-23
+
+补强 `session-log` 的输入兼容与报错边界，并把第二轮 QA 的运行踩坑沉淀进质检技能。
+
+**session-log 支持纯 JSONL 输入。** 此前直接对未压缩的 `.jsonl` fixture 跑 `session-log`，`zstd -dc` 失败后逐帧解压得到空串，会输出 `events: 0` 且退出码为 0，容易误导 QA。现在 `decodeLog` 在非 zstd 帧头时按纯 JSONL 直接解析（`decodedBy: "plain-jsonl"`）；既非 zstd 又非非空 JSONL、或解出 0 条事件时报错并返回退出码 1。新增 2 条测试覆盖纯 JSONL 读取/CLI 输出与垃圾输入退出码。
+
+**QA 踩坑沉淀。** `dti-release-qa` 技能与 `docs/release-qa.md` 新增 4 条实测经验：`session-log.toolErrors` 与 `run.errors` 口径差异（bash `isError:false` 带 `[exit code: 1]` 由运行管线记 `COMMAND_FAILED`）；隔离宿主收尾按端口 `lsof` 清理残留子进程；报告详情页要点「返回列表」回列表且标题定位加 `exact:true`；行为级停用探针参数名是 `shouldStop`（`true` 表示停止），`isDue` 判定需 `createdAt` 与 `lastFiredAt` 参照。
+
 ## [1.14.10] - 2026-12-23
 
 新增 `scripts/session-log.mjs`（`npm run session:log`）：一条命令解压 DSH 会话日志并取出 QA 所需资料。
