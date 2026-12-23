@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -159,13 +159,12 @@ test('workspaceRoots includes workspaces that only a run record knows about', as
 })
 
 test('one workspace under two path spellings indexes its reports once', async () => {
-  // macOS exposes the same directory as /tmp/x and /private/tmp/x. The default
-  // root and a run record may use different spellings for one workspace; the
-  // index must not store its report twice.
+  // A symlink (or macOS's /tmp vs /private/tmp) gives one directory two
+  // spellings. The default root and a run record may use different spellings
+  // for one workspace; the index must not store its report twice.
   const root = mkdtempSync(join(tmpdir(), 'dti-report-alias-'))
-  const real = realpathSync(root)
-  const alias = real.startsWith('/private/') ? real.slice('/private'.length) : real
-  assert.notEqual(root, real, 'this test needs a workspace whose two spellings differ')
+  const alias = root + '-link'
+  symlinkSync(root, alias)
   try {
     mkdirSync(join(root, 'reports'), { recursive: true })
     writeFileSync(join(root, 'reports', '2026-12-23-alias.md'), '# 别名路径报告\n共 2 条\n\n正文足够长以生成摘要。\n', 'utf8')
@@ -181,14 +180,15 @@ test('one workspace under two path spellings indexes its reports once', async ()
     const stored = [...table.entries()].filter(([, row]) => row.file === '2026-12-23-alias.md')
     assert.equal(stored.length, 1, 'the index table holds one row for the workspace')
   } finally {
+    rmSync(alias, { force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
 
 test('a row indexed under the alias spelling is pruned once the real path is scanned', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-report-alias2-'))
-  const real = realpathSync(root)
-  const alias = real.startsWith('/private/') ? real.slice('/private'.length) : real
+  const alias = root + '-link'
+  symlinkSync(root, alias)
   try {
     mkdirSync(join(root, 'reports'), { recursive: true })
     writeFileSync(join(root, 'reports', '2026-12-23-prune.md'), '# 别名旧行\n共 2 条\n\n正文足够长以生成摘要。\n', 'utf8')
@@ -203,6 +203,7 @@ test('a row indexed under the alias spelling is pruned once the real path is sca
     const stored = [...table.entries()].filter(([, row]) => row.file === '2026-12-23-prune.md')
     assert.equal(stored.length, 1, 'the stale alias row is pruned')
   } finally {
+    rmSync(alias, { force: true })
     rmSync(root, { recursive: true, force: true })
   }
 })
