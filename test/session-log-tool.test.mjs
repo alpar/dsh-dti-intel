@@ -41,9 +41,10 @@ test('a torn tail line does not hide the events before it', () => {
   assert.equal(extractFacts(events).lastAssistantText, 'pong')
 })
 
-test('decodeFrames decodes every frame, not only the first', () => {
+test('decodeFrames decodes every frame, not only the first', async () => {
   const probe = spawnSync('zstd', ['--version'], { encoding: 'utf8' })
   if (probe.status !== 0) return
+  if (typeof (await import('node:zlib')).zstdDecompressSync !== 'function') return
   const dir = mkdtempSync(join(tmpdir(), 'dti-frames-'))
   try {
     // Two frames concatenated, the shape a host log grows into.

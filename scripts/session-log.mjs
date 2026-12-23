@@ -26,10 +26,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { zstdDecompressSync } from 'node:zlib'
+import * as zlib from 'node:zlib'
 
 const LOG_NAME = 'session.v4.jsonl.zstd'
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
+// `zstdDecompressSync` only exists on Node 22+. Importing it by name made the
+// whole script fail to load on Node 20; probe the namespace instead so the CLI
+// path still works there.
+const zstdDecompressSync = typeof zlib.zstdDecompressSync === 'function' ? zlib.zstdDecompressSync : undefined
 
 /** Sessions root: $DSH_HOME/sessions, else ~/.dsh/sessions. */
 export function sessionsRoot(env = process.env) {
@@ -40,6 +44,9 @@ export function sessionsRoot(env = process.env) {
 
 /** Decode a zstd buffer made of several concatenated frames, without the CLI. */
 export function decodeFrames(buf) {
+  if (zstdDecompressSync === undefined) {
+    throw new Error('this Node runtime has no zstd decompressor; use Node 22+ or install the zstd CLI (zstd -dc)')
+  }
   const out = []
   let pos = 0
   let failed = 0
@@ -70,8 +77,12 @@ export function decodeLog(file) {
     if (typeof text === 'string' && text.length > 0) return { text, source: 'zstd-cli' }
   } catch { /* fall through to the pure-JS frame walk */ }
   const buf = readFileSync(file)
-  const decoded = decodeFrames(buf)
-  return { text: decoded.text, source: 'node-zstd', failedFrames: decoded.failed }
+  try {
+    const decoded = decodeFrames(buf)
+    return { text: decoded.text, source: 'node-zstd', failedFrames: decoded.failed }
+  } catch (error) {
+    return { text: '', source: 'unavailable', error: String(error.message || error) }
+  }
 }
 
 /** Parse jsonl lines, skipping blank lines and torn tails. */
@@ -185,6 +196,10 @@ export function main(argv = process.argv.slice(2)) {
     return 1
   }
   const decoded = decodeLog(file)
+  if (decoded.error !== undefined) {
+    process.stderr.write(`session-log: ${decoded.error}\n`)
+    return 1
+  }
   const { events, bad } = parseEvents(decoded.text)
   if (flag('events')) {
     const limit = Number(arg('limit') || 0)
