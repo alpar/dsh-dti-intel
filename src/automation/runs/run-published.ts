@@ -9,6 +9,7 @@
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { reportPeriodToken } from '../reports/report-contract.js'
+import { canonicalWorkspacePath } from '../../shared/paths.js'
 
 /**
  * The report index reader the host injects once the page storage is open.
@@ -56,7 +57,11 @@ export async function publishedReports(workspaceRoot: unknown): Promise<Array<{ 
   // gave one report two different issue numbers once a task changed workspace.
   const indexed = await indexedPublishedReports()
   if (indexed !== undefined) {
-    return indexed.filter(row => String(row.workspacePath || '') === root)
+    // Compare canonical paths: a task may still carry `/tmp/x` while the host
+    // recorded `/private/tmp/x` for the same directory. A raw string compare
+    // would see no published reports and restart the edition at 1.
+    const wanted = canonicalWorkspacePath(root)
+    return indexed.filter(row => canonicalWorkspacePath(row.workspacePath) === wanted)
   }
   const dir = join(root, 'reports')
   let names: string[] = []

@@ -4,6 +4,18 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.9] - 2026-12-23
+
+修掉 1.14.8 Release QA 报告里的两条非阻断观察项，并把该轮 QA 的运行过程备注沉淀进 QA 技能。
+
+**报告索引按真实路径去重。** `workspaceRoots()` 此前直接用原始字符串做 Set，macOS 下 `/tmp/x` 与 `/private/tmp/x` 被当成两个工作区，索引把同一份报告存两行、列表出现重复。现在新增 `src/shared/paths.ts` 的 `canonicalWorkspacePath()`（`realpathSync`，路径不存在时退回词法绝对路径），工作区根集合、索引扫描与旧行清理都按规范路径比较，别名写法的旧行会被自动 prune。
+
+**期号计数同步按规范路径匹配。** `publishedReports()` 用索引行 `workspacePath` 与任务工作区字符串严格比较，别名路径会匹配不到、期号从 1 重算。现在两侧都过 `canonicalWorkspacePath()`，同一工作区两种写法仍计入已发布篇数。
+
+**QA 技能补运行踩坑。** `dti-release-qa` 技能修正迁移描述（全新安装首启跑三个 no-op 迁移并写水位、二启跳过），并补入本轮实测：多帧 zstd 会话日志需按 magic 逐帧解压、隔离宿主 `/workspaces` 为空需先 `cd` 到 `facts.work`、预览说明弹窗与 `inert` 侧栏入口的 Playwright 点法、`no-such-preset-qa` 构造失败链路、停用验证被审查拒绝时改用行为级脚本。`docs/release-qa.md` 的委派模板与常见失败清单同步。
+
+**测试。** `test/report-index-sync.test.mjs` 新增 2 条：同一工作区两种写法索引只留一行、别名旧行被清理；`test/run-published.test.mjs` 新增 1 条：别名写法仍能匹配真实路径的已发布行。全量 1067 条通过。
+
 ## [1.14.8] - 2026-12-23
 
 插件中文名从「DTi 新闻情报站」改回「DTi 情报站」，英文名 DTi Intelligence 与包名 `@alpar/dsh-dti-intel` 不变。情报范围已不限于新闻，还包含招投标与专利。

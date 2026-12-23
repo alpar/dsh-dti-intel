@@ -76,3 +76,25 @@ test('the report kind is read from the whole filename, not just its prefix', asy
   assert.equal(reportKindOf('2026-12-tech-deepdive.md'), 'monthly')
   assert.equal(reportKindOf('2026-12-11-newspaper.md'), 'daily')
 })
+
+test('a workspace named by an alias spelling still counts its published reports', async () => {
+  // The task may carry /tmp/x while the index recorded /private/tmp/x for the
+  // same directory. A raw string compare finds nothing and restarts the edition.
+  const { realpathSync } = await import('node:fs')
+  const root = workspaceWith(['2026-12-01-newspaper.md'])
+  const real = realpathSync(root)
+  const alias = real.startsWith('/private/') ? real.slice('/private'.length) : real
+  assert.notEqual(root, real, 'this test needs a workspace whose two spellings differ')
+  bindReportIndex(async () => [
+    { file: '2026-12-01-newspaper.md', date: '2026-12-01', workspacePath: real },
+    { file: '2026-12-08-newspaper.md', date: '2026-12-08', workspacePath: real },
+  ])
+  try {
+    const rows = await publishedReports(alias)
+    assert.deepEqual(rows.map(r => r.file).sort(), ['2026-12-01-newspaper.md', '2026-12-08-newspaper.md'],
+      'the alias spelling matches the real-path rows')
+  } finally {
+    bindReportIndex(undefined)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
