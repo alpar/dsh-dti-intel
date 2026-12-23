@@ -2,12 +2,12 @@
   "meta": {
     "locale": "zh",
     "name": "简体中文",
-    "title": "DTi 新闻情报站",
+    "title": "DTi 情报站",
     "description": "通用情报站：多角色编排，产出日报与周期性研究报告。",
     "detail": "plugin-page/README.zh.md"
   },
   "card": {
-    "title": "DTi 新闻情报站",
+    "title": "DTi 情报站",
     "unavailable": "dti-config 配置命名空间不可用",
     "saving": "保存中…",
     "saved": "配置已保存",

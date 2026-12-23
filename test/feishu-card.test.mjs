@@ -88,7 +88,7 @@ test('the default note names the product as it ships today', () => {
   assert.equal(meta.note, CARD_NOTE)
   // The plugin left the digital-twin niche long ago; a card for an arbitrary
   // topic must not resurrect the pre-rename product name in its footer.
-  assert.ok(meta.note.includes('DTi 新闻情报站'), 'uses the current product name')
+  assert.ok(meta.note.includes('DTi 情报站'), 'uses the current product name')
   assert.equal(meta.note.includes('数字孪生行业情报'), false, 'no stale pre-rename name')
 })
 

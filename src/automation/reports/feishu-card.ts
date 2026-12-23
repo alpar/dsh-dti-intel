@@ -38,7 +38,7 @@ const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六']
 export const CARD_SUBTITLE_PREFIX = 'DSH 自动生成'
 
 /** The footer line every DTI card carries; names the plugin as it ships today. */
-export const CARD_NOTE = '本条由 DTi 新闻情报站自动化任务发送'
+export const CARD_NOTE = '本条由 DTi 情报站自动化任务发送'
 
 /**
  * One card line. Header text is plain_text and multi-part cards append "（i/N）",

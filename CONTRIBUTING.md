@@ -301,7 +301,7 @@ const { chromium } = require(process.env.HOME + '/.dsh/profiles/desktop/node_mod
 const b = await chromium.launch({ channel: 'chrome', headless: true });
 const p = await b.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
 await p.goto(url, { waitUntil: 'networkidle' });
-await p.getByText('DTi 新闻情报站', { exact: true }).first().click();
+await p.getByText('DTi 情报站', { exact: true }).first().click();
 await p.screenshot({ path: '.tmp/shots/page.png' });
 ~~~
 

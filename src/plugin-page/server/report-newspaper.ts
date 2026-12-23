@@ -311,6 +311,6 @@ export function renderNewspaperHtml({ title, markdown, date, issue }: NewspaperI
     + '<p class="tagline">一份只为你而存在的报纸</p>'
     + '<div class="edition">' + edition + '</div></header>'
     + '<main class="paper-columns">' + columns + '</main>'
-    + '<footer class="paper-foot">DTi 新闻情报站 · 自动生成 · 来源见各条链接</footer>'
+    + '<footer class="paper-foot">DTi 情报站 · 自动生成 · 来源见各条链接</footer>'
     + '</article></body></html>'
 }

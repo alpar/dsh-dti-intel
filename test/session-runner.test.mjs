@@ -80,7 +80,7 @@ test('runTaskInNewSession creates a workspace session and records the layered pr
     assert.equal(calls.prompt[0].sessionId, 'session-1')
     assert.ok(calls.promptSignals[0] instanceof AbortSignal, 'prompt must receive an AbortSignal as its second argument')
     assert.equal(typeof calls.promptSignals[0].throwIfAborted, 'function')
-    assert.match(calls.prompt[0].content[0].text, /【DTi 新闻情报站 · 自动任务】/)
+    assert.match(calls.prompt[0].content[0].text, /【DTi 情报站 · 自动任务】/)
     assert.match(calls.prompt[0].content[0].text, /工作区: "投研工作区"/)
     assert.match(calls.prompt[0].content[0].text, /任务指令（唯一可执行指令）:/)
     // The run row is written to the domain table, one row per runId: the live

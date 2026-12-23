@@ -1,6 +1,6 @@
 ---
 name: dti-news-protocol
-description: DTi 新闻情报站采集与验收协议：来源分工、候选字段、去重、日期窗口、来源分级。
+description: DTi 情报站采集与验收协议：来源分工、候选字段、去重、日期窗口、来源分级。
 ---
 
 # 采集与验收协议

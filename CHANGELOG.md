@@ -1,8 +1,16 @@
 # Changelog
 
-本文件记录 DTi 新闻情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
+本文件记录 DTi 情报站（DTi Intelligence）插件的可见变更。版本号遵循语义化版本。
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
+
+## [1.14.8] - 2026-12-23
+
+插件中文名从「DTi 新闻情报站」改回「DTi 情报站」，英文名 DTi Intelligence 与包名 `@alpar/dsh-dti-intel` 不变。情报范围已不限于新闻，还包含招投标与专利。
+
+**改名范围。** 插件清单 `displayName` 与 `description`、`locale/zh.json`、页面侧栏与标题、配置卡词条、任务运行抬头、飞书卡片页脚、监控与报纸报告页脚、预设人设与角色技能、文档与测试守卫全部同步；`config-ui/client.js`、`plugin-page/client.src.js`、`plugin-page/client.js` 与 `lib/` 构建产物随 `npm run build` 重新生成。CHANGELOG 里的历史条目保留当时的名称不改。
+
+**文档与材料。** README、插件详情页（中英文）、AGENTS、CONTRIBUTING、RUBRIC、工程复盘与 `dti-release-qa` 技能同步新名；README 首段与插件详情页补充「覆盖新闻、招投标与专利」的定位，插件详情页补上招投标与中标监测、专利监测模板说明；文档截图随新界面重新截取。
 
 ## [1.14.7] - 2026-12-23
 
