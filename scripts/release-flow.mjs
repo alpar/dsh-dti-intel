@@ -380,7 +380,7 @@ function commandQa() {
     '',
     '第一步必须调用 skill({ name: "dti-release-qa" })，按 Stage 0–3 全流程执行，原样返回六段报告。',
     '开始前先读：AGENTS.md、README.md、CONTRIBUTING.md 第 4/8/9/10 节、docs/release-qa.md、docs/layout.md、docs/deprecations.md；不要只 grep。',
-    '边界：不得修改业务代码/测试/版本，不得 commit/tag/push/创建 Release。',
+    '边界（只读质检，硬约束）：不得修改业务代码/测试/版本，不得 commit/tag/push。你只返回六段报告，禁止自己创建、编辑或删除 GitHub Release 页——gh release create / gh release edit / gh release delete 及任何 Release 写操作一律禁止；也不得开/合并 PR 或做其它 gh 写操作。即使结论是 PASS 也只代表可以发，Release 页只能由主会话在记录 QA 回执后创建。',
     '运行时冒烟用临时 DSH_HOME 与临时 cwd，不读写真实 ~/.dsh profile/storage；凭据只在隔离副本内只读使用，不打印 secret。',
     '隔离环境用现成脚本准备，不要手工拼装：node scripts/qa-env.mjs prepare --id <id>（固定 provider: magpie / model: auto/deepseek-v4.1-flash，只读复制凭据 0600）→ probe --id <id> 探活网关 → 启动宿主用 HOME=/tmp/dti-release-qa-<id>/home DSH_HOME=/tmp/dti-release-qa-<id>/home dsh --profile qa-web --host 127.0.0.1 --port <free> --no-open（必须同时设 HOME，只设 DSH_HOME 会读真实旧任务表并内置补跑）。不要改回 workbuddy/deepseek-v4.1-flash（不在 magpie models 清单里，会 UNKNOWN_MODEL）。',
     '临时宿主/job/端口结束时必须 kill 并清理；没有凭据或某项不可执行记 NOT RUN，不得冒充通过。',

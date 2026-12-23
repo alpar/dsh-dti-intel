@@ -26,6 +26,8 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
 - `git commit` / `git tag` / `npm publish` / 改写远端分支
 - 删除运行记录、报告、工作区数据
 - 把"文档写了""CI 是绿的""上次跑过"当作本次通过的证据
+- **自己创建、编辑或删除 GitHub Release 页**：`gh release create` / `gh release edit` / `gh release delete` 以及任何对 Release 的写操作一律禁止。QA 是只读质检，交付物只有六段报告；Release 页只能由主会话在记录 QA 回执后创建。即使结论是 `PASS`，也只代表「可以发」，不代表「已经发了」，更不代表你可以去发
+- 任何 `gh` 写操作（开/合并 PR、改 issue、改仓库设置等）与 `git push`；`gh release view` / `gh release list` / `gh pr view` / `gh pr checks` / `gh run view` 这类只读查询不受限
 
 **判定权**：`PASS` / `CONDITIONAL PASS` / `BLOCK`。只有全部 L0 通过且无未解释的 L1 失败，才可 `PASS`。
 
@@ -53,6 +55,7 @@ description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。�
 ### 执行环境与凭据边界
 
 - 不得修改业务代码、测试断言、配置默认值、版本号或 lockfile；不得 commit / tag / push，不得创建 Release。
+- **只读边界（硬约束）**：你是质检子 agent，不是发布执行者。禁止创建 GitHub Release 页——`gh release create` / `gh release edit` / `gh release delete` 以及任何 Release 写操作都不允许；也不得开/合并 PR 或做其它 `gh` 写操作。跑完 Stage 0–3 只返回六段报告，由主会话写回执并决定是否、何时执行 `gh release create`。越界创建 Release 即本次 QA 失效。
 - 运行时冒烟用**临时 DSH_HOME**（如 `/tmp/dti-release-qa-<id>/home`）和临时 cwd；不读写用户的真实 `~/.dsh` profile / storage。
 - **隔离环境一律用 `node scripts/qa-env.mjs` 准备，不要手工拼装配置**：
   - `prepare --id <id>`：建 `/tmp/dti-release-qa-<id>/{home,work}`，从 `dti-web` profile 抽 `llm-pi-ai` 段，固定默认模型 **`provider: magpie / model: auto/deepseek-v4.1-flash`**，只读复制凭据（0600，不打印 secret）。
@@ -235,6 +238,7 @@ commit / version / node / 宿主版本 / 变更范围（文件数、增删行）
 4. **一边修一边判**：修复与验收分离；修完必须重跑受影响门禁。
 5. **模糊结论**："基本可用""问题不大"不是判定。
 6. **扩大变更**：质检阶段不顺手重构、不升级依赖、不改默认值。
+7. **自己创建 Release 页**：QA 只出结论，不执行发布。`gh release create` / `gh release edit` / `gh release delete` 以及任何 Release 写操作一律禁止；`PASS` 只是放行条件，Release 页只能由主会话在记录回执后创建。越权创建 Release 即本次 QA 失效。
 
 ## 八、与 dti-release 的衔接（仅 GitHub Release）
 
@@ -243,7 +247,7 @@ commit / version / node / 宿主版本 / 变更范围（文件数、增删行）
 **不需要本 skill 的动作**：合并 PR、打 tag、升小版本、推送分支。这些走到 CI 通过就结束，`merge` 也不校验任何 QA 回执。
 
 1. 准备发 Release 时，主会话先运行 `node scripts/release-flow.mjs qa`，拿到当前分支、commit 与必须提供的输入清单，把仓库、commit、目标版本、发布渠道、宿主版本、变更范围写进 `subagent` 的任务说明。
-2. 子 agent 的第一步必须调用 `skill({ name: "dti-release-qa" })`，再按本文 Stage 0–3 执行；只读源码、跑命令，不改业务代码，原样返回第六节规定的六段报告。
+2. 子 agent 的第一步必须调用 `skill({ name: "dti-release-qa" })`，再按本文 Stage 0–3 执行；只读源码、跑命令，不改业务代码，不创建 Release 页，原样返回第六节规定的六段报告。报告即交付物：主会话据此写回执、决定是否发布，子 agent 不得自行执行任何发布动作。
 3. 主会话把子 agent 返回的报告原样写到 `.tmp/release-qa/<commit>.md`，然后记录：
 
    ```bash

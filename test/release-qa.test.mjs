@@ -179,3 +179,18 @@ test('qa-record writes a receipt for HEAD and refuses stale or blocked reports',
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the QA skill and delegation prompts forbid the reviewer from creating the Release page itself', async () => {
+  const qaSkill = await readFile(QA_SKILL, 'utf8')
+  for (const token of ['gh release create', 'gh release edit', 'gh release delete', '只读质检', '六段报告', '主会话在记录 QA 回执后创建']) {
+    assert.ok(qaSkill.includes(token), 'dti-release-qa skill must state the read-only boundary: missing ' + token)
+  }
+  // The main session copies the delegation prompt from the docs / the `qa` output;
+  // if the boundary is only in the skill, a copy-pasted prompt can still omit it.
+  const docs = await readFile(join(ROOT, 'docs', 'release-qa.md'), 'utf8')
+  assert.ok(docs.includes('只读质检，硬约束'), 'docs/release-qa.md prompt must carry the read-only boundary')
+  assert.ok(docs.includes('gh release create'), 'docs/release-qa.md prompt must name the forbidden command')
+  const output = execFileSync(process.execPath, [SCRIPT, 'qa'], { cwd: ROOT, encoding: 'utf8' })
+  assert.ok(output.includes('只读质检，硬约束'), 'release-flow qa prompt must carry the read-only boundary')
+  assert.ok(output.includes('gh release create'), 'release-flow qa prompt must name the forbidden command')
+})
