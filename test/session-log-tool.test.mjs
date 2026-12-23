@@ -6,13 +6,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { decodeFrames, extractFacts, parseEvents, resolveLogPath } from '../scripts/session-log.mjs'
 
+// The real host shape (verified against a live session log): there is no
+// `model/selection` unless the user overrode the model; the model lives on the
+// request events and on each assistant message's `source`. Tool results carry
+// the flag under `data.message.isError` and link back by `toolCallId`.
 const EVENTS = [
   { type: 'session', version: 4, id: 'session-abc', cwd: '/w/one', agentPreset: 'dsh-dti-intel' },
-  { type: 'model/selection', data: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash', reasoningEffort: 'high' } },
+  { type: 'request/header', data: { header: { config: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash' } } } },
+  { type: 'request/context', data: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash', contextWindow: 1000000 } },
   { type: 'user/message', data: { content: [{ type: 'text', text: '只回复 pong' }] } },
-  { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'reasoning', text: 'think' }, { type: 'text', text: 'pong' }] } } },
-  { type: 'tool/call', data: { name: 'bash' } },
-  { type: 'tool/result', data: { name: 'bash', isError: true, error: 'boom' } },
+  { type: 'assistant/message', data: { message: { role: 'assistant', source: { kind: 'model', provider: 'magpie', model: 'auto/deepseek-v4.1-flash' }, content: [{ type: 'reasoning', text: 'think' }, { type: 'text', text: 'pong' }] } } },
+  { type: 'tool/call', data: { callId: 'call-1', name: 'bash' } },
+  { type: 'tool/result', data: { message: { role: 'tool', isError: true, toolCallId: 'call-1', content: [{ type: 'text', text: 'boom' }] } } },
   { type: 'turn/end', data: { reason: { kind: 'completed' } } },
 ]
 
@@ -64,7 +69,7 @@ test('decodeFrames decodes every frame, not only the first', async () => {
     const { events } = parseEvents(text)
     assert.equal(events.length, 2, 'all frames are present, not just the first')
     assert.equal(events[0].type, 'session')
-    assert.equal(events[1].type, 'model/selection')
+    assert.equal(events[1].type, 'request/header')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -108,4 +113,44 @@ test('the CLI reads a session log by id and prints the extracted facts as JSON',
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('the model comes from request/assistant events when no model/selection exists', () => {
+  // A real preset session logs no `model/selection`; the previous extractor
+  // only read that event and reported `model: none` on every live log.
+  const facts = extractFacts([
+    { type: 'request/context', data: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash' } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', source: { kind: 'model', provider: 'magpie', model: 'auto/deepseek-v4.1-flash' }, content: [{ type: 'text', text: 'pong' }] } } },
+  ])
+  assert.equal(facts.model.provider, 'magpie')
+  assert.equal(facts.model.model, 'auto/deepseek-v4.1-flash')
+  assert.ok(facts.models.some(model => model.from === 'assistant/message.source'))
+})
+
+test('an explicit model/selection still overrides the request-derived model', () => {
+  const facts = extractFacts([
+    { type: 'request/context', data: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash' } },
+    { type: 'model/selection', data: { provider: 'other', model: 'chosen-model' } },
+  ])
+  assert.equal(facts.model.model, 'chosen-model')
+})
+
+test('a failed tool result is read from data.message.isError and linked to its call name', () => {
+  const facts = extractFacts([
+    { type: 'tool/call', data: { callId: 'call-9', name: 'bash', arguments: '{}' } },
+    { type: 'tool/result', data: { message: { role: 'tool', isError: true, toolCallId: 'call-9', content: [{ type: 'text', text: 'exit code 1' }] } } },
+  ])
+  assert.equal(facts.toolCalls, 1)
+  assert.equal(facts.toolErrors.length, 1)
+  assert.equal(facts.toolErrors[0].name, 'bash')
+  assert.ok(facts.toolErrors[0].error.includes('exit code 1'))
+})
+
+test('a successful tool result is not counted as an error', () => {
+  const facts = extractFacts([
+    { type: 'tool/call', data: { callId: 'call-1', name: 'dti_template_list' } },
+    { type: 'tool/result', data: { message: { role: 'tool', isError: false, toolCallId: 'call-1', content: [{ type: 'text', text: 'ok' }] } } },
+  ])
+  assert.equal(facts.toolCalls, 1)
+  assert.equal(facts.toolErrors.length, 0)
 })

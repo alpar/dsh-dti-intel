@@ -14,6 +14,10 @@
 
 **文档与测试。** `dti-release-qa` 技能与 `docs/release-qa.md` 的踩坑提示改为直接用这条命令，不再教手写多帧解压。新增 `test/session-log-tool.test.mjs` 5 条：字段提取、坏尾行不吞前文、双帧解压、三种路径解析、CLI 按 session id 读 JSON。
 
+**首轮 QA 后的修正。** 真实宿主日志上没有 `model/selection` 事件（只有显式覆盖模型时才记），模型信息在 `request/header.header.config`、`request/context` 与 `assistant/message.data.message.source`；原工具只认 `model/selection`，真实日志会读到 `model: none`。现按 `request/header` → `request/context` → `assistant/message.source` 回退提取，显式 `model/selection` 仍优先。`tool/result` 的 `isError` 真实位置在 `data.message.isError`，原工具读顶层会漏计错误；现读 `data.message.isError`，并按 `toolCallId` 关联 `tool/call` 的名字，旧结构仍兼容。测试事件改用真实宿主结构，并新增「无 `model/selection` 仍能取到模型」「显式选择覆盖」「真实结构工具错误计数」「成功结果不算错误」4 条。同时修正 `docs/release-qa.md` 常见失败清单漏掉的 `--silent`，并把 1.14.9 的测试条数描述改为不带具体数字。
+
+**监控报告补测与技能修正。** 首轮 QA 只测了报纸与画报两套版式，漏掉第三套 `monitor`（招投标与中标 / 专利）；`dti-release-qa` 技能与 `docs/report-format-and-error-pipeline.md` 的「两套」表述已改为三套并列出 `renderMonitorHtml()`，Stage 3 与 C2 检查矩阵要求三套都覆盖，另加守卫测试锁定。
+
 ## [1.14.9] - 2026-12-23
 
 修掉 1.14.8 Release QA 报告里的两条非阻断观察项，并把该轮 QA 的运行过程备注沉淀进 QA 技能。
@@ -24,7 +28,7 @@
 
 **QA 技能补运行踩坑。** `dti-release-qa` 技能修正迁移描述（全新安装首启跑三个 no-op 迁移并写水位、二启跳过），并补入本轮实测：多帧 zstd 会话日志需按 magic 逐帧解压、隔离宿主 `/workspaces` 为空需先 `cd` 到 `facts.work`、预览说明弹窗与 `inert` 侧栏入口的 Playwright 点法、`no-such-preset-qa` 构造失败链路、停用验证被审查拒绝时改用行为级脚本。`docs/release-qa.md` 的委派模板与常见失败清单同步。
 
-**测试。** `test/report-index-sync.test.mjs` 新增 2 条：同一工作区两种写法索引只留一行、别名旧行被清理；`test/run-published.test.mjs` 新增 1 条：别名写法仍能匹配真实路径的已发布行。全量 1067 条通过。
+**测试。** `test/report-index-sync.test.mjs` 新增 2 条：同一工作区两种写法索引只留一行、别名旧行被清理；`test/run-published.test.mjs` 新增 1 条：别名写法仍能匹配真实路径的已发布行。
 
 ## [1.14.8] - 2026-12-23
 
