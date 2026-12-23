@@ -11,7 +11,7 @@
         feishuHomeChatId: ''
 
 # ── Daily-report page (host plane) ────────────────────────────────────────────
-# Adds the "DTi 新闻情报站" sidebar row plus its main panel.
+# Adds the "DTi 情报站" sidebar row plus its main panel.
 #
 # Host plane, not a preset row: client bundles are injected at index.html render
 # time, so a bundle mounted on a preset row never reaches an already-open page.

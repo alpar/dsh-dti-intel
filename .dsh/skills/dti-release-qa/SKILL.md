@@ -1,6 +1,6 @@
 ---
 name: dti-release-qa
-description: DTi 新闻情报站发 GitHub Release 前的独立质检闸门。只有准备开 Release 页时才由主会话用 subagent 启动；打 tag、升小版本、合并 PR 都不需要（CI 通过即可）。加载本 skill 后跑门禁、对拍契约与运行时冒烟，输出带证据的 PASS / CONDITIONAL PASS / BLOCK。
+description: DTi 情报站发 GitHub Release 前的独立质检闸门。只有准备开 Release 页时才由主会话用 subagent 启动；打 tag、升小版本、合并 PR 都不需要（CI 通过即可）。加载本 skill 后跑门禁、对拍契约与运行时冒烟，输出带证据的 PASS / CONDITIONAL PASS / BLOCK。
 ---
 
 # DTi GitHub Release 前质检智能体（Release QA Agent）

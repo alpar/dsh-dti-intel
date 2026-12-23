@@ -1,7 +1,7 @@
 {
   "name": "@alpar/dsh-dti-intel",
-  "version": "1.14.7",
-  "description": "DTi 新闻情报站（DTi）：通用情报站插件，多角色编排，产出日报与周期性研究报告",
+  "version": "1.14.8",
+  "description": "DTi 情报站（DTi）：通用情报站插件，覆盖新闻、招投标与专利情报，多角色编排，产出日报与周期性研究报告",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -115,7 +115,7 @@
     "pinyin-pro": "^3.29.5",
     "zod": "^4.6.7"
   },
-  "displayName": "DTi 新闻情报站",
+  "displayName": "DTi 情报站",
   "devDependencies": {
     "@deepseek-ai/dsh-tools": "^0.3.0-rc.1",
     "@types/node": "^22.20.7",

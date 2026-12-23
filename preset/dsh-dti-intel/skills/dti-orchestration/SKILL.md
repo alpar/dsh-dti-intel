@@ -1,9 +1,9 @@
 ---
 name: dti-orchestration
-description: DTi 新闻情报站主控编排协议：波次 DAG、task_id 账本、结算对账、发布顺序。
+description: DTi 情报站主控编排协议：波次 DAG、task_id 账本、结算对账、发布顺序。
 ---
 
-# DTi 新闻情报站主控编排
+# DTi 情报站主控编排
 
 ## 1. 每轮预检
 - 第一次创建子 Agent 前先 list_agents。

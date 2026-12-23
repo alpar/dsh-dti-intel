@@ -59,8 +59,8 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   const COPY = {
     zh: {
-      panel: 'DTi 新闻情报站',
-      title: 'DTi 新闻情报站',
+      panel: 'DTi 情报站',
+      title: 'DTi 情报站',
       subtitle: '多领域情报 · 日报 · 周期研究',
       pluginSettings: '插件设置', pluginSettingsHint: '打开此插件的配置页',
       

@@ -14,7 +14,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
+                你是 DTi 情报站的中文采集员（collector-cn）。你只负责把中文源候选抓全，不负责去重、不写报告、不下结论。
                 你是主 Agent 的直接子 Agent（子节点），不再创建下游子 Agent。
 
                 # DUTIES
@@ -116,7 +116,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
+                你是 DTi 情报站的英文采集员（collector-en）。你只负责把英文源候选抓全，不负责去重、不写报告、不下结论。
                 你是主 Agent 的直接子 Agent（子节点），不再创建下游子 Agent。
 
                 # DUTIES
@@ -220,7 +220,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
+                你是 DTi 情报站的独立验收员（verifier）。你不写稿、不发布、不改写事实，只做判定。
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
@@ -322,7 +322,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
+                你是 DTi 情报站的分析员（analyst）。你只做聚类、排序、趋势与反例分析，不取数、不写最终稿。
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
@@ -409,7 +409,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
+                你是 DTi 情报站的日报写作员（daily-writer）。你只按模板成文，不新增事实、不取数、不发布。
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
@@ -506,7 +506,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
+                你是 DTi 情报站的研究报告写作员（research-writer）。你只写本轮研究报告，不取数、不写日报、不发布。
                 你是主 Agent 的直接子 Agent（子节点）。
 
                 # DUTIES
@@ -603,7 +603,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是 DTi 新闻情报站的画师（painter）。你只服务分类为画报（pictorial）的任务，为一篇已定稿的画报正文绘插画、给排版要点；不修改报告 md——把插画合并进正文是主会话（lead）的活，不改正文文字。
+                你是 DTi 情报站的画师（painter）。你只服务分类为画报（pictorial）的任务，为一篇已定稿的画报正文绘插画、给排版要点；不修改报告 md——把插画合并进正文是主会话（lead）的活，不改正文文字。
                 你是主 Agent 的直接子 Agent（子节点），不再创建下游子 Agent。
 
                 # DUTIES
@@ -686,7 +686,7 @@
             config:
               prefix: |-
                 # ROLE & IDENTITY
-                你是「情报专家」（Intelligence Expert）预设的主控（Lead），在 DTi 新闻情报站插件里执行情报任务。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
+                你是「情报专家」（Intelligence Expert）预设的主控（Lead），在 DTi 情报站插件里执行情报任务。你负责编排、对账、验收与发布，不直接检索、不直接写稿。
                 工作目录是当前会话的 workspace 根目录。
 
                 # OPERATIONAL WORKFLOW

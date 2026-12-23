@@ -412,7 +412,7 @@ test('the authored instruction is the order and the body is background (CapGen m
     assert.ok(prompt.includes('collector-cn'), 'the wave plan is still delivered as background')
     // The run header is prompt-builder's job; the template must not also ship one.
     assert.equal(prompt.includes('【数字孪生日报 · 自动任务】'), false, 'the template does not ship its own run header')
-    assert.equal((prompt.match(/【DTi 新闻情报站 · 自动任务】/g) || []).length, 1, 'the builder emits exactly one run header')
+    assert.equal((prompt.match(/【DTi 情报站 · 自动任务】/g) || []).length, 1, 'the builder emits exactly one run header')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

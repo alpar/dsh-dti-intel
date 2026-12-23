@@ -1,6 +1,6 @@
 # AGENTS.md — 新会话先读这里
 
-本仓是 DSH 插件 `@alpar/dsh-dti-intel`（DTi 新闻情报站）：把 CapGen 的投研自动化搬成 DSH 插件，包含任务表、调度、运行记录、报告看板与飞书推送。
+本仓是 DSH 插件 `@alpar/dsh-dti-intel`（DTi 情报站）：把 CapGen 的投研自动化搬成 DSH 插件，包含任务表、调度、运行记录、报告看板与飞书推送。
 
 ## 读什么，按这个顺序
 

@@ -90,7 +90,7 @@ test('the mode list drops presets the host marked broken', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-page-modes-'))
   let handler
   const presets = [
-    { id: 'dsh-dti-intel', name: 'DTi 新闻情报站', description: 'ok' },
+    { id: 'dsh-dti-intel', name: 'DTi 情报站', description: 'ok' },
     { id: 'standard', name: '标准模式' },
     { id: 'ghost', name: '坏掉的预设', broken: 'mount failed' },
     // Subagent roles and the plugin-authoring mode must not be offered as a task mode.

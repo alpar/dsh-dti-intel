@@ -1,6 +1,6 @@
 > **Note**: DTi Intelligence (DTi) is an intelligence-curation plugin. It gives no investment advice and does not guarantee the completeness or accuracy of sources. Verify every claim against its original source.
 
-DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for multi-domain intelligence curation. After install, a new **DTi Intelligence** mode appears in new sessions.
+DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) for multi-domain intelligence curation covering news, tenders and awards, and patents. After install, a new **DTi Intelligence** mode appears in new sessions.
 
 ## First run
 
@@ -26,7 +26,7 @@ The Intelligence Expert preset never searches directly, pads counts, fabricates,
 
 ## Automation tasks
 
-Three built-in templates: daily report, weekly research, monthly deep dive. The task page is under the "DTi Intelligence" sidebar → "Tasks" tab:
+Built-in templates cover digital twin, policy, technology, and healthcare (daily, weekly, and monthly each), plus tender & award monitoring and patent monitoring. The task page is under the "DTi Intelligence" sidebar → "Tasks" tab:
 
 - **Add** a template = enable the built-in task (dormant→active, no new record).
 - **Copy as my task** = create an editable copy; change its category and instruction.
