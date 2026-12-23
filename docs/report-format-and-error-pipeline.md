@@ -140,7 +140,7 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 
 ## 三、HTML 渲染
 
-`renderReportHtml()` 是唯一入口，按报告分类在两套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`layout` 参数仍被接受以兼容旧调用方，但不再改变输出。旧单栏阅读视图与 `markdownToHtml()` 已删除，不再有第三套渲染路径。
+`renderReportHtml()` 是唯一入口，按报告分类在三套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），`category === 'monitor'` 走 `report-monitor.ts` 的 `renderMonitorHtml()`（监控报告：招投标与中标 / 专利），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`layout` 参数仍被接受以兼容旧调用方，但不再改变输出。旧单栏阅读视图与 `markdownToHtml()` 已删除，不再有第四套渲染路径。
 
 版式规则：
 

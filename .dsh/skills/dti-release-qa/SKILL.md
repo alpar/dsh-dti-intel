@@ -125,8 +125,9 @@ npm pack --dry-run --json
 - 改动 `lead.prefixes` 后验证 `lead.lineRe` 仍匹配全部前缀
 
 **2.2 渲染安全（L1）**
-- 生产路径只有 newspaper 与 pictorial 两套；legacy 已退役，不得新增调用
-- 两套生产渲染器各构造一次 `[x](javascript:alert(1))`，确认输出不含可执行 scheme
+- 生产路径有三套：`newspaper`（报纸，其余报告默认）、`pictorial`（画报）、`monitor`（监控报告，招投标与中标 / 专利）；legacy 已退役，不得新增调用
+- 三套生产渲染器各构造一次 `[x](javascript:alert(1))`，确认输出不含可执行 scheme
+- 监控报告是独立第三套（`report-monitor.ts` 的 `renderMonitorHtml()`），不得当作 newspaper 的变体跳过；要覆盖招投标与专利两个视图
 - legacy 删除前，其链接风险只记录、不阻断发布
 - `escapeHtml` 覆盖标题、正文、来源链接、图注
 
@@ -157,7 +158,7 @@ npm pack --dry-run --json
 1. 插件加载无未捕获异常；名册只显示主预设，7 个子角色不出现在新建会话列表
 2. `/dti-page` 三页可打开：看板、任务、运行
 3. 新建任务 → 启用 → 手动运行 → 产生 run 记录 → 终态落盘
-4. 报告渲染两套生产版式可打开，链接可点击且协议合法
+4. 报告渲染三套生产版式可打开，链接可点击且协议合法：报纸（`newspaper`）、画报（`pictorial`）、监控报告（`monitor`，招投标与中标监测 + 专利监测两个视图）。三套都要覆盖，不能只测画报与报纸
 5. 触发一次超时或失败，确认终态与通知路径正常
 6. 卸载插件后钩子与定时器被清理（无残留 tick、无残留写入）
 7. **收尾复查工作区**：`git status --porcelain` 必须为空、`HEAD` 与版本未变。冒烟若产出了 `reports/`、`runs/` 之类的文件，删除后重新复查；带着脏工作区交报告，等于让主会话分不清是你的产物还是别人的改动。
@@ -193,7 +194,7 @@ npm pack --dry-run --json
 | G7 | 产物已提交 | `git diff --exit-code -- lib templates plugin-page/client.js plugin-page/client.src.js config-ui/client.js` | L0 |
 | G8 | 版本一致 | package.json / CHANGELOG / README | L1 |
 | C1 | 契约三处同构 | TS / JSON / Python fallback 字段比对 | L1 |
-| C2 | 链接协议 | 两套生产渲染器注入 `javascript:` / `data:` | L1 |
+| C2 | 链接协议 | 三套生产渲染器注入 `javascript:` / `data:`；含 monitor 的招投标/专利两视图 | L1 |
 | C3 | 鉴权 fail-closed | 无凭据请求 `/dti-page` | L1 |
 | C4 | 存储降级 | 无 `storageDomain` 启动 | L1 |
 | A1 | 零 `any` | 架构测试 | L2 |

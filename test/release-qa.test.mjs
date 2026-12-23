@@ -194,3 +194,17 @@ test('the QA skill and delegation prompts forbid the reviewer from creating the 
   assert.ok(output.includes('只读质检，硬约束'), 'release-flow qa prompt must carry the read-only boundary')
   assert.ok(output.includes('gh release create'), 'release-flow qa prompt must name the forbidden command')
 })
+
+test('the QA skill requires all three production report layouts, monitor included', async () => {
+  const qaSkill = await readFile(QA_SKILL, 'utf8')
+  // Three production renderers: newspaper (default), pictorial, monitor. QA once
+  // tested only pictorial + newspaper and missed the monitor template.
+  for (const token of ['monitor', 'renderMonitorHtml', '招投标', '专利', '三套']) {
+    assert.ok(qaSkill.includes(token), 'QA skill must cover the monitor layout: missing ' + token)
+  }
+  assert.equal(/生产路径只有 newspaper 与 pictorial 两套/.test(qaSkill), false, 'stale two-layout wording must go')
+  assert.equal(/两套生产渲染器/.test(qaSkill), false, 'stale two-renderer wording must go')
+  const pipeline = await readFile(join(ROOT, 'docs', 'report-format-and-error-pipeline.md'), 'utf8')
+  assert.ok(pipeline.includes("category === 'monitor'") && pipeline.includes('renderMonitorHtml'),
+    'the report pipeline doc must list the monitor renderer')
+})

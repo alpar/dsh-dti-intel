@@ -108,7 +108,8 @@ export function extractFacts(events, { full = false } = {}) {
   const models = []
   const ends = []
   const texts = []
-  const toolCalls = []
+  const toolCallNames = new Map()
+  let toolCalls = 0
   const toolErrors = []
   let userMessages = 0
   let assistantMessages = 0
@@ -118,34 +119,73 @@ export function extractFacts(events, { full = false } = {}) {
     switch (event.type) {
       // The session header carries id/cwd/preset at the top level, not in data.
       case 'session': session = { id: event.id, createdAt: event.createdAt, cwd: event.cwd, agentPreset: event.agentPreset }; break
-      case 'model/selection': models.push({ provider: data.provider, model: data.model, reasoningEffort: data.reasoningEffort }); break
+      // A real log has no `model/selection` unless the user overrode the model.
+      // The model actually used sits in the request events and on each assistant
+      // message's `source`; prefer an explicit selection when one exists.
+      case 'model/selection':
+        models.push({ provider: data.provider, model: data.model, reasoningEffort: data.reasoningEffort, from: 'model/selection' })
+        break
+      case 'request/header': {
+        const config = data.header && typeof data.header === 'object' ? data.header.config : undefined
+        if (config && typeof config === 'object' && (config.provider || config.model)) {
+          models.push({ provider: config.provider, model: config.model, from: 'request/header' })
+        }
+        break
+      }
+      case 'request/context': {
+        if (data.provider || data.model) {
+          models.push({ provider: data.provider, model: data.model, from: 'request/context' })
+        }
+        break
+      }
       case 'turn/end': ends.push(data.reason && typeof data.reason === 'object' ? data.reason : { kind: data.reason }); break
       case 'user/message': userMessages += 1; break
       case 'assistant/message': {
         assistantMessages += 1
         const message = data.message && typeof data.message === 'object' ? data.message : {}
+        const source = message.source && typeof message.source === 'object' ? message.source : undefined
+        if (source && source.kind === 'model' && (source.provider || source.model)) {
+          models.push({ provider: source.provider, model: source.model, from: 'assistant/message.source' })
+        }
         for (const part of contentParts(message.content)) {
           if (part.type === 'text' && typeof part.text === 'string' && part.text.trim().length > 0) texts.push(part.text)
         }
         break
       }
-      case 'tool/call': toolCalls.push(data.name || data.tool || ''); break
+      case 'tool/call': {
+        toolCalls += 1
+        if (typeof data.callId === 'string') toolCallNames.set(data.callId, data.name || data.tool || '')
+        break
+      }
       case 'tool/result': {
-        if (data.isError === true) toolErrors.push({ name: data.name || data.tool || '', error: String(data.error || data.message || '').slice(0, 200) })
+        // Real logs put the flag and the text on `data.message`; older/synthetic
+        // shapes put them at the top of `data`. Accept both.
+        const message = data.message && typeof data.message === 'object' ? data.message : {}
+        const isError = data.isError === true || message.isError === true
+        if (!isError) break
+        const callId = message.toolCallId || data.callId
+        const name = data.name || data.tool || toolCallNames.get(callId) || ''
+        const content = contentParts(message.content).map(part => String(part.text || '')).join('')
+        const error = String(data.error || message.error || content || data.message || '').slice(0, 200)
+        toolErrors.push({ name, error })
         break
       }
       default: break
     }
   }
+  // The last model fact wins; an explicit `model/selection` overrides the
+  // request-derived ones because it is the one the user asked for.
+  const explicit = models.filter(model => model.from === 'model/selection')
+  const chosen = explicit.length > 0 ? explicit[explicit.length - 1] : models.length > 0 ? models[models.length - 1] : undefined
   return {
     session,
-    model: models.length > 0 ? models[models.length - 1] : undefined,
+    model: chosen,
     models,
     turnEnds: ends,
     lastTurnEnd: ends.length > 0 ? ends[ends.length - 1] : undefined,
     assistantMessages,
     userMessages,
-    toolCalls: toolCalls.length,
+    toolCalls,
     toolErrors,
     lastAssistantText: texts.length > 0 ? texts[texts.length - 1] : undefined,
     assistantTexts: full ? texts : undefined,
