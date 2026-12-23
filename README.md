@@ -207,7 +207,7 @@ npm run check:pack     # 发布包完整性
 
 ## 版本
 
-当前 v1.14.10。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+当前 v1.14.11。变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 仓库
 
