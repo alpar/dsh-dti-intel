@@ -66,7 +66,11 @@ commit：<full-sha>（目标 tag：<vX.Y.Z>；上一 tag：<vX.Y-1.Z>）
 - **把旧 tag 当变更范围**：若 `HEAD == 目标 tag`，应取“上一 tag..HEAD”，不要写 空范围。
 - **拿无 Cookie 的 curl 调 `/dti-page/*` 读到 401 就判插件故障**：`/dti-page/*` 由宿主 connection plane 鉴权；先按上面用 `?token=` URL 换 `dsh-auth-*` Cookie（见 `docs/engineering-lessons-2026-12-19.md`）。C3 的「无凭据必须被拒」看到 401 是预期。
 - **停用验证去改隔离 profile 的 bundles 被审查拒绝**：不要绕过。改用 `/tmp` 独立脚本调用真实 `createScheduler` + `createBundleEnabledProbe` 做行为级验证（启用 tick `skipped:false`；移除后 `skipped:true, reason:"disabled"`，定时器不再新增 tick），并在报告注明这是行为级证据而非端到端卸载。
-- **会话日志只解出第一帧**：`session.v4.jsonl.zstd` 是追加式多帧 zstd，`zlib.zstdDecompressSync` 只解第一帧；用 `npm run --silent session:log -- <文件|会话目录|session-id> [--json] [--full]` 一条命令解全部帧并输出模型/终态/回复（`--silent` 别漏，否则 npm 横幅会破坏 JSON 管道），不要自己手写逐帧解压。
+- **会话日志只解出第一帧**：`session.v4.jsonl.zstd` 是追加式多帧 zstd，`zlib.zstdDecompressSync` 只解第一帧；用 `npm run --silent session:log -- <文件|会话目录|session-id> [--json] [--full]` 一条命令解全部帧并输出模型/终态/回复（`--silent` 别漏，否则 npm 横幅会破坏 JSON 管道；纯 `.jsonl` fixture 可直接读，非 zstd 非 JSONL 会 exit 1），不要自己手写逐帧解压。
+- **把 `session-log.toolErrors:0` 当成工具无失败**：`session-log` 只计 `isError:true`；本机 bash 退出码 1 常是 `isError:false` + 正文 `[exit code: 1]`，由运行管线按文本特征记 `COMMAND_FAILED`，所以 run `errorCount:1` 而 `toolErrors:0` 并不矛盾。验工具错误提取要用 `isError:true` 的真实结构 fixture。
+- **只 kill 隔离宿主父进程就换端口重跑**：子进程可能还活着并占着端口。收尾用 `lsof -ti tcp:<port>` 找到占用进程一并 kill，确认端口无 LISTEN。
+- **报告详情回列表与文案定位踩坑**：详情页回列表要点「返回列表」，点顶部「看板」标签无效；`getByText('招投标与中标监测')` 会匹配卡片摘要，定位标题/按钮要加 `exact:true` 或限定容器。
+- **行为级停用脚本选项名写错**：`createScheduler` 停用探针是 `shouldStop`（`true` 表示停止），不是 `isBundleEnabled`；`isDue` 还需任务有 `createdAt` 并提供 `lastFiredAt` 参照。
 - **把隔离宿主的默认工作区缺失当缺陷**：`/workspaces` 为空、页面路由没有创建工作区接口，`task/create` 传路径在注册表为空时回退到宿主 cwd；起宿主前 `cd` 到 `<facts.work>` 即可，别记成 bug。
 
 ## 判定
