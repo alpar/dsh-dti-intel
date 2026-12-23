@@ -1,0 +1,111 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { decodeFrames, extractFacts, parseEvents, resolveLogPath } from '../scripts/session-log.mjs'
+
+const EVENTS = [
+  { type: 'session', version: 4, id: 'session-abc', cwd: '/w/one', agentPreset: 'dsh-dti-intel' },
+  { type: 'model/selection', data: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash', reasoningEffort: 'high' } },
+  { type: 'user/message', data: { content: [{ type: 'text', text: '只回复 pong' }] } },
+  { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'reasoning', text: 'think' }, { type: 'text', text: 'pong' }] } } },
+  { type: 'tool/call', data: { name: 'bash' } },
+  { type: 'tool/result', data: { name: 'bash', isError: true, error: 'boom' } },
+  { type: 'turn/end', data: { reason: { kind: 'completed' } } },
+]
+
+function jsonl(events) {
+  return events.map(event => JSON.stringify(event)).join('\n') + '\n'
+}
+
+test('extractFacts pulls the model, reply and terminal state out of a session log', () => {
+  const { events, bad } = parseEvents(jsonl(EVENTS))
+  assert.equal(bad, 0)
+  const facts = extractFacts(events)
+  assert.equal(facts.session.id, 'session-abc')
+  assert.equal(facts.model.provider, 'magpie')
+  assert.equal(facts.model.model, 'auto/deepseek-v4.1-flash')
+  assert.equal(facts.lastAssistantText, 'pong')
+  assert.deepEqual(facts.lastTurnEnd, { kind: 'completed' })
+  assert.equal(facts.assistantMessages, 1)
+  assert.equal(facts.userMessages, 1)
+  assert.equal(facts.toolCalls, 1)
+  assert.equal(facts.toolErrors.length, 1)
+})
+
+test('a torn tail line does not hide the events before it', () => {
+  const { events, bad } = parseEvents(jsonl(EVENTS) + '{"type":"assistant/message","data":')
+  assert.equal(bad, 1)
+  assert.equal(extractFacts(events).lastAssistantText, 'pong')
+})
+
+test('decodeFrames decodes every frame, not only the first', async () => {
+  const probe = spawnSync('zstd', ['--version'], { encoding: 'utf8' })
+  if (probe.status !== 0) return
+  if (typeof (await import('node:zlib')).zstdDecompressSync !== 'function') return
+  const dir = mkdtempSync(join(tmpdir(), 'dti-frames-'))
+  try {
+    // Two frames concatenated, the shape a host log grows into.
+    const files = []
+    for (let index = 0; index < 2; index += 1) {
+      const plain = join(dir, `part-${index}.jsonl`)
+      writeFileSync(plain, JSON.stringify(EVENTS[index]) + '\n')
+      const packed = join(dir, `part-${index}.zstd`)
+      const out = spawnSync('zstd', ['-q', '-f', plain, '-o', packed], { encoding: 'utf8' })
+      assert.equal(out.status, 0)
+      files.push(packed)
+    }
+    const buf = Buffer.concat(files.map(file => readFileSync(file)))
+    const { text, frames, failed } = decodeFrames(buf)
+    assert.equal(failed, 0)
+    assert.ok(frames >= 2, 'both frames were walked')
+    const { events } = parseEvents(text)
+    assert.equal(events.length, 2, 'all frames are present, not just the first')
+    assert.equal(events[0].type, 'session')
+    assert.equal(events[1].type, 'model/selection')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('resolveLogPath accepts a file, a session directory and a session id', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-sessions-'))
+  try {
+    const target = join(root, 'project-a', 'session-x')
+    mkdirSync(target, { recursive: true })
+    const file = join(target, 'session.v4.jsonl.zstd')
+    writeFileSync(file, '')
+    assert.equal(resolveLogPath(file, root), file, 'a direct file path')
+    assert.equal(resolveLogPath(target, root), file, 'a session directory')
+    assert.equal(resolveLogPath('session-x', root), file, 'a session id under the root')
+    assert.equal(resolveLogPath('missing', root), undefined)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the CLI reads a session log by id and prints the extracted facts as JSON', () => {
+  const probe = spawnSync('zstd', ['--version'], { encoding: 'utf8' })
+  if (probe.status !== 0) return
+  const root = mkdtempSync(join(tmpdir(), 'dti-cli-sessions-'))
+  try {
+    const target = join(root, 'project-a', 'session-cli')
+    mkdirSync(target, { recursive: true })
+    const plain = join(root, 'plain.jsonl')
+    writeFileSync(plain, jsonl(EVENTS))
+    const packed = spawnSync('zstd', ['-q', '-f', plain, '-o', join(target, 'session.v4.jsonl.zstd')], { encoding: 'utf8' })
+    assert.equal(packed.status, 0)
+    const out = spawnSync(process.execPath, ['scripts/session-log.mjs', 'session-cli', '--root', root, '--json'], {
+      cwd: join(import.meta.dirname, '..'), encoding: 'utf8',
+    })
+    assert.equal(out.status, 0, out.stderr)
+    const facts = JSON.parse(out.stdout)
+    assert.equal(facts.model.model, 'auto/deepseek-v4.1-flash')
+    assert.equal(facts.lastAssistantText, 'pong')
+    assert.equal(facts.events, EVENTS.length)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
