@@ -72,7 +72,7 @@ description: DTi 情报站发 GitHub Release 前的独立质检闸门。只有�
 - 本机无 Node 20 时可引用同 commit 的 GitHub CI node20 job 结果，并注明这是 CI 证据而非本地执行。
 - **先确认隔离工作区可用，再谈 UI 冒烟**。`prepare` 会把 HOME 钉到隔离目录，宿主默认工作区因此落在 `<facts.workspace>`，全新隔离 home 里它尚未注册。UI 上的表现是页面停在「选择一个工作区开始」，新建会话的输入框是 `inert`，点侧栏进去也发不了指令——这不是插件缺陷，不要记成 bug。冒烟前先读 `qa-env.json` 的 `facts.workspace` / `facts.work`，通过页面接口建一个工作区指向它，或直接走页面接口跑任务。**「添加工作区」按钮走的是 `webkitdirectory` 原生目录选择，Playwright 报 `File input does not support directories`，这条路在当前工具链下走不通**，不要在这上面耗时间。
 - **隔离宿主的 cwd 不是保险箱**。宿主若不指定 workspace，报告会落到**启动进程的 cwd** 下的 `reports/`；从仓库根起宿主就等于往仓库里写产物。起宿主前 `cd` 到 `<facts.work>`，或建任务时显式带 workspace。隔离 qa-web 的 `/workspaces` 为空、页面路由也没有创建工作区的接口，`task/create` 传 `workspace` 路径在注册表为空时会回退到宿主 cwd——所以起宿主前必须先 `cd` 到 `<facts.work>`。收尾必须 `git status --porcelain` 复查一次，见 Stage 3 第 7 步。
-- **会话日志是多帧 zstd，要逐帧解**。Node 22 的 `zlib.zstdDecompressSync` 对 `session.v4.jsonl.zstd` 只解第一帧（约 225B）；文件实际有 4 帧，需按帧 magic `28 B5 2F FD` 切分逐帧解压，才能拿到完整 18 行事件（含 `provider`/`model` 与回复内容）。
+- **会话日志直接交给现成工具，不要手写多帧解压**。`session.v4.jsonl.zstd` 是追加式多帧 zstd，Node 22 的 `zstdDecompressSync` 只解第一帧（约 212B）；真实样本有 179 帧、1.6MB。用仓库自带 `npm run session:log -- <文件|会话目录|session-id> [--json] [--full] [--events]`（`scripts/session-log.mjs`）：优先 `zstd -dc` 解全部帧，无 CLI 时按 magic `28 B5 2F FD` 逐帧回退；一条命令直接给出 `model`（`provider`/`model`）、`lastTurnEnd`、`lastAssistantText`、tool 计数与错误。默认按 `$DSH_HOME/sessions` 或 `~/.dsh/sessions` 找 session id。
 - **失败链路最确定的构造**：用 `mode:"no-such-preset-qa"` 建任务并运行，9ms 即 `failed`、`errorCount=1`、`errors[0].code=agent-preset/not-found`，`/dti-page/notices` 出现 `level:error, kind:failed` 通知。任务默认每天 09:00，创建后首个 tick 会被调度器补跑一次（「定时触发」run），这是既有 `isDue` catch-up 语义，不是缺陷。
 - **辅助脚本别截断响应**。`/runs`、`/run/detail` 这类 JSON 截到 4000 字符会解析失败，加 `QA_FULL=1` 输出完整响应。
 

@@ -4,6 +4,16 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.14.10] - 2026-12-23
+
+新增 `scripts/session-log.mjs`（`npm run session:log`）：一条命令解压 DSH 会话日志并取出 QA 所需资料。
+
+**为什么要它。** `session.v4.jsonl.zstd` 是追加式多帧 zstd，Node 22 的 `zstdDecompressSync` 与流式 API 都只解第一帧——真实样本 179 帧、1.6MB，单帧解压只得到 212 字节。此前 QA 只能手写按 magic `28 B5 2F FD` 切分的逐帧解压。
+
+**能力。** 输入可以是日志文件、会话目录或 session id（默认按 `$DSH_HOME/sessions` 或 `~/.dsh/sessions` 查找）；优先调用 `zstd -dc` 解全部帧，没有 CLI 时按帧 magic 逐帧回退。默认输出可读摘要：会话 id/cwd/preset、`model`（provider/model/reasoningEffort）、最后一次 `turn/end`、user/assistant 消息数、tool 调用与错误数、最后一条助手文本；`--json` 输出结构化结果，`--full` 附全部助手文本，`--events` 输出原始事件。
+
+**文档与测试。** `dti-release-qa` 技能与 `docs/release-qa.md` 的踩坑提示改为直接用这条命令，不再教手写多帧解压。新增 `test/session-log-tool.test.mjs` 5 条：字段提取、坏尾行不吞前文、双帧解压、三种路径解析、CLI 按 session id 读 JSON。
+
 ## [1.14.9] - 2026-12-23
 
 修掉 1.14.8 Release QA 报告里的两条非阻断观察项，并把该轮 QA 的运行过程备注沉淀进 QA 技能。
