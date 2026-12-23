@@ -7,6 +7,8 @@
  * frame — on a real 179-frame log that returned 212 bytes of 1.6 MB. The `zstd`
  * CLI (`zstd -dc`) decodes every frame, so this script shells out to it and
  * falls back to per-frame `zstdDecompressSync` when the CLI is not installed.
+ * Plain `.jsonl` fixtures are read directly; non-zstd, non-JSONL input fails
+ * with exit code 1 instead of silently reporting 0 events.
  *
  * Usage:
  *   node scripts/session-log.mjs <file|session-dir|session-id> [options]
@@ -67,6 +69,17 @@ export function decodeFrames(buf) {
 
 /** Decode the whole log. Prefer the zstd CLI, which handles every frame. */
 export function decodeLog(file) {
+  const buf = readFileSync(file)
+  // Plain JSONL fixture (no zstd frame magic anywhere): parse it as-is rather
+  // than returning an empty result with exit 0 after failed frame walks.
+  if (buf.indexOf(MAGIC) !== 0) {
+    const text = buf.toString('utf8')
+    const { events } = parseEvents(text)
+    if (events.length === 0) {
+      return { text: '', source: 'unavailable', error: 'input is neither a zstd log nor a non-empty JSONL event log' }
+    }
+    return { text, source: 'plain-jsonl' }
+  }
   try {
     const text = execFileSync('zstd', ['-dc', file], {
       encoding: 'utf8',
@@ -76,7 +89,6 @@ export function decodeLog(file) {
     })
     if (typeof text === 'string' && text.length > 0) return { text, source: 'zstd-cli' }
   } catch { /* fall through to the pure-JS frame walk */ }
-  const buf = readFileSync(file)
   try {
     const decoded = decodeFrames(buf)
     return { text: decoded.text, source: 'node-zstd', failedFrames: decoded.failed }
@@ -241,6 +253,10 @@ export function main(argv = process.argv.slice(2)) {
     return 1
   }
   const { events, bad } = parseEvents(decoded.text)
+  if (events.length === 0) {
+    process.stderr.write(`session-log: decoded 0 events from ${file}\n`)
+    return 1
+  }
   if (flag('events')) {
     const limit = Number(arg('limit') || 0)
     for (const event of (limit > 0 ? events.slice(0, limit) : events)) process.stdout.write(JSON.stringify(event) + '\n')

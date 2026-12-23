@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { decodeFrames, extractFacts, parseEvents, resolveLogPath } from '../scripts/session-log.mjs'
+import { decodeFrames, decodeLog, extractFacts, parseEvents, resolveLogPath } from '../scripts/session-log.mjs'
 
 // The real host shape (verified against a live session log): there is no
 // `model/selection` unless the user overrode the model; the model lives on the
@@ -153,4 +153,42 @@ test('a successful tool result is not counted as an error', () => {
   ])
   assert.equal(facts.toolCalls, 1)
   assert.equal(facts.toolErrors.length, 0)
+})
+
+test('decodeLog and the CLI accept plain JSONL fixtures without zstd compression', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-plain-jsonl-'))
+  try {
+    const file = join(dir, 'fixture.jsonl')
+    writeFileSync(file, jsonl(EVENTS))
+    const decoded = decodeLog(file)
+    assert.equal(decoded.source, 'plain-jsonl')
+    assert.equal(parseEvents(decoded.text).events.length, EVENTS.length)
+
+    const out = spawnSync(process.execPath, ['scripts/session-log.mjs', file, '--json'], {
+      cwd: join(import.meta.dirname, '..'), encoding: 'utf8',
+    })
+    assert.equal(out.status, 0, out.stderr)
+    const report = JSON.parse(out.stdout)
+    assert.equal(report.decodedBy, 'plain-jsonl')
+    assert.equal(report.events, EVENTS.length)
+    assert.equal(report.lastAssistantText, 'pong')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('non-zstd, non-JSONL input fails with exit 1 instead of silently reporting 0 events', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-bad-input-'))
+  try {
+    const file = join(dir, 'garbage.bin')
+    writeFileSync(file, 'this is not jsonl and not zstd\nsecond line\n')
+    const out = spawnSync(process.execPath, ['scripts/session-log.mjs', file, '--json'], {
+      cwd: join(import.meta.dirname, '..'), encoding: 'utf8',
+    })
+    assert.equal(out.status, 1)
+    assert.match(out.stderr, /neither a zstd log nor a non-empty JSONL/)
+    assert.equal(out.stdout, '')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
