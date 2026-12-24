@@ -42,7 +42,7 @@ dti_script_run({
 })
 ```
 
-`--candidates` 可重复，一次传完主批和全部补采批次；脚本按文件名分批次统计，每批分别闭合。不传 `--candidates` 时仍按旧的 `candidates_cn.json` / `candidates_en.json` 两文件运行。脚本同时接受 `published_at` 与 `first_publish_at`，补采字段不再需要手工改名。
+`--candidates` 可重复，一次传完主批和全部补采批次；脚本按文件名分批次统计，每批分别闭合。不传 `--candidates` 时按 `candidates_cn.json` / `candidates_en.json` 两文件运行。脚本同时接受 `published_at` 与 `first_publish_at`，补采字段无需手工改名。
 
 人工只处理脚本标记的例外，不写合并脚本。把改判写进 `verification_decisions.json`：
 
@@ -104,7 +104,7 @@ dti_script_run({
 - `runs/<run_id>/monitor_index.json`：分组、归一化字段、金额 `amount_cny`（仅 CNY 数值，用于排序 / TOP3）、按金额降序的明细、30 天内截止清单 `deadlines`、`counts`；
 - `runs/<run_id>/monitor_index.md`：按「招投标 / 采购」「中标 / 成交」「综合类」「更正 / 澄清」分组的带编号 `###` 条目与固定字段行，writer 直接以它为报告骨架逐条写稿，不要重造分组或手写索引。
 
-缺字段写「未载明」；它不取数、不编造。重复的候选以核验 `verdict == "keep"` 为准，不再自行去重。`--today` 缺省取核验包的 `window.to`。
+缺字段写「未载明」；它不取数、不编造。重复的候选以核验 `verdict == "keep"` 为准，不自行去重。`--today` 缺省取核验包的 `window.to`。
 
 ### 3.4 报告格式自检：lint_report.py
 

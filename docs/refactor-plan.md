@@ -1,5 +1,7 @@
 # DTi 插件重构计划
 
+> 本文件记录重构方案、阶段验收口径与特定基线时点的实测数据，不是现行规范；现行行为以代码、[layout.md](layout.md) 与 [report-format-and-error-pipeline.md](report-format-and-error-pipeline.md) 为准。
+
 ## 目标
 
 在保留现有 DSH 插件接口、任务数据和报告格式的前提下，提升宿主兼容性可诊断性、运行可靠性、看板扩展能力和安全回归覆盖。重构按可独立验收的阶段推进，每阶段先补行为测试，再调整实现。除非另有迁移设计，不改变 storageDomain 表结构、工具名、路由契约、模板 ID 和报告格式。
@@ -31,7 +33,7 @@
 
 **工作项：**追踪 `runTimeoutMinutes`、`idleTimeoutMinutes`、`maxSteps`、`maxToolCalls` 从配置到宿主调用的完整链路；避免重复计数或未生效。为终态证据、产物检查和 `NO_ARTIFACT` 告警建立表驱动测试。为工作区缺失建立明确状态，不伪造正文或运行成功。
 
-**已确认的实现缺口：**当前 runner 将墙钟与空闲限额传给 watchdog，并将其写入 prompt；`maxSteps` / `maxToolCalls` 只在任务配置模型中存在，运行观测会统计 step/tool 事件，但没有执行限额。事件计数覆盖可追踪的 session tree。插件页面已有停止 session tree 的封装，但自动化 runner 当前拿不到该入口。实现硬限额前，必须把可复用的树级停止能力接到自动化服务层并验证迟到事件、取消幂等和 runner 收尾；仅调用 `sessionController.cancel` 的根 session 不足以证明子 Agent 已停止。
+**运行限额：**runner 将墙钟与空闲限额传给 watchdog，并写入 prompt；`maxSteps` / `maxToolCalls` 按主 Agent 与子 Agent 的 session tree 合计统计，超过上限时取消整个 session tree 并将运行记为失败。树级停止能力已接到自动化服务层，回归覆盖迟到事件、取消幂等与 runner 收尾。
 
 **验收：**超限场景按约定终止并记录原因；取消 session tree 后不再被迟到通知唤醒；重启恢复状态与 domain 记录一致；缺失产物可辨别且不被记成成功。
 
@@ -78,7 +80,7 @@
 | 0 宿主诊断 | 部分完成 | `/health` 返回 required/optional host capability 状态和配置 profile 提示 | 真实 dti-web 页面鉴权与渲染已 smoke 通过；跨 DSH 版本矩阵 |
 | 1 运行边界 | 已实现，需宿主 smoke | 以 session tree 事件执行 maxSteps/maxToolCalls，超限记录失败并停止/Drain；共用 session tree stop；回归覆盖 prompt abort | 真实 DSH Agent.cancel 与 drain 的运行行为 |
 | 2 数据源安全 | 已实现首批加固 | 固定已验证 DNS 地址连接；跨 origin 清除自定义头；HTTP body 流式大小限制；超时持续覆盖 body 读取；真实 HTTPS 请求 smoke 通过 | 更多 IPv6/DNS 竞态边界 |
-| 3 页面性能 | 当前数据规模基线完成 | 当前 UI 首屏请求游标分页的 `/reports?limit=20`，不消费返回完整列表的 `/board` aggregate；当前 103 份报告、125 次运行的实测见下文 | 大数据量基准；按实测决定是否改读模型 |
+| 3 页面性能 | 当前数据规模基线完成 | UI 首屏请求游标分页的 `/reports?limit=20`，不消费返回完整列表的 `/board` aggregate；实测时点 103 份报告、125 次运行的数据见下文 | 大数据量基准；按实测决定是否改读模型 |
 | 4 扩展守卫 | 部分完成 | compat/pack/rubric 与全量测试通过；新增 [DSH 实测记录](dsh-compatibility.md) | 更多 DSH 版本/profile 实测；更具体的宿主服务契约检查 |
 
 ## 风险登记
@@ -93,7 +95,7 @@
 
 ## 当前基线
 
-评估时 HEAD 为 `79ed697`。改造后 Node 22.22.0 下 979 项测试通过，compat 8/8、pack 通过、rubric 100%。在 DSH `0.3.0-rc.4` 的隔离 `dti-web` 实例中，鉴权后看板正常渲染，`/health` 返回 200，四项必需服务均可用；可选 `costMeter` 缺失被正确标出。插件配置中的 profile 值仅作为提示，不应当作宿主实际 profile 的权威来源。跨版本验证仍未完成。
+实测时点基线：HEAD 为 `79ed697`，Node 22.22.0 下 979 项测试通过，compat 8/8、pack 通过、rubric 100%。在 DSH `0.3.0-rc.4` 的隔离 `dti-web` 实例中，鉴权后看板正常渲染，`/health` 返回 200，四项必需服务均可用；可选 `costMeter` 缺失被正确标出。插件配置中的 profile 值仅作为提示，不应当作宿主实际 profile 的权威来源。跨版本验证未完成。
 
 页面性能实测使用该 profile 当前数据（看板显示 103 份报告、125 次运行），每个端点连续读取 6 次，记录中位数、最大样本延迟及最后一次响应体大小：
 
@@ -103,6 +105,6 @@
 | `/runs?limit=20` | 7 ms | 7 ms | 193,387 B |
 | `/board` | 21 ms | 21 ms | 1,213,554 B |
 
-`/board` 的 payload 已超过 1 MB，但当前看板客户端读取的是分页 `/reports`，该完整 aggregate 没进入首屏链路。为兼容现有 API，本轮保留 `/board` 结构；运行列表载荷虽较大，目前样本延迟低，后续应先在更大记录量下复测，再评估将错误详情改为按需读取。
+`/board` 的 payload 超过 1 MB，但看板客户端读取的是分页 `/reports`，该完整 aggregate 不进入首屏链路。当前保留 `/board` 完整结构以兼容既有 API；运行列表载荷较大，样本延迟低，后续应先在更大记录量下复测，再评估将错误详情改为按需读取。
 
 另用临时 fixture 测量 5,000 份小报告和 2,000 条运行记录，每个端点连续调用 4 次。`/reports?limit=20` 中位 96 ms、最大样本 149 ms、6,927 B；`/runs?limit=20` 中位 5 ms、最大样本 9 ms、6,451 B；`/board` 中位 111 ms、最大样本 115 ms、2,321,767 B。报告列表在 5,000 文件时仍低于 500 ms 目标，首页分页响应远小于 1 MB；完整 aggregate 响应继续保持兼容，并不用于当前首屏。

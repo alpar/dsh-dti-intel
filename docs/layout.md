@@ -70,9 +70,9 @@
 
 ## 兼容入口与构建产物
 
-- 只为宿主入口保留兼容转发：`plugin-page/index.js` 是 `cordis.patch.yml` 的相对路径入口，转发 `lib/plugin-page/index.js`；`plugin-page/package.json` 声明页面嵌套包与客户端 bundle。不要新增第二层 shim，也不要为测试保留旧路径。
-- `lib/client.js` 是 `config-ui/client.js` 的构建期镜像，供历史路径引用。两者都由 `npm run build` 生成。
-- 测试引用构建后的 `lib/<...>.js`，或直接读 `src/` 文本；不导入已删除的兼容路径。
+- 兼容转发仅限两处宿主入口：`plugin-page/index.js` 是 `cordis.patch.yml` 的相对路径入口，转发 `lib/plugin-page/index.js`；`plugin-page/package.json` 声明页面嵌套包与客户端 bundle。
+- `lib/client.js` 是 `config-ui/client.js` 的构建期镜像，供按该路径解析的脚本与测试使用。两者都由 `npm run build` 生成。
+- 测试引用构建后的 `lib/<...>.js`，或直接读 `src/` 文本。
 - 模板、Python 脚本与 schema 的打包路径由 `scripts/build-server.mjs`、`package.json` 的 `files` 与 `scripts/check-pack.mjs` 共同约束。
 - 角色运行时经宿主工具 `dti_script_run` 调用包内 `pipeline/` 的规范脚本，不复制到工作区 `tools/`；子角色没有 bash，运行产物经 `dti_artifact_write` 落盘。
 
@@ -82,8 +82,8 @@
 
 - `src/automation/` 顶层只有 `index.ts`、`assembly.ts`、`errors.ts`、`i18n.ts` 与 `tools/`、`scheduling/`、`runs/`、`tasks/`、`reports/`、`roles/`、`sources/`、`storage/`，不存在 `lib/`。
 - 根目录不存在 `automation/`、`tools/`、`schemas/`。
-- 根目录目录集合只能是本文档登记的静态目录（本地运行产生的 `runs/`、`shadow/`、`node_modules/` 除外）。
-- 本文档必须说明每个静态顶层目录，且从 `CONTRIBUTING.md`、`AGENTS.md`、`docs/README.md` 可达。
+- 根目录目录集合以 `docs/layout.manifest.json` 的 `directories` 为准（本地运行产生的 `runs/`、`shadow/`、`node_modules/` 除外）；`npm run check:layout` 校验本文件目录表与 `package.json` 一致，`test/architecture.test.mjs` 校验磁盘目录。
+- 本文件说明每个静态顶层目录，且从 `CONTRIBUTING.md`、`AGENTS.md`、`docs/README.md` 可达。
 - `src/` 只放 `.ts`；模块行数与导出门槛见 `CONTRIBUTING.md` 第 4 节。
 
 新增职责域（`src/automation/<domain>/`）时，同时改四处：
@@ -91,7 +91,7 @@
 1. `docs/layout.md` 的目录地图与归属决策。
 2. `test/architecture.test.mjs` 里 `src/automation` 顶层目录白名单。
 3. `CONTRIBUTING.md` 的落点速查。
-4. PR 说明写清现有七个域放不下的理由。
+4. PR 说明写清现有职责域放不下的理由。
 
 新增顶层目录时，默认不做。确认必须新增后，同时改六处：`docs/layout.md`、`test/architecture.test.mjs` 顶层目录白名单、`scripts/build-server.mjs`（若运行时资源要复制）、`package.json` 的 `files`、`scripts/check-pack.mjs` 的必需清单、`README.md` 与 `CONTRIBUTING.md` 的结构说明。
 
@@ -99,6 +99,6 @@
 
 ## 文档维护
 
-- 现行规范放 `docs/` 顶层：本文档、`report-format-and-error-pipeline.md` 与工程复盘。`docs/README.md` 是索引，新增文档要登记。
-- 写完即过的方案、按日期的一次性复盘与审计不再归档进仓库，需要时查看 git 历史。
+- 现行规范放 `docs/` 顶层：本文档、`report-format-and-error-pipeline.md`、`release-qa.md`、`deprecations.md` 等，分组见 `docs/README.md`。
+- 复盘、实测与方案记录按日期或主题归档，并在 `docs/README.md` 单独分组标注为非现行规范；新增一次性草稿不入库。
 - 目录或归属变化时，同步 `README.md`、`CONTRIBUTING.md`、`AGENTS.md` 与本文档。只改代码不改文档会被评审退回。

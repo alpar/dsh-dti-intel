@@ -32,15 +32,15 @@ DTi 情报站（DTi Intelligence）：通用情报站插件，覆盖新闻、招
   - 睡前故事：`dti-story-daily.md`（任务分类「画报」，每天挑儿童适宜的热点题材写一篇原创睡前故事，画师配插画后渲染为画报版式）
   - 招投标与中标监测：`dti-tender-daily.md`（任务分类「监控」，每周二 05:30 检索数字孪生、物理AI、虚拟训练场、sim-to-real 模拟仿真四个领域的中国大陆境内招投标与中标信息，按招投标、中标两类分节）
   - 专利监测：`dti-patent-daily.md`（任务分类「监控」，每周一 05:30 检索上述四个领域的专利公开与授权信息）
-- 任务分类「复盘」已更名为「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 仍只产出 md
+- 任务分类「报纸」（内部键 `newspaper`）：该分类的报告由插件渲染成报头 + 分栏栏目的报纸版式 HTML，writer 只产出 md
 - 任务分类「监控」（内部键 `monitor`）用于按模板产出监测清单的任务：不套用日报的 15–25 条与四类分类，报告仍须有来源链接、日期且不得使用表格或分隔线
 - 监控报告按「DTi 监控报告」画报系列版式渲染（`src/plugin-page/server/report-monitor.ts`）：7 日窗口 / 统计区间状态条、KPI 与类型构成、金额 TOP 3、分组表格、30 天截止速览、采集渠道与完整性说明，专利视图切换为公开号 / 申请人 / 申请日 / 公开日字段
-- 招投标监测写作前用 `dti_script_run` 跑 `build_monitor_index`：把 `verified_items.json` 与候选包合并为 `monitor_index.json` / `monitor_index.md`（分组、金额、截止时间、来源字段归一化），writer 按带编号 `###` + 固定 `- 字段：值` 行成稿，渲染器据此生成表格；旧叙述式 monitor 报告仍可回退渲染（缺失字段显示「未载明」）
+- 招投标监测写作前用 `dti_script_run` 跑 `build_monitor_index`：把 `verified_items.json` 与候选包合并为 `monitor_index.json` / `monitor_index.md`（分组、金额、截止时间、来源字段归一化），writer 按带编号 `###` + 固定 `- 字段：值` 行成稿，渲染器据此生成表格；叙述式 monitor 报告由渲染器从加粗金额、日期与链接抽取字段，缺失字段显示「未载明」
 - 模板工具：dti_template_list、dti_template_preview、dti_task_create、dti_task_list
 
 ## 工程结构
 
-宿主代码全部是 `src/` 下的 TypeScript，`tsc` 产出 `lib/`（js + `.d.ts`）；两个客户端保持 JS，由 esbuild 生成 bundle。目录按 CapGen 的做法按能力域分组：一个目录一个变更理由，不再放什么都往里塞的 `lib/` 桶。目录规则、模块归属与新增目录门槛见 [docs/layout.md](docs/layout.md)。
+宿主代码全部是 `src/` 下的 TypeScript，`tsc` 产出 `lib/`（js + `.d.ts`）；两个客户端保持 JS，由 esbuild 生成 bundle。目录按能力域分组：一个目录一个变更理由，不设通用的 `lib/` 桶。目录规则、模块归属与新增目录门槛见 [docs/layout.md](docs/layout.md)。
 
 ~~~text
 src/                        TypeScript 宿主源码
@@ -55,6 +55,7 @@ src/                        TypeScript 宿主源码
     tasks/                  任务模型、任务服务、任务表、模板引擎
     reports/                报告契约、验收闸门、汇总与飞书卡片
     roles/                  角色守卫、角色技能、工具面与提示词拼装
+    sources/                数据源注册表、取数状态机、探测与 source 健康归一化
     storage/                storageDomain 访问、兜底与数据迁移
   plugin-page/              页面路由、dispatcher、service/*、server/* 内核
     server/reports.ts       报告渲染器（md → HTML，唯一渲染来源）
@@ -159,7 +160,7 @@ dsh-dti-intel/
 格式规则的唯一来源是 `src/automation/reports/report-contract.ts`；改规则时三处（契约、
 渲染器、写作技能）必须同步。
 
-运行记录与错误明细保存在宿主的 storageDomain `runs` 表。旧 `runs.jsonl` 回填入口已退役，不再提供 npm 命令或文档推荐。
+运行记录与错误明细保存在宿主的 storageDomain `runs` 表，页面只读该表；`scripts/backfill-run-errors.mjs` 只打印当前记录位置并以非零状态退出，不读写文件。
 
 ## 测试
 
@@ -186,7 +187,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 中文详情页见 `plugin-page/README.zh.md`，英文见 `plugin-page/README.en.md`，由 locale 的 `meta.detail` 按宿主语言选择。
 机器可读 schema 见 `config/plugin-config.schema.json`。
 
-配置卡分「数据源 / 通用 / 包含的组件 11 / 环境检测」四个页签（原「凭据」页签已并入数据源详情）。数据源页管理数据源开关、角色授权、检测与凭据；取数走 gateway 三工具 `dti_source_state` / `dti_source_call` / `dti_source_call_batch`。内置 13 个数据源：12 个可直连（新闻 10、招投标 1、专利 1），另有 1 个人工取证来源 `tender-urls`（招投标URL采集）。`tender-cn`（全国公共资源交易平台）提供招投标与中标公告检索，`patent`（Google Patents）提供按公开日过滤的专利检索，均免凭据；调用方式见技能 `dti-news-protocol` 第 9.4 节。`tender-urls` 不是检索源：它持有一份可编辑的入口页清单（预置 16 条，含中国政府采购网各分网、省市公共资源交易平台、央企采购平台），调用返回 `manual_access` 属设计如此；采集端按清单用 `web_search` / `web_fetch` 取证。数据源详情会对每个入口页做真实抓取检测（单次 30s 超时、网络类失败最多重试 4 次、后台运行并回传进度），逐条显示站点名、取数状态、正文字数、错误码与尝试次数；单页应用（Vue/政采云）纯 HTTP 取不到正文，检测会自动用 Playwright 渲染后再判，并在结果里标注「渲染」。Playwright 是运行时可选依赖，未安装时自动退回纯 HTTP 并在说明中写明原因。环境检测按包名检测两个依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）；`dsh-free-search` 不再是必需依赖。缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
+配置卡分「数据源 / 通用 / 包含的组件 / 环境检测」四个页签，其中「包含的组件」后显示当前组件数。数据源页管理数据源开关、角色授权、检测与凭据；取数走 gateway 三工具 `dti_source_state` / `dti_source_call` / `dti_source_call_batch`。内置 13 个数据源：12 个可直连（新闻 10、招投标 1、专利 1），另有 1 个人工取证来源 `tender-urls`（招投标URL采集）。`tender-cn`（全国公共资源交易平台）提供招投标与中标公告检索，`patent`（Google Patents）提供按公开日过滤的专利检索，均免凭据；调用方式见技能 `dti-news-protocol` 第 9.4 节。`tender-urls` 不是检索源：它持有一份可编辑的入口页清单（预置 16 条，含中国政府采购网各分网、省市公共资源交易平台、央企采购平台），调用返回 `manual_access` 属设计如此；采集端按清单用 `web_search` / `web_fetch` 取证。数据源详情会对每个入口页做真实抓取检测（单次 30s 超时、网络类失败最多尝试 4 次、后台运行并回传进度），逐条显示站点名、取数状态、正文字数、错误码与尝试次数；单页应用（Vue/政采云）纯 HTTP 取不到正文，检测会用 Playwright 渲染后再判，并在结果里标注「渲染」。Playwright 是运行时可选依赖，未安装时退回纯 HTTP 并在说明中写明原因。环境检测按包名检测两个可选依赖：`dsh-plugin-feishu-im`（推送，DTi 只认这个包，不是 `@xmanrui/dsh-im`）、`dsh-cost-meter`（费用）；综合网页检索走宿主 `web_search`，不依赖 `dsh-free-search`。缺失的依赖各自带该插件的安装说明。DTI 页面标题旁的「插件设置」按钮会打开本 bundle 的详情页并滚到配置卡。
 
 运行设置中的最大步骤数和最大工具调用数按主 Agent 与子 Agent 的 session tree 合计，达到上限后的下一次 step/tool 事件会触发树级取消并将运行记为失败。运行页 API `/health` 同时返回当前 profile 的必需与可选宿主能力状态，便于区分插件数据为空和宿主服务缺失。
 
@@ -197,6 +198,7 @@ dsh plugin --profile dti remove @alpar/dsh-dti-intel
 ~~~bash
 npm test           # 全量测试
 npm run check:compat   # 8 项宿主契约断言
+npm run check:layout   # 目录清单与结构守卫
 npm run check:pack     # 发布包完整性
 ~~~
 
