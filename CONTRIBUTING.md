@@ -2,7 +2,7 @@
 
 面向参与本插件开发的同事。读完后你应该能本地跑起来、知道改哪一层、避开已知的坑，并让改动通过全部门禁。
 
-配套阅读：[README.md](README.md)（项目概览）、[RELEASING.md](RELEASING.md)（发布流程：合并 / 打 tag / 发 Release）、[SECURITY.md](SECURITY.md)（隐私与凭据安全）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/release-qa.md](docs/release-qa.md)（GitHub Release 前 QA 闸门）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史版本（已被取代的方案与复盘）见 git 历史。
+配套阅读：[README.md](README.md)（项目概览）、[RELEASING.md](RELEASING.md)（发布流程：合并 / 打 tag / 发 Release）、[SECURITY.md](SECURITY.md)（隐私与凭据安全）、[docs/layout.md](docs/layout.md)（目录与代码归属规范，改动目录前必读）、[docs/report-format-and-error-pipeline.md](docs/report-format-and-error-pipeline.md)（报告格式与错误管线规范）、[docs/release-qa.md](docs/release-qa.md)（GitHub Release 前 QA 闸门）、[docs/engineering-lessons-2026-12-09.md](docs/engineering-lessons-2026-12-09.md) 与 [docs/engineering-lessons-2026-12-14.md](docs/engineering-lessons-2026-12-14.md)（工程复盘与设计约定）、[CHANGELOG.md](CHANGELOG.md)（版本变更）。历史版本与归档文档见 [docs/README.md](docs/README.md)。
 
 ---
 
@@ -39,11 +39,13 @@ dsh plugin --profile dti add /absolute/path/to/dsh-dti-intel
 | `npm test` | 先 build，再跑 `test/*.test.mjs` |
 | `npm run dev` | `tsc -w` 增量编译宿主代码 |
 | `npm run check:compat` | 校验依赖的 DSH 宿主契约 |
+| `npm run check:layout` | 校验顶层目录清单与结构 |
 | `npm run check:pack` | 校验发布包含的文件清单 |
-| `npm run rubric` | 评分自检（`--check` 只校验阈值） |
+| `npm run rubric` | 按条目行重算 `RUBRIC.md` 的 `## 总览` 表 |
+| `npm run check:rubric` | 只校验 `RUBRIC.md` 总览表与条目行一致 |
 | `npm run repair:session` | 诊断会话工具配对失衡（只读） |
 
-提交前至少跑：`npm run build && npm test && npm run check:compat && npm run check:pack && npm run rubric`。
+提交前跑 `npm run verify`（依次执行 test、compat、layout、pack、rubric 五道门）；本地快检用 `npm run build && npm test`。
 
 ---
 
@@ -63,6 +65,7 @@ src/                     TypeScript 宿主源码（唯一手写来源）
     tasks/               任务模型、任务服务、任务表、模板引擎
     reports/             报告契约、验收闸门、汇总与飞书卡片
     roles/               角色守卫、角色技能、工具面与提示词拼装
+    sources/             数据源注册表、取数状态机、探测与 source 健康归一化
     storage/             storageDomain 访问、兜底与数据迁移
   plugin-page/           页面路由、dispatcher、service/*、server/*
   shared/ types/         公共守卫与类型声明
@@ -107,16 +110,16 @@ test/                    node:test 用例
 | `any` 总数 ≤ 20 | 边界处用 `unknown` 加类型守卫 |
 | `createPageHandler` 只做组装（≤120 行） | 逻辑必须在 service/server |
 | `lib/` 是构建产物 | 手改会在下次 build 被覆盖 |
-| `src/automation/` 顶层只能是 4 个文件 + 7 个职责目录，不存在 `lib/` | 分域是结构约定，守卫生效，防止再长出通桶 |
+| `src/automation/` 顶层只能是 4 个文件 + 8 个职责目录，不存在 `lib/` | 分域是结构约定，守卫生效，防止再长出通桶 |
 | 根目录目录集合固定，新增顶层目录要同步构建、打包、守卫与文档 | 防止再长出第二套 `tools/`、`schemas/` 或 `automation/` |
-| 兼容 shim 只保留 `plugin-page/index.js` 宿主入口，不为测试留旧路径 | 旧路径扩散会让两份实现并存 |
+| 兼容转发只保留 `plugin-page/index.js` 与 `plugin-page/package.json` 两处宿主入口，测试只引用现行路径 | 避免两份实现并存 |
 
 `npm test` 会跑 `test/architecture.test.mjs`，越界直接失败。
 
-**关于文件大小**：行数只是复核信号，不是规则。硬性行数上限会逼出错误做法——删注释凑数、把一个内聚的 700 行模块切成两个互相调用的半成品。判断标准是单一职责（SRP）：一个模块只该有一个变更理由。所以：
+**关于文件大小**：行数只是复核信号，不是规则。判断标准是单一职责（SRP）：一个模块只该有一个变更理由。所以：
 
 - **超过 900 行**：视为确定混了多个职责，必须拆（测试会失败）。
-- **行数不是拆分判据**：600 行限制已取消；是否拆分只看职责是否单一。
+- **行数不是拆分判据**：是否拆分只看职责是否单一。
 
 行业参照：SonarSource 的 S104 把 750 行以上的文件标为可维护性告警供复核；[Google 风格指南](https://google.github.io/styleguide/cppguide.html)对函数说「超过约 40 行值得想想能否拆开，前提是不破坏结构」；[单一职责](https://blog.cleancoder.com/uncle-bob/2014/05/08/SingleReponsibilityPrinciple.html)才是真正的判据。
 
@@ -137,7 +140,7 @@ test/                    node:test 用例
 2. 若涉及渲染，改 `reports.ts` 的 `markdownToHtml` 或样式
 3. 同步 `preset/.../skills/dti-report-templates/SKILL.md` 与写作人设
 4. 验收闸门 `report-gate.ts` 加可观测检查
-5. 三处必须一致——过去排版反复返工，根因就是规则散落多处
+5. 三处必须一致；规则散落多处会导致排版漂移
 
 ### 加一个自动化工具
 
@@ -147,14 +150,14 @@ test/                    node:test 用例
 
 1. 按 [docs/layout.md](docs/layout.md) 的「模块归属决策」选职责域，文件放进 `src/automation/<domain>/`。
 2. 相对导入写 `.js` 后缀；测试引用 `../lib/automation/<domain>/<name>.js`，或直接读 `src/` 文本。
-3. 现有七个域都放不下时才新建域：同步 `docs/layout.md`、`test/architecture.test.mjs` 的顶层目录白名单与本文的落点速查。
+3. 现有职责域都放不下时才新建域：同步 `docs/layout.md`、`test/architecture.test.mjs` 的顶层目录白名单与本文的落点速查。
 4. 不要建 `src/automation/lib/`、`utils/`、`common/` 之类的桶；架构测试会拦。
 
 ### 加一个顶层目录或资源目录
 
 1. 先复用现有目录：模板进 `templates/`，Python 脚本与 schema 进 `pipeline/`。
 2. 确实需要新顶层目录时，同步 `docs/layout.md`、`test/architecture.test.mjs` 白名单、`scripts/build-server.mjs`（若资源要复制）、`package.json` 的 `files`、`scripts/check-pack.mjs` 必需清单与 README/CONTRIBUTING 的目录说明。
-3. 包内脚本目录叫 `pipeline/`，角色工作区副本仍是 `tools/`；不要改回包内 `tools/`。
+3. 包内脚本目录是 `pipeline/`，角色工作区副本在 `tools/`。
 
 ---
 
@@ -169,7 +172,7 @@ test/                    node:test 用例
 | 用户 JSON 模板 | `<workspaceRoot>/templates/<id>.json` | 字段简单，单 agent 运行 | 否 |
 | 打包 Markdown 模板 | `templates/<id>.md` | 内置情报模板，`instruction` 为指令、正文为背景段 | 是，需更新测试期望的内置 id |
 
-自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_dti_*` 工具按 `dti-orchestration` 的波次自行编排，模板不再声明 roles/波次。
+自定义快捷任务用 JSON；内置情报模板用打包 Markdown。协作由主 Agent 用预设 `subagent_dti_*` 工具按 `dti-orchestration` 的波次自行编排，模板不声明 roles/波次。
 
 ### 字段语义：简介 / 指令 / 背景段
 
@@ -187,7 +190,7 @@ test/                    node:test 用例
 
 ### 打包 Markdown 模板
 
-路径 `templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`、`instruction`。**`---` 以下的正文是背景段，不是指令**；不再声明 `roles`。
+路径 `templates/<id>.md`，文件名与 frontmatter 的 `id` 必须一致。必填 `id`、`title`、`cadence`、`instruction`。**`---` 以下的正文是背景段，不是指令**；不声明 `roles`。
 
 ~~~markdown
 ---
@@ -211,7 +214,7 @@ variables: [week, runId, workspaceRoot]
 
 | 规则 | 说明 |
 | :-- | :-- |
-| 内置模板不声明 roles/波次 | 协作由主 Agent 编排，模板不再带角色计划 |
+| 内置模板不声明 roles/波次 | 协作由主 Agent 编排，模板不带角色计划 |
 | 正文不重复预设与 builder | 采集窗口细则、四波分工、Lead 纪律、飞书命令由预设与 `buildRunPrompt` 提供，模板重复只会漂移 |
 | 落盘路径只写在 `output` | 正文不重复路径，`buildRunPrompt` 渲染成「报告落盘（逐字使用）」 |
 | 占位符 | 只能用在 `variables` 声明过的，拼装提示词时渲染；存储保留占位符 |
@@ -266,7 +269,7 @@ reports     报告索引，键为报告 key（正文不在这里）
 
 ### 迁移的写法
 
-旧版本留下的数据要迁进 domain 时，不要在终端跑一次性脚本，而是：
+将既有文件数据迁入 domain 时，不要在终端跑一次性脚本，而是：
 
 1. 在 `assembly.ts` 的启动路径里加一个 `importLegacy*` 函数
 2. 只补缺失项，不覆盖已有值（已有更新时不写）
@@ -274,7 +277,7 @@ reports     报告索引，键为报告 key（正文不在这里）
 4. 用插件自己的 `persist*` 写回，不碰文件
 5. 打一条 `*_imported` 日志，写明补了几条
 
-参考 `importLegacySchedulerState()`：调度水位丢失会让 `isDue` 把任务当成「从未触发」而补跑所有历史调度点——周报在周三夜里跑起来就是这么来的。
+参考 `importLegacySchedulerState()`：调度水位丢失会让 `isDue` 把任务当成「从未触发」而补跑所有历史调度点。
 
 ### 其他约定
 
@@ -305,7 +308,7 @@ await p.getByText('DTi 情报站', { exact: true }).first().click();
 await p.screenshot({ path: '.tmp/shots/page.png' });
 ~~~
 
-**改完必须看渲染产物，不能只看测试通过。** 历史上出现过链接被正则误删、样式没生效（因为没重建 lib）这类只有看产物才发现的问题。最近的坑与约定见 `docs/engineering-lessons-2026-12-09.md`。
+**改完必须看渲染产物，不能只看测试通过。** 链接可能被正则误删、样式在未重建 `lib` 时不生效，这类问题只有看产物才能发现。最近的坑与约定见 `docs/engineering-lessons-2026-12-09.md`。
 
 ---
 
@@ -325,12 +328,12 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 | 需要审批的命令失败 | 无审批通道时不要反复重试，改为告知用户 |
 | hook 写在提前 `return null` 之后 | 两态 hook 数不同，React 抛错、整页黑屏；hook 上移，有测试守 |
 | 用宿主 `Modal` 做弹框 | 在插件页 iframe 里渲染成整屏白板；保留自写 `dti-modal` 外壳 |
-| 换 `Tag` 后提示行丢色 | `:has(.dti-pill-warn)` 改成 `:has([data-tone=warning])` |
-| 删「未使用」词条 | 先查 `COPY[locale()].x` 这类动态取值，曾误删 `weekdayShort` |
+| 提示行丢色 | 用 `:has([data-tone=warning])` 匹配提示行 |
+| 删「未使用」词条 | 先查 `COPY[locale()].x` 这类动态取值，确认无引用再删 |
 | offset 分页翻页重复一行 | 新记录从顶部插入会平移窗口；用 `before` 游标 |
 | claim-first 前没过就绪门 | 宿主未就绪时想跑会浪费一个调度点且不重试 |
 | `ctx.remote.pluginManager.listBundles()` 无参 | 远程要求恰好 1 个参数，无参会抛 `expected 1 argument(s), got 0`，被 catch 吞掉就变成「什么都没装」；统一传 `{}` |
-| 目录重构后任务工作区的脚本副本引用旧 `lib` 路径 | 运行会话自建的副本住在工作区 `tools/`、`runs/`、`.tmp/`，用 `file://` 绝对路径 import 插件包内模块，构建与测试都照不到；重构迁移模块后 grep `file://` 引用逐个 `-f` 核对目标存在，统一替换新路径（1.4.14 重构遗留 12 处，2026-12-17 全部修复） |
+| 任务工作区的脚本副本引用插件包内模块的 `file://` 绝对路径 | 运行会话自建的副本住在工作区 `tools/`、`runs/`、`.tmp/`，构建与测试都照不到；移动模块后 grep `file://` 引用逐个 `-f` 核对目标存在并替换新路径 |
 
 ---
 
@@ -346,7 +349,7 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 
 ## 11. 提交与发布
 
-**提交前检查**：`npm run build && npm test`，再跑 compat / pack / rubric。
+**提交前检查**：`npm run verify`（五道门：test、compat、layout、pack、rubric）。
 
 **提交信息**：`<type>(dti): <一句话>`，type 用 feat / fix / refactor / docs / style / test。
 
@@ -395,6 +398,6 @@ await p.screenshot({ path: '.tmp/shots/page.png' });
 
 ## 12. 求助顺序
 
-1. 先看 `test/architecture.test.mjs` 与 `scripts/check-dsh-compat.mjs` 的断言，它们记录了踩过的坑
+1. 先看 `test/architecture.test.mjs` 与 `scripts/check-dsh-compat.mjs` 的断言，它们记录了现行约束
 2. 再看 `docs/` 下对应规范
 3. 仍不清楚就带上：复现命令、期望与实际、相关日志片段，再发起讨论

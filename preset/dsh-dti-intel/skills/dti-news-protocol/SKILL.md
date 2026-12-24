@@ -9,9 +9,9 @@ description: DTi 情报站采集与验收协议：来源分工、候选字段、
 
 - 每个运行会话首次取数前调一次 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。设置未变时沿用结果。**gateway 源只用它列出的 source，不要用硬编码渠道。**
 - 综合网页检索直接调用宿主 `web_search` 工具（走宿主 web 服务，不占 gateway 预算，也不写 sourceObservation）。其余源走 gateway：`dti_source_call({source, action, query?, since?, until?, limit?})`；多主题用 `dti_source_call_batch({calls:[...], concurrency?})`（≤16 条、并发≤4、同源≤2、重复去重）。
-- collector-cn 还可以直接调用宿主 `web_fetch` 工具抓正文；其它角色抓正文用 gateway 的 `webfetch` source。`advanced_search` / `multi_search` / `platform_search` / `domain_search` / `research` 已从白名单移除。
+- collector-cn 还可以直接调用宿主 `web_fetch` 工具抓正文；其它角色抓正文用 gateway 的 `webfetch` source。检索与取数只使用宿主 `web_search`、`web_fetch` 与 gateway 基础动作，不调用 `advanced_search`、`multi_search`、`platform_search`、`domain_search`、`research`。
 - 错误按 `error.kind` 处理：`disabled` / `role_not_granted` / `capability_denied` / `credential_missing` / `budget_exhausted` / `temporarily_blocked` → skip，不重试；`rate_limited` / `timeout` / `network` 可退避 1 次；`auth` / `quota` / `blocked` / `config` → 记 fail 并报告。
-- `source_health` 由 gateway 自动记录 observation，**不要再手写**。`items[]` 是 SourceItem：title、url、source、publishedAt、summary、lang、tier、author、firstPublish*、publishedAtConfidence、uncertainty。
+- `source_health` 由 gateway 自动记录 observation，**无需也不应手写**。`items[]` 是 SourceItem：title、url、source、publishedAt、summary、lang、tier、author、firstPublish*、publishedAtConfidence、uncertainty。
 
 ## 1. 采集分工
 - collector-cn：微信公众号、B站、中文新闻线索（具体 source id 以 `dti_source_state` 返回为准）。
@@ -32,7 +32,7 @@ event_date：从正文提取的事件日期；publishedAt 只是搜索字段，�
 
 ## 3. 来源健康（gateway 自动记录）
 
-- **不要手写 source_health**：每次 `dti_source_call` / batch 后，gateway 自动写 `sourceObservations`（outcome=ok / partial / fail / skip + errorKind）。
+- **不手写 source_health**：每次 `dti_source_call` / batch 后，gateway 自动写 `sourceObservations`（outcome=ok / partial / fail / skip + errorKind）。
 - 一轮的 source_health 由这些 observation 派生：status（ok / fail / skip）、count、error。
 - skip 不进成功率分母；partial 计 fail。
 - 不得静默跳过失败源；gateway 已记录的 skip/fail 要在报告口径里说明。
@@ -43,11 +43,11 @@ event_date：从正文提取的事件日期；publishedAt 只是搜索字段，�
 - `near`：保留但进「疑似重复」清单。只命中一个共同实体，或标题重合度落在灰区。**必须逐条复核，不能当成已去重。**
 - `keep`：无命中。
 
-单个实体共现不构成丢弃理由：同一家公司的不同事件会被误杀。旧版本用「实体子串」判重，`ace` 会命中 `space`、`race`，这类判定不得再用。
+单个实体共现不构成丢弃理由：同一家公司的不同事件会被误杀。判重按归一化实体与词边界匹配，不做子串匹配（避免 `ace` 误命中 `space`、`race`）。
 
 跨语言同一事件由 `verify_candidates.py` 的 `cross_lang_pairs` 输出：中英两条都保留，较晚的一条带 `cross_lang_of`。拿到配对后必须用双语交叉核对金额、条数与首发日期，报告里合并成一条或互为佐证；不能因为脚本没输出配对就默认两路没有交集。
 
-历史语料按日期取窗口内的全部报告标题（日期取文件名，缺日期用文件 mtime），再加去重库。按文件名倒序取最近几份会取到 `operation-log.md` 与周报，反而取不到当日日报，这是旧版本的缺陷。
+历史语料按日期取窗口内的全部报告标题（日期取文件名，缺日期用文件 mtime），再加去重库；不按文件名倒序截取固定前几份，避免混入 `operation-log.md` 或周报而漏掉当日日报。
 
 别名表在包内 `pipeline/entity_aliases.json`，脚本按自身目录读取它。要用自定义表，用 `--aliases` 指到自己的文件，不要把别名表复制进 `tools/`。
 
@@ -109,8 +109,8 @@ dti_source_call({ source: "github", action: "latest", query: "<主题或仓库�
 
 - 返回 SourceItem：title（full_name）、url（html_url）、publishedAt（updated_at）、summary（description）、author（owner.login）。
 - 仓库的 `updated_at` 只是活跃信号，不是发布：只有 release 对象能算一手发布，仓库条目要标 `published_at_confidence=low`。
-- 不要再用 `dti_script_run({script:"collect_github"})`（已从白名单移除）。
-- token 的取法：配置卡「数据源」→ GitHub 详情的「凭据」块写入 `GITHUB_TOKEN`（原「凭据」页签已并入）；gateway 内部读取，**不要把 token 写进 args、环境变量或临时文件**。
+- GitHub 数据源只用 gateway 调用，不调用 `dti_script_run({script:"collect_github"})`。
+- token 的取法：配置卡「数据源」→ GitHub 详情的「凭据」块写入 `GITHUB_TOKEN`；gateway 内部读取，**不要把 token 写进 args、环境变量或临时文件**。
 - 失败按 `error.kind`：`rate_limited`（403 且消息含 rate limit，匿名配额用尽）、`auth`（401，token 无效或过期）、`blocked`（403 权限不足）。`error.kind` 里带 `retryable`；不要把 rate_limited 当成「窗口内无发布」。
 - PAT 最小权限：GitHub 用 fine-grained token，仅授予 public repository 的 `Contents: Read-only`；classic token 读公开仓库可不需要任何 scope，同样设短有效期。
 - 把 gateway 返回的 github items 并入 `candidates_en.json` 的 candidates 数组。

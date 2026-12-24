@@ -102,7 +102,7 @@ cd <repo> && npm run hooks:install
 
 ## 发布到哪
 
-这个仓库**不发 npm**（`npm view` 是 404）。这里的 `release` 只指 GitHub Release 页。两个词指的是两件事，别混：
+这个仓库**不发布到 npm**，只通过 GitHub 分发。这里的 `release` 只指 GitHub Release 页。两个词指的是两件事，别混：
 
 - **推送、打 tag = 只打 git tag**：确认版本一致 → `git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z`。到此为止，不建 Release 页。
 - **发布、发版本 = git tag + GitHub Release**：在打标签之上再加 `gh release create vX.Y.Z --notes-file <notes>`，对外开一个 Release 页。

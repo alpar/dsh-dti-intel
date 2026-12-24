@@ -12,7 +12,7 @@
 
 修改一条规则，只应改这一个文件。
 
-`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），不再写进 16 份模板；改它时同步这里与 `test/prompt.test.mjs`。
+`src/automation/roles/prompt-builder.ts` 的 `REPORT_FORM_RULES` 是每轮由 `buildRunPrompt` 注入的形式要求（H2 标题、期号行、分栏与条目、禁表格），模板的 frontmatter 与正文不重复维护这组规则；改它时同步这里与 `test/prompt.test.mjs`。
 
 ### 1.1 导出的常量
 
@@ -23,7 +23,7 @@
 | `REPORT_TITLE_TEMPLATES` | 四类标题模板（emoji 前置） | 生成标题、校验标题 |
 | `TITLE_EMOJI` | `📰` `📊` | 文档标题装饰，渲染时剥离 |
 | `RESEARCH_SECTIONS` | 事件链 / 影响判断 / 反例与不确定性 / 观察指标 | 研究主题四层结构 |
-| `LEAD_PREFIXES` | 今日判断 / 核心判断 / 结论先行 / 一句话结论 | 兼容旧写法，渲染前剥离 |
+| `LEAD_PREFIXES` | 今日判断 / 核心判断 / 结论先行 / 一句话结论 | 解析时识别并剥离这些结论前缀 |
 | `SECONDARY_PREFIXES` | 影响 → impact，旁注 → note | 引用块语义分档 |
 | `SECTION_LABELS` | 事件链 / 影响判断 / 反例与不确定性 / 下周观察指标 / 观察指标 | 标签型 H4 与段落前缀升格共用 |
 | `EMOJI_CLASS` | emoji 字符类 | 所有标题解析共用 |
@@ -71,8 +71,8 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 要点：
 
 - 分类 emoji 在序号之后、标题文字之前
-- 来源内联在句末括号里，不再单独占一行
-- 不写「影响：」前缀，不把主内容包成引用块
+- 来源内联在句末括号里，不单独占行
+- 主内容不写「影响：」前缀，不包成引用块
 - 只有旁注用 `>`
 
 ### 2.3 研究主题
@@ -89,7 +89,7 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 #### 观察指标
 ```
 
-主题四层由 `RESEARCH_SECTIONS` 定义。事件链已含内联来源，不再单列「证据」小节重复。
+主题四层由 `RESEARCH_SECTIONS` 定义。事件链含内联来源，不单列「证据」小节重复。
 
 ---
 
@@ -140,7 +140,7 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 
 ## 三、HTML 渲染
 
-`renderReportHtml()` 是唯一入口，按报告分类在三套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），`category === 'monitor'` 走 `report-monitor.ts` 的 `renderMonitorHtml()`（监控报告：招投标与中标 / 专利），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`layout` 参数仍被接受以兼容旧调用方，但不再改变输出。旧单栏阅读视图与 `markdownToHtml()` 已删除，不再有第四套渲染路径。
+`renderReportHtml()` 是唯一入口，按报告分类在三套生产版式间选择：`category === 'pictorial'` 走 `report-pictorial.ts` 的 `renderPictorialHtml()`（图卡/绘本版式），`category === 'monitor'` 走 `report-monitor.ts` 的 `renderMonitorHtml()`（监控报告：招投标与中标 / 专利），其余报告（日报、周报、月报与报纸任务）走 `report-newspaper.ts` 的 `renderNewspaperHtml()`（报纸头版）。`layout` 参数为兼容旧调用方仍被接受，但不影响输出。
 
 版式规则：
 
@@ -161,7 +161,7 @@ emoji 在最前；`reportTitle()` 只从展示标题中去掉文档级装饰（`
 
 写作契约由 `TASK_GUIDANCE.monitor` 规定：`## 招投标 / 采购`、`## 中标 / 成交`、`## 综合类`、`## 更正 / 澄清`（专利用 `## 公开 / 授权专利`）分组；条目标题必须带编号（`### 1. 名称`，报告闸门按它计条目），下一行起逐行 `- 字段：值`，字段名固定（项目编号、采购人 / 招标人、中标人、所在地、预算 / 控制价、中标金额、发布日期、截止时间、摘要、原文；专利：公开号、申请人、发明人、申请日、公开日、类型、领域、摘要、原文）。缺项写「未载明」，`原文` 写成 `[来源名](https://...)`。末尾用 `## 采集渠道与检索关键词` 与 `## 完整性说明` 附方法说明。
 
-招投标 / 中标监测写作前用 `dti_script_run({script:"build_monitor_index", args:["--run-dir","runs/<run_id>"]})`：它读 `verified_items.json`（只取 `verdict=keep`）与候选包，合并候选里的中文 / 英文字段，输出 `monitor_index.json`（`counts`、`groups`、`deadlines`、`items`）与 `monitor_index.md`（带编号的字段行骨架）。渲染器也能解析旧的叙述式 monitor 报告：从加粗金额、日期、链接回退抽取，其余单元格写「未载明」。
+招投标 / 中标监测写作前用 `dti_script_run({script:"build_monitor_index", args:["--run-dir","runs/<run_id>"]})`：它读 `verified_items.json`（只取 `verdict=keep`）与候选包，合并候选里的中文 / 英文字段，输出 `monitor_index.json`（`counts`、`groups`、`deadlines`、`items`）与 `monitor_index.md`（带编号的字段行骨架）。渲染器同时支持叙述式 monitor 报告：从加粗金额、日期、链接抽取字段，其余单元格写「未载明」。
 
 ---
 
@@ -222,11 +222,9 @@ interface RunErrorEntry {
 
 ---
 
-## 五、历史回溯（已退役）
+## 五、运行记录与存储边界
 
-运行记录与错误明细现在只存于宿主 storageDomain 的 `runs` 表。旧的 `scripts/backfill-run-errors.mjs` 与 `runs.jsonl` 属于文件时代，已不能修复当前历史记录：`backfill:runs` npm 命令和文档推荐已删除。
-
-脚本路径暂时保留，仅用于让旧书签或旧脚本明确失败并打印退役说明；它会以非零状态退出，不读取或改写任何文件。需要修复当前记录时应新增幂等的插件启动迁移，通过 storageDomain 接口读写，不能直接编辑宿主的 storage 文件。
+运行记录与错误明细只存于宿主 storageDomain 的 `runs` 表，页面只读该表；`runs.jsonl` 不是记录来源。`scripts/backfill-run-errors.mjs` 不读取或改写任何文件，只打印当前记录位置并以非零状态退出；需要修复当前记录时，新增幂等的插件启动迁移，通过 storageDomain 接口读写，不能直接编辑宿主的 storage 文件。
 
 ---
 
@@ -255,7 +253,7 @@ interface RunErrorEntry {
 4. 补或改测试（`test/page-data.test.mjs`、`test/report-gate.test.mjs`、`test/report-style-prompt.test.mjs`）
 5. `npm run build && npm test`
 
-不要只改其中一处：三处各自为政正是历史上排版反复返工的根因。
+不要只改其中一处：这三处引用同一契约来源，只改其中一处会导致闸门、页面与写作口径不一致。
 
 ---
 

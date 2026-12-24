@@ -9,11 +9,11 @@ DTi Intelligence (DTi) runs in [DeepSeek Harness](https://github.com/deepseek-ai
 3. The Feishu App ID and secret are not here; dsh-plugin-feishu-im owns them (`~/.dsh/feishu-im/state.json`). DTi stores only the chat id, and a blank value follows the feishu-im default chat.
 4. Start a new session and pick the **Intelligence Expert** preset.
 
-Install and troubleshooting: [README quick start](../README.md#install).
+Install and troubleshooting: [README quick start](../README.md#安装).
 
 ## The Intelligence Expert preset
 
-Intelligence Expert is the main-session preset. It orchestrates six subagents to produce a daily report and periodic research:
+Intelligence Expert is the main-session preset. It orchestrates seven subagents to produce a daily report and periodic research:
 
 | Stage | Role | Duty |
 |---|---|---|
@@ -21,12 +21,13 @@ Intelligence Expert is the main-session preset. It orchestrates six subagents to
 | Verify | verifier | Deduplicate, check first-publish date, grade sources, close counts, lint format |
 | Analyze | analyst | Cluster, rank, and find trends and counterexamples |
 | Write | daily-writer / research-writer | Draft the daily or research report from the template |
+| Illustrate | painter | Draw illustrations and layout notes for pictorial tasks without editing the report text |
 
-The Intelligence Expert preset never searches directly, pads counts, fabricates, or recycles old news. Every claim must trace back to a source and date. Full architecture: [README](../README.md#architecture).
+The Intelligence Expert preset never searches directly, pads counts, fabricates, or recycles old news. Every claim must trace back to a source and date. Full architecture: [README](../README.md#架构).
 
 ## Automation tasks
 
-Built-in templates cover digital twin, policy, technology, and healthcare (daily, weekly, and monthly each), plus tender & award monitoring and patent monitoring. The task page is under the "DTi Intelligence" sidebar → "Tasks" tab:
+Built-in templates cover digital twin, policy, technology, and healthcare (daily, weekly, and monthly each), plus AI news, newspaper, bedtime story, tender & award monitoring, and patent monitoring, 17 templates in total. The task page is under the "DTi Intelligence" sidebar → "Tasks" tab:
 
 - **Add** a template = enable the built-in task (dormant→active, no new record).
 - **Copy as my task** = create an editable copy; change its category and instruction.
@@ -37,7 +38,7 @@ The task instruction is the only executable order at runtime. The description, c
 ## Deliverables
 
 - Daily: 15–25 items, four emoji categories, each with source, date, and link.
-- Weekly: 3–5 deep themes, each with an event chain, evidence, and impact.
+- Weekly: 3–5 deep themes, each with an event chain, impact judgment, counterexamples and uncertainty, and watch indicators.
 - Monthly: cross-month trends and a data-quality audit; trends must be backed by scripted numbers.
 
 The only push channel supported today is Feishu. No push happens during quiet hours.
