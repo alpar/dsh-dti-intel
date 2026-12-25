@@ -85,11 +85,25 @@ export interface RunRow {
   errorCount: number
   trigger: string
   sessionId: string
+  /** The dead pointer a repair moved out of sessionId; still a cost tree root. */
+  sessionIdOriginal?: string
+  /**
+   * Serve-time fact, never stored: the host auto-resumed this session after a
+   * restart (its durable log holds a `session-auto-resume` continuation and a
+   * later turn). A stored `canceled` still describes the interrupted turn.
+   */
+  resumed?: boolean
   message: string
   errors: RunError[]
   waves: unknown[]
   roles: unknown[]
   roleMetrics: RoleMetricRow[]
+  /**
+   * Whole-tree cost for this run: the lead session plus every subagent
+   * descendant, joined from dsh-cost-meter at read time. Older runs have no
+   * roleMetrics, so summing role rows alone dropped their cost entirely.
+   */
+  cost?: RoleCostRow
   runtime: unknown
   delivery?: unknown
 }
@@ -275,6 +289,13 @@ interface CostMeterLike {
   getState?: () => Promise<unknown> | unknown
 }
 
+/** One session's place in the run tree, read from the host session directory. */
+interface SessionTreeRow {
+  id: string
+  parent?: string
+  origin?: string
+}
+
 /** dsh-cost-meter's display currency, copied from its own config. */
 interface MoneyMeta {
   currency: string
@@ -357,59 +378,191 @@ function finiteOrZero(value: unknown): number {
   return Number.isFinite(n) && n >= 0 ? n : 0
 }
 
+/** Normalize the host session directory (sessionQuery / sessionController / sessions). */
+function sessionTreeRows(rows: unknown): SessionTreeRow[] {
+  if (!Array.isArray(rows)) return []
+  const out: SessionTreeRow[] = []
+  for (const item of rows) {
+    if (item === null || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    const header = row.header !== null && typeof row.header === 'object'
+      ? row.header as Record<string, unknown>
+      : undefined
+    const id = String(header?.id ?? row.sessionId ?? row.id ?? '')
+    if (id.length === 0) continue
+    const parent = String(header?.parentSession ?? header?.parentSessionId ?? row.parentSessionId ?? row.parentSession ?? '')
+    const origin = header?.origin ?? row.origin
+    out.push({
+      id,
+      ...(parent.length > 0 ? { parent } : {}),
+      ...(typeof origin === 'string' && origin.length > 0 ? { origin } : {}),
+    })
+  }
+  return out
+}
+
 /**
- * Attach per-session cost to each run's role metrics.
+ * Read the host's session directory. `sessionQuery.listSessions()` is the
+ * lightest source: it returns cached headers (id, parentSession, origin) for
+ * the whole corpus. The session controller's list is the fallback for hosts
+ * that mount only one of them. Any failure reads as an empty directory — the
+ * cost join then falls back to roleMetrics and must never empty the runs list.
+ */
+async function readSessionTree(ctx: { getSessionController?: () => unknown; getSessionQuery?: () => unknown }): Promise<SessionTreeRow[]> {
+  const query = (() => { try { return ctx.getSessionQuery?.() } catch { return undefined } })() as
+    { listSessions?: () => unknown } | undefined
+  if (query !== undefined && typeof query.listSessions === 'function') {
+    try {
+      const rows = sessionTreeRows(await query.listSessions())
+      if (rows.length > 0) return rows
+    } catch { /* fall back to the controller */ }
+  }
+  const controller = (() => { try { return ctx.getSessionController?.() } catch { return undefined } })() as
+    { list?: (request: Record<string, unknown>) => unknown } | undefined
+  if (controller === undefined || typeof controller.list !== 'function') return []
+  try {
+    const result = await controller.list({})
+    const value = result !== null && typeof result === 'object' && 'items' in (result as Record<string, unknown>)
+      ? (result as { items?: unknown }).items
+      : result
+    return sessionTreeRows(value)
+  } catch { return [] }
+}
+
+/** Child → parent map, keeping only delegated children (forks stay separate). */
+function sessionChildrenOf(rows: readonly SessionTreeRow[]): Map<string, string[]> {
+  const children = new Map<string, string[]>()
+  for (const row of rows) {
+    if (row.parent === undefined) continue
+    if (row.origin !== undefined && row.origin !== 'subagent') continue
+    const list = children.get(row.parent)
+    if (list === undefined) children.set(row.parent, [row.id])
+    else list.push(row.id)
+  }
+  return children
+}
+
+/** Root session plus every subagent descendant. */
+function sessionTreeOf(root: string, children: Map<string, string[]>): Set<string> {
+  const tree = new Set<string>([root])
+  const queue = [root]
+  while (queue.length > 0) {
+    const current = queue.pop() as string
+    for (const child of children.get(current) ?? []) {
+      if (tree.has(child)) continue
+      tree.add(child)
+      queue.push(child)
+    }
+  }
+  return tree
+}
+
+/**
+ * Attach per-session cost to each run's role metrics, and the whole-tree cost
+ * to the run itself.
  *
  * Cost lives in another plugin and changes as its ledger flushes, so it is
  * joined on read, never frozen into the run record. The service caps a query at
  * 100 ids, so a page is queried in chunks. Missing or absent cost-meter simply
  * leaves the rows without cost; the page hides the column instead of showing 0.
+ *
+ * The run total is the lead session plus every subagent descendant from the
+ * host session directory. Summing roleMetrics alone under-reported every run
+ * whose child sessions were not recorded there — and old runs without
+ * roleMetrics showed no cost at all.
  */
-export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[] }>(ctx: { getCostMeter(): unknown }, runs: T[]): Promise<T[]> {
-  const ids = [...new Set(runs.flatMap(run => run.roleMetrics.map(metric => metric.sessionId)).filter(Boolean))]
-  if (ids.length === 0) return runs
+export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; sessionId?: string; sessionIdOriginal?: string; cost?: RoleCostRow }>(
+  ctx: { getCostMeter(): unknown; getSessionController?: () => unknown; getSessionQuery?: () => unknown },
+  runs: T[],
+): Promise<T[]> {
   let meter: unknown
   try { meter = ctx.getCostMeter() } catch { return runs }
   const query = (meter as CostMeterLike | undefined)?.getSessionListCosts
   if (typeof query !== 'function') return runs
+  const rows = await readSessionTree(ctx)
+  const children = sessionChildrenOf(rows)
+  const runIds = new Map<T, Set<string>>()
+  const all = new Set<string>()
+  for (const run of runs) {
+    const ids = new Set<string>()
+    // Old rows cleared their dead pointer into sessionIdOriginal; the cost
+    // ledger may still hold that session, so use it as the tree root.
+    const root = String(run.sessionId || run.sessionIdOriginal || '')
+    if (root.length > 0) for (const id of sessionTreeOf(root, children)) ids.add(id)
+    for (const metric of run.roleMetrics) {
+      const id = String(metric.sessionId || '')
+      if (id.length > 0) ids.add(id)
+    }
+    runIds.set(run, ids)
+    for (const id of ids) all.add(id)
+  }
+  const ids = [...all]
+  if (ids.length === 0) return runs
   const money = await resolveMoneyMeta(meter)
   const byId = new Map<string, RoleCostRow>()
-  for (let offset = 0; offset < ids.length; offset += 100) {
-    const chunk = ids.slice(offset, offset + 100)
-    try {
-      const rows = await query.call(meter, { sessionIds: chunk, period: 'total' })
-      for (const item of Array.isArray(rows) ? rows : []) {
-        if (item === null || typeof item !== 'object') continue
-        const row = item as Record<string, unknown>
-        if (row.found !== true) continue
-        const cost = finiteOrZero(row.cost || row.apiCost)
-        const cny = Number(row.costCny)
-        const eur = Number(row.costEur)
-        byId.set(costId(row.id), {
-          cost,
-          ...(Number.isFinite(cny) && cny >= 0 ? { costCny: cny } : {}),
-          calls: finiteOrZero(row.calls),
-          input: finiteOrZero(row.input),
-          output: finiteOrZero(row.output),
-          cacheRead: finiteOrZero(row.cacheRead),
-          displayCost: displayAmountOf({
+  // The ledger spells a lead session `session-<id>` and most subagents bare,
+  // and the cost service matches ids exactly. Query the ids as given first,
+  // then retry only the misses with the other spelling, so a prefix mismatch
+  // between the session directory and the ledger cannot silently read as
+  // `found: false`. Results are keyed by the normalized id either way.
+  const ask = async (wanted: string[]): Promise<void> => {
+    for (let offset = 0; offset < wanted.length; offset += 100) {
+      const chunk = wanted.slice(offset, offset + 100)
+      try {
+        const rows = await query.call(meter, { sessionIds: chunk, period: 'total' })
+        for (const item of Array.isArray(rows) ? rows : []) {
+          if (item === null || typeof item !== 'object') continue
+          const row = item as Record<string, unknown>
+          if (row.found !== true) continue
+          const cost = finiteOrZero(row.cost || row.apiCost)
+          const cny = Number(row.costCny)
+          const eur = Number(row.costEur)
+          byId.set(costId(row.id), {
             cost,
-            costCny: Number.isFinite(cny) ? cny : undefined,
-            costEur: Number.isFinite(eur) ? eur : undefined,
-          }, money),
-          currency: money.currency,
-          symbol: money.symbol,
-          decimals: money.decimals,
-        })
-      }
-    } catch { /* cost is an enhancement: a failed join must not empty the list */ }
+            ...(Number.isFinite(cny) && cny >= 0 ? { costCny: cny } : {}),
+            calls: finiteOrZero(row.calls),
+            input: finiteOrZero(row.input),
+            output: finiteOrZero(row.output),
+            cacheRead: finiteOrZero(row.cacheRead),
+            displayCost: displayAmountOf({
+              cost,
+              costCny: Number.isFinite(cny) ? cny : undefined,
+              costEur: Number.isFinite(eur) ? eur : undefined,
+            }, money),
+            currency: money.currency,
+            symbol: money.symbol,
+            decimals: money.decimals,
+          })
+        }
+      } catch { /* cost is an enhancement: a failed join must not empty the list */ }
+    }
   }
+  await ask(ids)
+  const missed = ids.filter(id => !byId.has(costId(id)))
+  if (missed.length > 0) await ask(missed.map(id => id.startsWith('session-') ? id.slice('session-'.length) : 'session-' + id))
   if (byId.size === 0) return runs
   for (const run of runs) {
     for (const metric of run.roleMetrics) {
       const cost = byId.get(costId(metric.sessionId))
       if (cost !== undefined) metric.cost = cost
     }
+    let total: RoleCostRow | undefined
+    for (const id of runIds.get(run) ?? []) {
+      const cost = byId.get(costId(id))
+      if (cost === undefined) continue
+      if (total === undefined) {
+        total = { ...cost }
+      } else {
+        total.cost += cost.cost
+        total.calls += cost.calls
+        total.input += cost.input
+        total.output += cost.output
+        total.cacheRead += cost.cacheRead
+        if (total.displayCost !== undefined && cost.displayCost !== undefined) total.displayCost += cost.displayCost
+        else delete total.displayCost
+      }
+    }
+    if (total !== undefined) run.cost = total
   }
   return runs
 }
@@ -476,6 +629,9 @@ function normalizeRun(row: RunLike): RunRow {
     errorCount: Number(row.errorCount ?? 0),
     trigger: String(row.trigger ?? ''),
     sessionId: String(row.sessionId ?? ''),
+    ...(typeof row.sessionIdOriginal === 'string' && row.sessionIdOriginal.length > 0
+      ? { sessionIdOriginal: row.sessionIdOriginal }
+      : {}),
     message: String(row.message ?? ''),
     // Per-error detail (severity + message + code) the runner captures, so the
     // Runs page can expand a run into an error list instead of one summary line.

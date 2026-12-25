@@ -24,6 +24,21 @@ function runKeyOf(run: Record<string, unknown>): string {
   return String(run.runId || run.sessionId || '')
 }
 
+/**
+ * Attach the host's auto-resume fact to one run row.
+ *
+ * The run row itself is written before a restart; the host then continues the
+ * same session in a fresh turn, so the stored `canceled` is a fact about the
+ * interrupted turn, not about the work. The session log is the durable proof,
+ * so the flag is read at serve time and never overwrites the stored status.
+ */
+function withAutoResume<T extends { sessionId?: unknown }>(ctx: PageContext, run: T): T {
+  const sessionId = String(run.sessionId || '')
+  if (sessionId.length === 0) return run
+  const evidence = ctx.autoResumeOf(sessionId)
+  return evidence !== undefined && evidence.resumed ? { ...run, resumed: true } : run
+}
+
 export function createRunsService(ctx: PageContext): PageHandlers {
   return {
     async 'runs.list'(request: PageRequest): Promise<void> {
@@ -43,7 +58,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
       const counts = runCounts(all, { taskId, days })
       const rows = await attachRoleCosts(ctx, page.items as unknown as RunRow[])
       request.json(200, {
-        runs: rows.map(row => ({ ...row, errors: [] })), total: page.total, limit: paging.limit, counts,
+        runs: rows.map(row => withAutoResume(ctx, { ...row, errors: [] })), total: page.total, limit: paging.limit, counts,
         nextBefore: page.nextBefore,
         hasMore: page.hasMore,
         invalidCursor: page.invalidCursor,
@@ -68,7 +83,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         return
       }
       const [withCost] = await attachRoleCosts(ctx, [detail as unknown as RunRow])
-      request.json(200, { run: withCost })
+      request.json(200, { run: withAutoResume(ctx, withCost) })
     },
 
     async 'runs.history'(request: PageRequest): Promise<void> {
@@ -82,7 +97,7 @@ export function createRunsService(ctx: PageContext): PageHandlers {
         .filter(run => String(run.taskId || '') === id)
       // `total` is the match count, not the page size: reporting the sliced
       // length made "20 / 20" look complete when 200 runs matched.
-      request.json(200, { items: matched.slice(0, limit), total: matched.length })
+      request.json(200, { items: matched.slice(0, limit).map(run => withAutoResume(ctx, run)), total: matched.length })
     },
 
     async 'runs.cancel'(request: PageRequest): Promise<void> {

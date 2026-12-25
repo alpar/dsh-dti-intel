@@ -5,6 +5,7 @@ import { createPageHandler } from '../plugin-page/index.js'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { memoryRunTable, memorySchedulerTable } from './helpers/memory-run-table.mjs'
 
 function fixture() {
@@ -585,4 +586,192 @@ test('/runs still lists a run when no cost-meter is mounted', async () => {
     assert.ok(row)
     assert.equal(row.roleMetrics[0].cost, undefined)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('run cost covers the whole session tree when roleMetrics has no rows (old runs)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-oldcost-'))
+  try {
+    const runs = memoryRunTable([{
+      runId: 'run-old', taskId: 'a', title: '旧日报', status: 'success',
+      startedAt: '2026-12-10T00:00:00Z', finishedAt: '2026-12-10T00:30:00Z', sessionId: 'session-root',
+    }])
+    const h = handlerFor(dir, {
+      getCostMeter: () => ({
+        getState: async () => ({ config: { currency: 'USD', symbol: '$', decimals: 2, exchangeRate: 1, fxRates: {} } }),
+        getSessionListCosts: async ({ sessionIds }) => sessionIds.map(id => ({
+          id, found: true, cost: id === 'session-root' ? 0.1 : id === 'kid-1' ? 0.2 : 0.05,
+          calls: 1, input: 10, output: 5, cacheRead: 0,
+        })),
+      }),
+      getSessionController: () => ({
+        list: async () => ({
+          items: [
+            { sessionId: 'session-root', origin: 'dsh-dti-intel' },
+            { sessionId: 'kid-1', parentSessionId: 'session-root', origin: 'subagent' },
+            { sessionId: 'kid-2', parentSessionId: 'kid-1', origin: 'subagent' },
+            { sessionId: 'other-fork', parentSessionId: 'session-root', origin: 'fork' },
+          ],
+        }),
+      }),
+    }, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-old')
+    assert.ok(row.cost, 'the run carries a tree total even with no roleMetrics')
+    assert.ok(Math.abs(row.cost.cost - 0.35) < 1e-9, 'root + child + grandchild; a non-subagent fork is excluded')
+    assert.equal(row.cost.calls, 3)
+    assert.equal(row.roleMetrics.length, 0)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('run cost includes subagent sessions that roleMetrics never recorded', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-missedchild-'))
+  try {
+    const runs = memoryRunTable([{
+      runId: 'run-missed', taskId: 'a', title: '漏记', status: 'success',
+      startedAt: '2026-12-15T00:00:00Z', finishedAt: '2026-12-15T00:30:00Z', sessionId: 'session-root',
+      roleMetrics: [
+        { role: 'main', sessionId: 'session-root', startedAt: '2026-12-15T00:00:00Z', finishedAt: '2026-12-15T00:02:00Z', wallMs: 120000, activeMs: 30000, events: 10, steps: 5, toolCalls: 8, turns: 1 },
+        { role: 'dti-verifier', sessionId: 'kid-1', startedAt: '2026-12-15T00:00:20Z', finishedAt: '2026-12-15T00:01:20Z', wallMs: 60000, activeMs: 50000, events: 8, steps: 4, toolCalls: 6, turns: 2 },
+      ],
+    }])
+    const h = handlerFor(dir, {
+      getCostMeter: () => ({
+        getState: async () => ({ config: { currency: 'USD', symbol: '$', decimals: 2, exchangeRate: 1, fxRates: {} } }),
+        getSessionListCosts: async ({ sessionIds }) => sessionIds.map(id => ({
+          id, found: true, cost: id === 'session-root' ? 0.1 : id === 'kid-1' ? 0.2 : id === 'kid-missing' ? 0.3 : 0,
+          calls: 1, input: 10, output: 5, cacheRead: 0,
+        })),
+      }),
+      getSessionController: () => ({
+        list: async () => ({
+          items: [
+            { sessionId: 'session-root' },
+            { sessionId: 'kid-1', parentSessionId: 'session-root', origin: 'subagent' },
+            { sessionId: 'kid-missing', parentSessionId: 'session-root', origin: 'subagent' },
+          ],
+        }),
+      }),
+    }, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-missed')
+    assert.ok(Math.abs(row.cost.cost - 0.6) < 1e-9, 'the tree total includes the session absent from roleMetrics')
+    const verifier = row.roleMetrics.find(metric => metric.role === 'dti-verifier')
+    assert.equal(verifier.cost.cost, 0.2, 'per-role detail is still attached')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the run row prefers the whole-tree cost over summing role rows', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
+  const start = client.indexOf('function roleCostOf(')
+  const end = client.indexOf('function roleShort(')
+  assert.ok(start >= 0 && end > start, 'cost helpers must be in the assembled client')
+  const helpers = new Function(client.slice(start, end) + '\nreturn { runCostTotals, roleCostTotals };')()
+  const metrics = [
+    { cost: { cost: 0.1, calls: 2, displayCost: 0.7, symbol: '¥', decimals: 4 } },
+    { cost: { cost: 0.2, calls: 3, displayCost: 1.4, symbol: '¥', decimals: 4 } },
+  ]
+  const tree = { cost: { cost: 0.5, calls: 9, displayCost: 3.5, symbol: '¥', decimals: 4 } }
+  const old = { cost: { cost: 0.4, calls: 7, displayCost: 2.8, symbol: '¥', decimals: 4 } }
+  assert.equal(helpers.runCostTotals(tree, metrics).amount, 3.5, 'tree total wins when present')
+  assert.equal(helpers.runCostTotals(old, []).amount, 2.8, 'an old run with no roleMetrics still shows its cost')
+  assert.ok(Math.abs(helpers.runCostTotals({}, metrics).amount - 2.1) < 1e-9, 'falls back to summing role rows')
+  assert.equal(helpers.runCostTotals({}, []).measured, false, 'no cost data stays unmeasured')
+})
+
+test('/runs marks a canceled run that the host auto-resumed, without rewriting its stored status', async (t) => {
+  if (spawnSync('zstd', ['--version'], { encoding: 'utf8' }).status !== 0) { t.skip('zstd is not installed here'); return }
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-resumed-'))
+  try {
+    const sessions = join(dir, 'sessions')
+    const sessionDir = join(sessions, 'project-a', 'session-resumed')
+    mkdirSync(sessionDir, { recursive: true })
+    const events = [
+      { type: 'turn/start', seq: 1 },
+      { type: 'turn/end', seq: 2, data: { reason: { kind: 'aborted', reason: { kind: 'disposed' } } } },
+      { type: 'agent/inbox/spliced', seq: 3, data: { inserted: [{ source: { kind: 'session-auto-resume' } }] } },
+      { type: 'turn/start', seq: 4 },
+      { type: 'turn/end', seq: 5, data: { reason: { kind: 'completed' } } },
+    ]
+    const plain = join(dir, 'resumed.jsonl')
+    writeFileSync(plain, events.map(event => JSON.stringify(event)).join('\n') + '\n')
+    const packed = spawnSync('zstd', ['-q', '-f', plain, '-o', join(sessionDir, 'session.v4.jsonl.zstd')], { encoding: 'utf8' })
+    assert.equal(packed.status, 0)
+
+    const rows = [
+      { runId: 'run-resumed', taskId: 'a', title: '续跑', status: 'canceled', startedAt: '2026-12-24T13:30:24Z', sessionId: 'session-resumed' },
+      { runId: 'run-plain', taskId: 'a', title: '普通取消', status: 'canceled', startedAt: '2026-12-23T13:30:24Z', sessionId: 'session-plain' },
+    ]
+    const table = memoryRunTable(rows)
+    const h = handlerFor(dir, { sessionsRoot: () => sessions }, table)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const listed = JSON.parse(r.body).runs
+    assert.equal(listed.find(run => run.runId === 'run-resumed').resumed, true)
+    assert.equal(listed.find(run => run.runId === 'run-plain').resumed, undefined, 'no evidence must not invent a resume')
+    assert.equal(table.get('run-resumed').status, 'canceled', 'the stored run record is not rewritten')
+
+    const detail = res()
+    await h({ method: 'GET', url: '/dti-page/run/detail?key=run-resumed', headers: {} }, detail)
+    assert.equal(JSON.parse(detail.body).run.resumed, true)
+
+    const history = res()
+    await h({ method: 'GET', url: '/dti-page/run/history?id=a', headers: {} }, history)
+    assert.equal(JSON.parse(history.body).items.find(run => run.runId === 'run-resumed').resumed, true)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the run row renders the resumed chip only when the server marked the run', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
+  const row = client.slice(client.indexOf('function RunRow('), client.indexOf('function pagedState('))
+  assert.ok(row.includes("run.resumed === true"), 'the chip is conditional on the server flag')
+  assert.ok(row.includes("t('runResumed')"), 'the chip uses the shared copy key')
+  const constants = await readFile(new URL('../plugin-page/client-src/constants.js', import.meta.url), 'utf8')
+  assert.ok(constants.includes("runResumed: '已续跑'"))
+  assert.ok(constants.includes("runResumed: 'Resumed'"))
+})
+
+test('the resumed chip uses the same pill style as the board rail 已补跑 chip', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const styles = await readFile(new URL('../plugin-page/client-src/styles-components.js', import.meta.url), 'utf8')
+  const panels = await readFile(new URL('../plugin-page/client-src/styles-panels.js', import.meta.url), 'utf8')
+  const ruleOf = (text, cls) => {
+    const at = text.indexOf('.' + cls + ' {')
+    assert.ok(at >= 0, 'missing style rule .' + cls)
+    return text.slice(at, text.indexOf('}', at) + 1).replace(/\s+/g, ' ')
+  }
+  const resumed = ruleOf(styles, 'dti-run-resumed')
+  const recovered = ruleOf(panels, 'dti-health-recovered')
+  for (const decl of ['padding: 0 6px', 'border: 0.5px solid var(--dti-border)', 'border-radius: 999px',
+    'font-size: 11px', 'color: var(--dti-text-mute)', 'white-space: nowrap']) {
+    assert.ok(resumed.includes(decl), 'resumed chip must share the 已补跑 pill: ' + decl)
+    assert.ok(recovered.includes(decl), '已补跑 pill is the reference style: ' + decl)
+  }
+  assert.equal(resumed.includes('--dti-business'), false, 'the resumed chip no longer paints a blue fill')
+})
+
+test('the 费用 amount itself is the cost-detail toggle, with no second 费用 button', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const source = await readFile(new URL('../plugin-page/client-src/runs.js', import.meta.url), 'utf8')
+  const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
+  const row = source.slice(source.indexOf('function RunRow('), source.indexOf('/** Paged list state'))
+  assert.ok(row.includes('const costEntry = roleMetrics.length > 0'), 'the cost entry only opens a panel that exists')
+  assert.ok(row.includes('onClick: toggleRoles'), 'the cost text toggles the role/cost panel')
+  assert.ok(row.includes("'aria-expanded': rolesOpen ? 'true' : 'false'"), 'the cost text carries its expanded state')
+  assert.ok(row.includes('dti-run-costtoggle'), 'the cost text is the toggle')
+  assert.ok(row.includes('roleTotals.measured ? costText'), 'the toggle keeps the 费用 ¥xxx amount text')
+  assert.equal(row.includes("t('costColumn')"), false, 'no second 费用 button is rendered')
+  assert.equal(row.includes('dti-role-toggle'), false, 'the separate role toggle button is gone')
+  assert.equal(row.includes('slowestRole'), false, 'the slowest-role suffix is gone from the run row')
+  assert.equal(row.includes('roleToggleText'), false, 'no assembled 角色 N · 最慢 text remains')
+  assert.equal(source.includes('slowestRole'), false, 'the slowest-role computation is removed')
+  assert.equal(client.includes('slowestRole'), false, 'the built client carries no slowest-role text')
+  const constants = await readFile(new URL('../plugin-page/client-src/constants.js', import.meta.url), 'utf8')
+  assert.equal(constants.includes('slowestRole:'), false, 'the dead copy key is removed')
+  assert.equal(constants.includes('roleCount:'), false, 'the dead role-count key is removed')
+  assert.ok(constants.includes("costColumn: '费用'"), 'the column label stays')
+  assert.ok(constants.includes("costColumn: 'Cost'"), 'the English column label stays')
 })

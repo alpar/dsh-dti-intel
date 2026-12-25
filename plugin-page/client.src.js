@@ -111,7 +111,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       duration: '耗时', steps: '步骤', toolCalls: '工具调用', errors: '{count} 条错误',
       roleCostsTitle: '角色耗时', roleCostsHint: '按开始时间排序 · 活跃占比 = 活跃 / 墙钟',
       roleColumn: '角色', showRoleDetails: '展开角色耗时', hideRoleDetails: '收起角色耗时',
-      roleCount: '角色 {count}', slowestRole: '最慢 {role} {time}', notMeasured: '—',
+      notMeasured: '—',
       costSummary: '费用 {amount}', costSummaryUsd: '费用 {usd}',
       wallClock: '墙钟', activeTime: '活跃', activeRatio: '活跃占比', costColumn: '费用', tokenColumn: 'Token', turnsColumn: '回合',
       costTotal: '本轮合计', costCalls: '{count} 次调用', costSource: '数据来自 dsh-cost-meter 账本',
@@ -155,7 +155,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
        newTaskTitle: '新建任务', newTaskDefaultTitle: '我的情报任务', titlePlaceholder: '给任务起个名字', instructionPlaceholder: '例如：读取今日相关领域的技术发布、产业动态与政策信号，按「结论—证据—风险」整理成一份可复核的情报简报。',  creating: '创建中…', titleRequired: '请输入任务标题', instructionRequired: '请输入任务指令', create: '创建', createFailed: '创建失败',
       forceRefresh: '强制刷新',
       instructionField: '任务指令', descriptionField: '任务说明',
-      runningNow: '运行中', cancel: '取消',
+      runningNow: '运行中', cancel: '取消', runResumed: '已续跑',
       runHealth: '运行健康', recentIssues: '最近问题', nextRuns: '下次运行', loadMore: '加载更多',
       healthWindowDays: '最近 {count} 天', healthWindowAll: '全部时间', healthViewRuns: '查看运行', healthRuns: '运行',
       healthNoIssues: '最近 {count} 天没有异常运行', healthNoIssuesAll: '没有异常运行', healthRecovered: '已补跑',
@@ -167,6 +167,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       runErrNoArtifact: '本轮标记成功，但未产生任何报告文件。', runErrNoTurnBoundary: '未记录到回合结束，结果未知。',
       runErrUnknownRestart: '进程重启前无法确认本轮是否结束，结果未知；为避免重复执行，未自动重试。',
       runErrRecovered: '进程重启前回合已结束（{status}），按该终态收口。', runErrSkippedOverlap: '上一轮尚未结束，本调度点跳过。',
+      runErrImageInvalid: '报告已写入，但内嵌图片损坏（多为复制时被截断），配图无法显示。',
   showRail: '展开右侧', hideRail: '收起右侧', collapsePanel: '收起面板', expandPanel: '展开面板', more: '更多操作', freqOnce: '仅一次', allTemplatesAdded: '所有模板都已添加。删除对应任务后，模板会重新出现在这里。', tasksFromTemplateOnly: '任务由模板创建，下方模板区选一个即可。', duplicate: '复制任务', copySuffix: '（副本）', deleteTask: '删除任务', deleteTaskConfirm: '确定删除「{title}」？此操作不可恢复。', sortBy: '排序', sortRecent: '最近运行', sortTitle: '名称', sortStatus: '状态', pickedCount: '{count} 项已选', clearPicked: '取消选择', bulkFailed: '{count}/{total} 项操作失败：{reason}', bannerScheduleUnavailable: '任务服务当前不可用，任务与运行数据无法读取', bannerRecentIssues: '有 {count} 个任务最近运行异常', dismissBanner: '关闭提示', actionFailed: '操作失败', 
       newTask: '新建任务', autoMode: '自动模式', status: '状态',
       notices: '通知中心', taskPrompt: '任务指令', workspace: '工作区',
@@ -211,7 +212,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       duration: 'Duration', steps: 'Steps', toolCalls: 'Tool calls', errors: '{count} errors',
       roleCostsTitle: 'Role time', roleCostsHint: 'Sorted by start time · Active ratio = active / wall clock',
       roleColumn: 'Role', showRoleDetails: 'Show role time', hideRoleDetails: 'Hide role time',
-      roleCount: 'Roles {count}', slowestRole: 'Slowest {role} {time}', notMeasured: '—',
+      notMeasured: '—',
       costSummary: 'Cost {amount}', costSummaryUsd: 'Cost {usd}',
       wallClock: 'Wall clock', activeTime: 'Active', activeRatio: 'Active ratio', costColumn: 'Cost', tokenColumn: 'Token', turnsColumn: 'Turns',
       costTotal: 'Run total', costCalls: '{count} calls', costSource: 'From the dsh-cost-meter ledger',
@@ -269,7 +270,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       newTask: 'New task', newTaskTitle: 'New task', newTaskDefaultTitle: 'My research task', titlePlaceholder: 'Name this task', instructionPlaceholder: 'e.g. Read today’s relevant-domain technical releases, industry moves and policy signals, then write a verifiable intelligence brief under Conclusion — Evidence — Risk.', autoMode: 'Auto mode', creating: 'Creating…', titleRequired: 'Task title is required', instructionRequired: 'Task instruction is required', create: 'Create', createFailed: 'Create failed',
       forceRefresh: 'Force refresh',
       instructionField: 'Task instruction', descriptionField: 'Description',
-      runningNow: 'Running', cancel: 'Cancel',
+      runningNow: 'Running', cancel: 'Cancel', runResumed: 'Resumed',
       runHealth: 'Run health', recentIssues: 'Recent issues', nextRuns: 'Next runs', loadMore: 'Load more',
       healthWindowDays: 'Last {count} days', healthWindowAll: 'All time', healthViewRuns: 'View runs', healthRuns: 'Runs',
       healthNoIssues: 'No failed runs in the last {count} days', healthNoIssuesAll: 'No failed runs', healthRecovered: 'Re-ran',
@@ -281,6 +282,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       runErrNoArtifact: 'The run was marked successful but wrote no report file.', runErrNoTurnBoundary: 'No turn end was recorded; the result is unknown.',
       runErrUnknownRestart: 'A restart left this run unable to prove it finished; it was not retried automatically.',
       runErrRecovered: 'The turn had already ended before the restart ({status}); settled to that status.', runErrSkippedOverlap: 'The previous run was still active, so this occurrence was skipped.',
+      runErrImageInvalid: 'The report was written, but its inline images are damaged (usually truncated while copying) and cannot display.',
  status: 'Status', showRail: 'Show right rail', hideRail: 'Hide right rail', collapsePanel: 'Collapse panel', expandPanel: 'Expand panel', more: 'More actions', freqOnce: 'Once', allTemplatesAdded: 'Every template is already added. Delete its task and the template returns here.', tasksFromTemplateOnly: 'Tasks come from templates; pick one below.', duplicate: 'Duplicate', copySuffix: ' (Copy)', deleteTask: 'Delete task', deleteTaskConfirm: 'Delete "{title}"? This cannot be undone.', sortBy: 'Sort', sortRecent: 'Recent', sortTitle: 'Title', sortStatus: 'Status', pickedCount: '{count} selected', clearPicked: 'Clear', bulkFailed: '{count}/{total} failed: {reason}', bannerScheduleUnavailable: 'The schedule service is unavailable; tasks and runs cannot be read', bannerRecentIssues: '{count} task(s) failed recently', dismissBanner: 'Dismiss', actionFailed: 'Action failed', 
     },
   };
@@ -797,6 +799,10 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-run-status[data-status="failed"], .dti-run-status[data-status="timed_out"], .dti-run-status[data-status="canceled"], .dti-run-status[data-status="blocked_requires_user"], .dti-run-status[data-status="unknown_after_restart"] { color: var(--dti-err); }
     .dti-run-status[data-status="queued"], .dti-run-status[data-status="starting"], .dti-run-status[data-status="running"] { color: var(--dti-business); }
     .dti-run-statusdot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+    /* Same pill as the board rail's 「已补跑」 (.dti-health-recovered). */
+    .dti-run-resumed { flex: none; white-space: nowrap; padding: 0 6px;
+      border: 0.5px solid var(--dti-border); border-radius: 999px;
+      font-size: 11px; color: var(--dti-text-mute); }
     .dti-run-errorbadge { box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border: 0.5px solid color-mix(in srgb, currentColor 38%, var(--dti-line-soft)); border-radius: 999px; background: color-mix(in srgb, currentColor 8%, var(--dti-card)); color: var(--dti-warn); font: inherit; font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorbadge:hover { background: color-mix(in srgb, currentColor 14%, var(--dti-card)); }
     .dti-run-errorbadge[data-tone="error"] { color: var(--dti-err); }
@@ -844,11 +850,11 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     .dti-role-tl-bar[data-hot="true"] { background: color-mix(in srgb, var(--dti-warn) 62%, transparent); }
     .dti-role-tl-axis { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; margin-top: 4px; font-size: 9.5px; color: var(--dti-caption); }
     .dti-role-tl-ticks { display: flex; justify-content: space-between; }
-    .dti-role-toggle { display: inline; padding: 0; border: 0; background: none; color: var(--dti-caption); font: inherit; font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
-    .dti-role-toggle:hover { color: var(--dti-text); }
-    .dti-role-toggle .dti-role-chev { font-size: 9px; color: var(--dti-caption); display: inline-block; transition: transform .15s; }
-    .dti-role-toggle[aria-expanded="true"] { color: var(--dti-text); }
-    .dti-role-toggle[aria-expanded="true"] .dti-role-chev { transform: rotate(180deg); }
+    .dti-run-costtoggle { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font-family: inherit; font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .dti-run-costtoggle:hover { color: var(--dti-text); }
+    .dti-run-costtoggle .dti-role-chev { font-size: 9px; color: var(--dti-caption); display: inline-block; transition: transform .15s; }
+    .dti-run-costtoggle[aria-expanded="true"] { color: var(--dti-text); }
+    .dti-run-costtoggle[aria-expanded="true"] .dti-role-chev { transform: rotate(180deg); }
     @media (max-width: 720px) {
       .dti-role-opt { display: none; }
       .dti-role-tl-row, .dti-role-tl-axis { grid-template-columns: 72px minmax(0, 1fr); }
@@ -4597,6 +4603,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     if (code === 'unknown_after_restart') return t('runErrUnknownRestart');
     if (code === 'recovered_after_restart') return t('runErrRecovered', { status: String((item && item.status) || '') });
     if (code === 'SKIPPED_OVERLAP') return t('runErrSkippedOverlap');
+    if (code === 'REPORT_IMAGE_INVALID') return t('runErrImageInvalid');
     return stripLegacyDigest(String((item && item.message) || ''));
   }
 
@@ -4657,6 +4664,18 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const amount = measured.reduce((sum, cost) => sum + Number(cost.displayCost || 0), 0);
     const money = measured.length > 0 ? roleMoneyOf(measured[0]) : { symbol: '$', decimals: 2 };
     return { amount, symbol: money.symbol, decimals: money.decimals, hasAmount: measured.length > 0, usd, calls, measured: costs.length > 0 };
+  }
+
+  /**
+   * The server joins the whole session tree (lead + every subagent) into
+   * `run.cost`. Old runs have no roleMetrics at all, and a run whose child
+   * session was never listed as a role still spent money; summing role rows
+   * alone under-reported both. Prefer the tree total, fall back to the rows.
+   */
+  function runCostTotals(run, metrics) {
+    const tree = run && run.cost;
+    if (tree && Number.isFinite(Number(tree.cost))) return roleCostTotals([{ cost: tree }]);
+    return roleCostTotals(metrics);
   }
 
   function roleShort(role) {
@@ -4730,7 +4749,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
 
   function RolePanel({ run, metrics }) {
     const rows = rolesInStartOrder(metrics);
-    const totals = roleCostTotals(rows);
+    const totals = runCostTotals(run, rows);
     const maxCost = rows.reduce((max, metric) => {
       const cost = roleCostOf(metric);
       return cost === null ? max : Math.max(max, Number(cost.cost || 0));
@@ -4826,17 +4845,12 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
     const roleMetrics = roleMetricsOf(run);
-    const roleTotals = roleCostTotals(roleMetrics);
-    const slowestRole = roleMetrics
-      .filter(metric => metric.role !== 'main')
-      .sort((left, right) => Number(right.activeMs) - Number(left.activeMs))[0];
+    const roleTotals = runCostTotals(run, roleMetrics);
     const costText = roleTotals.measured
       ? (roleTotals.hasAmount
         ? t('costSummary', { amount: formatMoney(roleTotals.amount, roleTotals.symbol, roleTotals.decimals) })
         : t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) }))
       : '';
-    const roleToggleText = t('roleCount', { count: roleMetrics.length })
-      + (slowestRole ? ' · ' + t('slowestRole', { role: roleShort(slowestRole.role), time: formatDuration(slowestRole.activeMs) }) : '');
     const triggerRaw = String(run.trigger || '');
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
@@ -4863,25 +4877,33 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
           }, busy ? '…' : t('runCancel')),
           openSessionButton)
       : openSessionButton;
+    // The cost text itself is the way into the role/cost panel: no second
+    // 费用 button. Old runs with a tree cost but no role rows have nothing to
+    // expand, so their cost stays plain text.
+    const costEntry = roleMetrics.length > 0
+      ? h('button', {
+          type: 'button', className: 'dti-run-meta dti-run-costtoggle', 'aria-expanded': rolesOpen ? 'true' : 'false',
+          title: rolesOpen ? t('hideRoleDetails') : t('showRoleDetails'),
+          onClick: toggleRoles,
+        }, roleTotals.measured ? costText : t('roleCostsTitle'), h('span', { className: 'dti-role-chev', 'aria-hidden': 'true' }, '▾'))
+      : (roleTotals.measured ? h('span', { className: 'dti-run-meta' }, costText) : null);
     return h('div', { className: 'dti-card dti-run-row' },
       h('div', { className: 'dti-run-summary' },
         h('div', { className: 'dti-run-main' },
           h('div', { className: 'dti-run-titleline' },
             h('span', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
             h('span', { className: 'dti-run-status', 'data-status': status },
-              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
+              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel),
+            run.resumed === true
+              ? h('span', { className: 'dti-run-resumed' }, t('runResumed'))
+              : null),
           h('div', { className: 'dti-run-metaline' },
             h('span', { className: 'dti-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
             h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
             h('span', { className: 'dti-run-meta' }, (Number(run.steps) > 0 || Number(run.toolCalls) > 0)
               ? t('steps') + ' ' + run.steps + ' · ' + t('toolCalls') + ' ' + run.toolCalls
               : t('notMeasured')),
-            roleTotals.measured ? h('span', { className: 'dti-run-meta' }, costText) : null,
-            roleMetrics.length > 0 ? h('button', {
-              type: 'button', className: 'dti-role-toggle', 'aria-expanded': rolesOpen ? 'true' : 'false',
-              title: rolesOpen ? t('hideRoleDetails') : t('showRoleDetails'),
-              onClick: toggleRoles,
-            }, roleToggleText, h('span', { className: 'dti-role-chev', 'aria-hidden': 'true' }, '▾')) : null,
+            costEntry,
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
       rolesOpen && roleMetrics.length > 0 ? h(RolePanel, { run, metrics: roleMetrics }) : null,

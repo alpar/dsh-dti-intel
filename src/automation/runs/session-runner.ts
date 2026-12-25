@@ -19,7 +19,7 @@
 import { randomUUID } from 'node:crypto'
 import { buildRunPrompt } from '../roles/prompt-builder.js'
 import { createRunWatchdog, minutesFromLimits, type RunWatchdog } from './run-watchdog.js'
-import { inspectArtifact } from './run-artifact.js'
+import { inspectArtifact, invalidImagesMessage } from './run-artifact.js'
 import { reconcileRecordedErrors } from './run-error-reconcile.js'
 import { mergeRoleMetrics, readRunTree, type SessionsLike } from './run-role-backfill.js'
 import { normalizePipelinePaths } from '../../paths.js'
@@ -453,6 +453,9 @@ async function superviseRun(context: RunContext): Promise<void> {
       taskId: String(task.id || ''),
       title: String(task.title || task.id || ''),
       status: 'running',
+      // Kept on the row so a restart recovery can tell a report-producing
+      // category (pictorial included) from one whose deliverable is not a report.
+      category: String(task.category || ''),
       trigger: context.triggerLabel === 'manual' ? '手动运行' : '定时触发',
       startedAt: startedAt.toISOString(),
       finishedAt: '',
@@ -589,6 +592,11 @@ async function finalizeRun(context: RunContext): Promise<SessionRunRecord> {
   } else if (artifact.kind === 'empty') {
     addError(context, '报告文件存在但内容为空：' + artifact.file, 'EMPTY_ARTIFACT')
     if (status === 'succeeded') status = 'failed'
+  } else if (artifact.kind === 'invalid_images') {
+    // A report whose inline images were truncated is not a finished picture
+    // card: the page would show broken pictures while the run read as green.
+    addError(context, invalidImagesMessage(artifact), 'REPORT_IMAGE_INVALID')
+    if (status === 'succeeded') status = 'failed'
   }
   const errorList = dedupeErrors(context.errors)
   const recordedRoles = roleMetricsOf(context.roleSessions)
@@ -609,6 +617,7 @@ async function finalizeRun(context: RunContext): Promise<SessionRunRecord> {
     taskId: String(task.id || ''),
     title: String(task.title || task.id || ''),
     status,
+    category: String(task.category || ''),
     trigger: context.triggerLabel === 'manual' ? '手动运行' : '定时触发',
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),

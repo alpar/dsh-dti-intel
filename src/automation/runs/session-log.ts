@@ -11,9 +11,10 @@
  * available; without it the caller falls back to "cannot prove".
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { isRecord } from '../../shared/guards.js'
 
 /** Turn-end reason, the same shape the live path maps with `outcomeOf`. */
 export interface TurnEndProof {
@@ -79,6 +80,168 @@ export function readLastTurnEndFromLog(sessionsRoot: string, sessionId: string):
     } catch {
       return undefined
     }
+  }
+  return undefined
+}
+
+/** One report-publish call and the content the session log recorded for it. */
+export interface PublishedReportCall {
+  readonly callId: string
+  readonly name: string
+  readonly content: string
+  readonly at: string
+}
+
+/**
+ * The report-publish calls a finished session actually made, with the content
+ * that was submitted.
+ *
+ * Used by the after-the-fact image audit: once the bad report has been
+ * replaced, the file on disk is sound and the run record would never learn
+ * that a truncated version had been published. The session log is the durable
+ * evidence of what the tool was called with.
+ *
+ * Returns [] when the log cannot be read (no zstd, missing file): a repair
+ * helper that cannot prove anything must stay silent.
+ */
+export function readPublishedReportCalls(sessionsRoot: string, sessionId: string): PublishedReportCall[] {
+  const root = String(sessionsRoot || '').trim()
+  const id = String(sessionId || '').trim()
+  if (!root || !id) return []
+  let dirs: string[] = []
+  try {
+    dirs = readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+  } catch { return [] }
+  for (const dir of dirs) {
+    const file = join(root, dir, id, 'session.v4.jsonl.zstd')
+    if (!existsSync(file)) continue
+    let stdout = ''
+    try {
+      const out = spawnSync('zstd', ['-dc', file], {
+        encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
+        timeout: 10_000,
+      })
+      if (out.status !== 0 || typeof out.stdout !== 'string' || out.stdout.length === 0) return []
+      stdout = out.stdout
+    } catch { return [] }
+    const calls = new Map<string, PublishedReportCall>()
+    for (const line of stdout.split('\n')) {
+      if (!line.includes('dti_report_publish')) continue
+      try {
+        const row = JSON.parse(line) as {
+          type?: unknown
+          time?: unknown
+          data?: { name?: unknown; callId?: unknown; arguments?: unknown }
+        }
+        if (row?.type !== 'tool/call' || row.data?.name !== 'dti_report_publish') continue
+        const rawArgs = typeof row.data.arguments === 'string' ? row.data.arguments : undefined
+        if (rawArgs === undefined) continue
+        const args = JSON.parse(rawArgs) as { name?: unknown; content?: unknown }
+        const content = typeof args.content === 'string' ? args.content : ''
+        if (content.length === 0) continue
+        const callId = String(row.data.callId || '')
+        calls.set(callId, {
+          callId,
+          name: String(args.name || ''),
+          content,
+          at: typeof row.time === 'number' ? new Date(row.time).toISOString() : '',
+        })
+      } catch { /* one malformed line must not hide the rest */ }
+    }
+    return [...calls.values()]
+  }
+  return []
+}
+
+/** What a session log proves about a host-initiated automatic resume. */
+export interface AutoResumeEvidence {
+  /** The host wrote a `session-auto-resume` continuation message into the log. */
+  readonly resumed: boolean
+  /** The latest turn after the continuation ended `completed`. */
+  readonly completed: boolean
+}
+
+/** A host continuation message (`user/message` or the queued inbox splice). */
+function isAutoResumeMessage(row: { type?: unknown; data?: unknown }): boolean {
+  if (row.type !== 'user/message' && row.type !== 'agent/inbox/spliced') return false
+  const data = isRecord(row.data) ? row.data : undefined
+  if (data === undefined) return false
+  const kindOf = (source: unknown): string => (isRecord(source) ? String(source.kind || '') : '')
+  if (kindOf(data.source) === 'session-auto-resume') return true
+  if (Array.isArray(data.inserted)) {
+    return data.inserted.some(item => isRecord(item) && kindOf(item.source) === 'session-auto-resume')
+  }
+  return false
+}
+
+/**
+ * Scan decoded session-log text for the host's automatic resume.
+ *
+ * The host writes a user message with `source.kind: 'session-auto-resume'`
+ * (and may also splice the same message into the inbox) when it continues a
+ * turn that a restart interrupted. "Resumed" needs more than the message: a
+ * turn must actually start or end after it, otherwise a queued-but-never-run
+ * continuation would still be labelled as resumed.
+ */
+export function scanAutoResume(text: string): AutoResumeEvidence {
+  let sawResume = false
+  let continued = false
+  let completed = false
+  for (const line of String(text || '').split('\n')) {
+    if (!line.includes('session-auto-resume') && !line.includes('turn/')) continue
+    let row: { type?: unknown; data?: unknown }
+    try { row = JSON.parse(line) as { type?: unknown; data?: unknown } } catch { continue }
+    if (isAutoResumeMessage(row)) { sawResume = true; continue }
+    if (!sawResume) continue
+    if (row.type === 'turn/start') continued = true
+    if (row.type === 'turn/end') {
+      continued = true
+      const data = isRecord(row.data) ? row.data : undefined
+      const reason = data !== undefined && isRecord(data.reason) ? data.reason : undefined
+      completed = String(reason?.kind || '') === 'completed'
+    }
+  }
+  return { resumed: sawResume && continued, completed }
+}
+
+/** Cache keyed by file, invalidated by the file's mtime + size (appends move both). */
+const resumeCache = new Map<string, { mtimeMs: number; size: number; value: AutoResumeEvidence }>()
+
+/**
+ * Read the host auto-resume evidence for one session, or undefined when its
+ * log cannot be read. The decoded result is cached against `mtime + size` so a
+ * runs list does not re-decompress every log on every request.
+ */
+export function readAutoResumeEvidence(sessionsRoot: string, sessionId: string): AutoResumeEvidence | undefined {
+  const root = String(sessionsRoot || '').trim()
+  const id = String(sessionId || '').trim()
+  if (!root || !id) return undefined
+  let dirs: string[] = []
+  try {
+    dirs = readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+  } catch { return undefined }
+  for (const dir of dirs) {
+    const file = join(root, dir, id, 'session.v4.jsonl.zstd')
+    if (!existsSync(file)) continue
+    try {
+      const info = statSync(file)
+      const cached = resumeCache.get(file)
+      if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.value
+      const out = spawnSync('zstd', ['-dc', file], {
+        encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
+        timeout: 10_000,
+      })
+      if (out.status !== 0 || typeof out.stdout !== 'string' || out.stdout.length === 0) return undefined
+      const value = scanAutoResume(out.stdout)
+      resumeCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, value })
+      return value
+    } catch { return undefined }
   }
   return undefined
 }

@@ -36,6 +36,7 @@
     if (code === 'unknown_after_restart') return t('runErrUnknownRestart');
     if (code === 'recovered_after_restart') return t('runErrRecovered', { status: String((item && item.status) || '') });
     if (code === 'SKIPPED_OVERLAP') return t('runErrSkippedOverlap');
+    if (code === 'REPORT_IMAGE_INVALID') return t('runErrImageInvalid');
     return stripLegacyDigest(String((item && item.message) || ''));
   }
 
@@ -96,6 +97,18 @@
     const amount = measured.reduce((sum, cost) => sum + Number(cost.displayCost || 0), 0);
     const money = measured.length > 0 ? roleMoneyOf(measured[0]) : { symbol: '$', decimals: 2 };
     return { amount, symbol: money.symbol, decimals: money.decimals, hasAmount: measured.length > 0, usd, calls, measured: costs.length > 0 };
+  }
+
+  /**
+   * The server joins the whole session tree (lead + every subagent) into
+   * `run.cost`. Old runs have no roleMetrics at all, and a run whose child
+   * session was never listed as a role still spent money; summing role rows
+   * alone under-reported both. Prefer the tree total, fall back to the rows.
+   */
+  function runCostTotals(run, metrics) {
+    const tree = run && run.cost;
+    if (tree && Number.isFinite(Number(tree.cost))) return roleCostTotals([{ cost: tree }]);
+    return roleCostTotals(metrics);
   }
 
   function roleShort(role) {
@@ -169,7 +182,7 @@
 
   function RolePanel({ run, metrics }) {
     const rows = rolesInStartOrder(metrics);
-    const totals = roleCostTotals(rows);
+    const totals = runCostTotals(run, rows);
     const maxCost = rows.reduce((max, metric) => {
       const cost = roleCostOf(metric);
       return cost === null ? max : Math.max(max, Number(cost.cost || 0));
@@ -265,17 +278,12 @@
     const errorList = storedErrors.length > 0 ? storedErrors
       : (errorCount > 0 ? [{ severity: 'error', message: run.message || statusLabel, code: '' }] : []);
     const roleMetrics = roleMetricsOf(run);
-    const roleTotals = roleCostTotals(roleMetrics);
-    const slowestRole = roleMetrics
-      .filter(metric => metric.role !== 'main')
-      .sort((left, right) => Number(right.activeMs) - Number(left.activeMs))[0];
+    const roleTotals = runCostTotals(run, roleMetrics);
     const costText = roleTotals.measured
       ? (roleTotals.hasAmount
         ? t('costSummary', { amount: formatMoney(roleTotals.amount, roleTotals.symbol, roleTotals.decimals) })
         : t('costSummaryUsd', { usd: formatUsd(roleTotals.usd) }))
       : '';
-    const roleToggleText = t('roleCount', { count: roleMetrics.length })
-      + (slowestRole ? ' · ' + t('slowestRole', { role: roleShort(slowestRole.role), time: formatDuration(slowestRole.activeMs) }) : '');
     const triggerRaw = String(run.trigger || '');
     const triggerLabel = /手动|manual/i.test(triggerRaw) ? t('triggerManual')
       : (triggerRaw ? t('triggerScheduled') : '');
@@ -302,25 +310,33 @@
           }, busy ? '…' : t('runCancel')),
           openSessionButton)
       : openSessionButton;
+    // The cost text itself is the way into the role/cost panel: no second
+    // 费用 button. Old runs with a tree cost but no role rows have nothing to
+    // expand, so their cost stays plain text.
+    const costEntry = roleMetrics.length > 0
+      ? h('button', {
+          type: 'button', className: 'dti-run-meta dti-run-costtoggle', 'aria-expanded': rolesOpen ? 'true' : 'false',
+          title: rolesOpen ? t('hideRoleDetails') : t('showRoleDetails'),
+          onClick: toggleRoles,
+        }, roleTotals.measured ? costText : t('roleCostsTitle'), h('span', { className: 'dti-role-chev', 'aria-hidden': 'true' }, '▾'))
+      : (roleTotals.measured ? h('span', { className: 'dti-run-meta' }, costText) : null);
     return h('div', { className: 'dti-card dti-run-row' },
       h('div', { className: 'dti-run-summary' },
         h('div', { className: 'dti-run-main' },
           h('div', { className: 'dti-run-titleline' },
             h('span', { className: 'dti-card-title' }, run.title || run.taskId || '—'),
             h('span', { className: 'dti-run-status', 'data-status': status },
-              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel)),
+              h('span', { className: 'dti-run-statusdot', 'aria-hidden': 'true' }), statusLabel),
+            run.resumed === true
+              ? h('span', { className: 'dti-run-resumed' }, t('runResumed'))
+              : null),
           h('div', { className: 'dti-run-metaline' },
             h('span', { className: 'dti-run-meta' }, formatRunTime(run.startedAt) + (triggerLabel ? ' · ' + triggerLabel : '')),
             h('span', { className: 'dti-run-meta' }, t('duration') + ' ' + formatDuration(run.durationMs)),
             h('span', { className: 'dti-run-meta' }, (Number(run.steps) > 0 || Number(run.toolCalls) > 0)
               ? t('steps') + ' ' + run.steps + ' · ' + t('toolCalls') + ' ' + run.toolCalls
               : t('notMeasured')),
-            roleTotals.measured ? h('span', { className: 'dti-run-meta' }, costText) : null,
-            roleMetrics.length > 0 ? h('button', {
-              type: 'button', className: 'dti-role-toggle', 'aria-expanded': rolesOpen ? 'true' : 'false',
-              title: rolesOpen ? t('hideRoleDetails') : t('showRoleDetails'),
-              onClick: toggleRoles,
-            }, roleToggleText, h('span', { className: 'dti-role-chev', 'aria-hidden': 'true' }, '▾')) : null,
+            costEntry,
             errorBadge)),
         h('div', { className: 'dti-run-headactions' }, actionButton)),
       rolesOpen && roleMetrics.length > 0 ? h(RolePanel, { run, metrics: roleMetrics }) : null,

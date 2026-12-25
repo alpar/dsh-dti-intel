@@ -19,6 +19,7 @@ export interface RunLike {
     errorCount?: unknown;
     trigger?: unknown;
     sessionId?: unknown;
+    sessionIdOriginal?: unknown;
     message?: unknown;
     errors?: unknown;
     waves?: unknown;
