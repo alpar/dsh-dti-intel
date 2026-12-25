@@ -4,6 +4,18 @@
 
 只保留有 GitHub Release 的版本条目，每个条目汇总该版本及其之前未发布 Release 的若干小版本的改动。完整逐版记录见 git 历史。
 
+## [1.15.0] - 2026-12-26
+
+报告内嵌图片完整性审计、运行费用按会话树汇总，以及运行列表的续跑标记与费用入口。
+
+**报告内嵌图片审计。** 新增 `report-images.ts`：对报告里的 `data:` 图片解码校验（base64 往返、SVG 标签配对、位图签名）。`dti_report_publish` 在写入前先审计，坏图直接拒绝（`report_image_invalid`）；运行产物核验发现坏图记 `REPORT_IMAGE_INVALID` 并把运行判为 `failed`，`pictorial` 也纳入报告类产物检查。另提供 `dti_report_publish` 的 `sourcePath` 参数，从工作区已校验的合并稿直接发布，避免模型重抄大段 base64 被输出上限截断。新增 `run-image-audit.ts`，对旧的成功画报运行做一次幂等修复。
+
+**运行费用按会话树汇总。** `/runs` 与运行详情在读取时从 dsh-cost-meter 账本按会话树（主会话 + 全部子代理）汇总 `run.cost`，旧记录没有 roleMetrics 也能显示费用；费用数值缺失时回退到角色行。
+
+**续跑标记。** session-log 新增 `scanAutoResume` / `readAutoResumeEvidence`，从会话日志识别宿主重启后的自动续跑；运行列表与详情显示「已续跑」徽标。
+
+**费用入口。** 运行列表的展开入口改为「费用 ¥xxx」金额文本本身（点击展开角色/费用面板），删除单独的「费用」按钮与「最慢」角色文案；`roleCount`、`slowestRole` 词条移除。
+
 ## [1.14.11] - 2026-12-23
 
 补强 `session-log` 的输入兼容与报错边界，并把第二轮 QA 的运行踩坑沉淀进质检技能。
