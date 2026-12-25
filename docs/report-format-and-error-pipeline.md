@@ -211,14 +211,14 @@ interface RunErrorEntry {
 
 两类例外由专门机制处理，见 `docs/engineering-lessons-2026-12-09.md`：
 
-- **产物核验**：报告类运行标记成功前，检查 `reports/` 是否有本轮之后的新文件，缺失记 `NO_ARTIFACT`（storage/warn）。
+- **产物核验**：报告类运行标记成功前，检查 `reports/` 是否有本轮之后的新文件，缺失记 `NO_ARTIFACT`（storage/warn）；文件存在但内嵌图片损坏记 `REPORT_IMAGE_INVALID` 并判 `failed`。`pictorial` 也纳入报告类产物检查。发布时 `dti_report_publish` 先审计内嵌 `data:` 图片（base64 解码 + SVG 标签配对 / 位图签名），坏图直接拒绝写入；正文来自模型输出通道，超长时会被截断，改用 `sourcePath` 从工作区已校验的合并稿读取正文，避免重抄大段 base64。
 - **重启恢复**：进程重启落在收尾前的运行，按会话日志能否证明 `turn/end` 收口为终态或 `unknown_after_restart`；被占用而跳过的调度点写 `skipped_overlap`（终态，不计失败）。
 
 ### 4.5 展示
 
 运行页每条错误显示：工具名、调用目标、多行消息、错误码。超过两行折叠，点击展开。
 
-**文案归属在客户端**：生命周期类错误（`NO_ARTIFACT`、`NO_TURN_BOUNDARY`、`unknown_after_restart`、`recovered_after_restart`、`SKIPPED_OVERLAP`）由页面按 `code` 出本地化文案；工具类失败保留技术原文——它要点名出错的命令或路径。服务端中文句只是 API 兜底，不经本界面渲染。
+**文案归属在客户端**：生命周期类错误（`NO_ARTIFACT`、`REPORT_IMAGE_INVALID`、`NO_TURN_BOUNDARY`、`unknown_after_restart`、`recovered_after_restart`、`SKIPPED_OVERLAP`）由页面按 `code` 出本地化文案；工具类失败保留技术原文——它要点名出错的命令或路径。服务端中文句只是 API 兜底，不经本界面渲染。
 
 ---
 

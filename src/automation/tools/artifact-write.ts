@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { invalidInput } from '../errors.js'
+import { auditReportImages, describeImageProblems } from '../reports/report-images.js'
 
 /** Kinds a subagent may write. `report` is reserved for the lead. */
 export type ArtifactKind =
@@ -168,9 +169,24 @@ function serialized(content: unknown, kind: string): string {
 export function writeArtifact(input: ArtifactWriteInput): ArtifactRef {
   const target = artifactPath(input)
   const kind = String(input.kind)
+  const text = kind === 'image' ? undefined : serialized(input.content, kind)
+  if (kind === 'report') {
+    // An inline picture whose base64 was cut short (the tool argument hit the
+    // model's output limit) used to be written verbatim: the page then showed
+    // a broken image while the run stayed "succeeded". Refuse the write here,
+    // so the truncated content never becomes the report on disk.
+    const audit = auditReportImages(text)
+    if (audit.problems.length > 0) {
+      throw invalidInput(
+        'report_image_invalid: 报告内嵌图片损坏，未写入：' + describeImageProblems(audit.problems)
+          + '。请改用 sourcePath 从工作区已校验的合并稿发布，或重新生成后重试。',
+        { code: 'report_image_invalid', problems: audit.problems.slice(0, 5), images: audit.images },
+      )
+    }
+  }
   const payload: Buffer = kind === 'image'
     ? decodeImageData(input.content).bytes
-    : Buffer.from(serialized(input.content, kind), 'utf8')
+    : Buffer.from(text ?? '', 'utf8')
   const bytes = payload.length
   const max = ARTIFACT_MAX_BYTES[kind] ?? ARTIFACT_MAX_BYTES.default
   if (bytes > max) {

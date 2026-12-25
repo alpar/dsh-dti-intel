@@ -12,6 +12,7 @@ import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/typ
 import { createPageStorage } from './page-storage.js'
 import { bindReportIndex } from '../../automation/runs/session-runner-support.js'
 import type { StopTreeResult } from '../../automation/runs/session-tree.js'
+import { readAutoResumeEvidence, type AutoResumeEvidence } from '../../automation/runs/session-log.js'
 import { getRuntimeConfig, taskSettingsFromRuntime } from '../../config/index.js'
 import { createTaskService, type TaskService } from '../../automation/tasks/task-service.js'
 import { normalizeRunStatus } from '../../automation/runs/run-status.js'
@@ -105,6 +106,10 @@ export interface PageHandlerOptions {
   /** Open one host file in its default application; tests inject a stub. */
   openPath?: (filePath: string) => Promise<void> | void
   getSessionController?: () => SessionControllerLike | undefined
+  /** Host session directory (light cached headers) for whole-tree cost joins. */
+  getSessionQuery?: () => unknown
+  /** Session-log root; tests inject a fixture, production follows DSH_HOME. */
+  sessionsRoot?: unknown
   /** dsh-cost-meter's service, when that plugin is mounted. */
   getCostMeter?: () => unknown
   /** The host credentials service, when this profile exposes one. */
@@ -195,6 +200,10 @@ export interface PageContext {
   getWorkspaceTitle(id: string): string
   listModes(): Promise<unknown[]>
   getSessionController(): SessionControllerLike | undefined
+  /** Host session directory for whole-tree cost joins, when the host exposes it. */
+  getSessionQuery(): unknown
+  /** Host auto-resume evidence for one session, read from its durable log. */
+  autoResumeOf(sessionId: string): AutoResumeEvidence | undefined
   /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
   getCostMeter(): unknown
   /**
@@ -358,6 +367,21 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const getSessionController = typeof options.getSessionController === 'function'
     ? options.getSessionController
     : () => undefined
+  const getSessionQuery = typeof options.getSessionQuery === 'function'
+    ? options.getSessionQuery
+    : () => undefined
+  const autoResumeOf = (sessionId: string): AutoResumeEvidence | undefined => {
+    try {
+      const injected = options.sessionsRoot
+      const root = typeof injected === 'function'
+        ? String((injected as () => unknown)())
+        : String(injected || '')
+      // No injected root means a test fixture or minimal host: stay silent
+      // rather than scanning the developer's real session directory.
+      if (root.length === 0) return undefined
+      return readAutoResumeEvidence(root, sessionId)
+    } catch { return undefined }
+  }
   const getCostMeter = typeof options.getCostMeter === 'function'
     ? options.getCostMeter
     : () => undefined
@@ -603,6 +627,8 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       return Array.isArray(modes) ? modes : []
     },
     getSessionController,
+    getSessionQuery,
+    autoResumeOf,
     getCostMeter,
     getCredentials,
     ...(sourceStore === undefined ? {} : { sourceStore }),

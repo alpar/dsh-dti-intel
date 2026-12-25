@@ -10,6 +10,7 @@ import z from '@deepseek-ai/schemastery'
 
 import { notConfigured } from '../automation/errors.js'
 import { stopSessionTree } from '../automation/runs/session-tree.js'
+import { sessionsRootFor } from '../automation/runs/session-log.js'
 import { openDomainAccess, type DomainTable } from '../automation/storage/domain-access.js'
 import { createSourceStore } from '../automation/sources/source-store.js'
 import { createSourceAdapters } from '../automation/sources/adapters/index.js'
@@ -22,6 +23,7 @@ import { bundledTemplateDir } from '../paths.js'
 import { PANEL_ID, PAGE_ROUTE, PLUGIN_NAME } from './contract.js'
 import { createDispatcher, makeAuthorize } from './dispatcher.js'
 import { migrateWorkspaceRecords } from '../automation/storage/workspace-migration.js'
+import { auditSucceededRunImages } from '../automation/runs/run-image-audit.js'
 import { createBoardService } from './service/board.js'
 import { createPageContext, type PageHandlerOptions, type PageHandlers } from './service/context.js'
 import { createFeishuHandlers } from './service/feishu.js'
@@ -244,6 +246,21 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
   const schedulerTable = tableProxy('scheduler')
   const taskTable = tableProxy('tasks')
   /**
+   * One idempotent repair pass for picture-card runs that settled before the
+   * inline-image guard existed: a succeeded run whose report carries a damaged
+   * image gets the error it should have recorded and is settled as failed.
+   * Only rows that are provably broken change, so this is cheap to repeat and
+   * a no-op once the run is flagged. Runs through the domain's own tables.
+   */
+  let runImageAudit: Promise<unknown> | undefined
+  function runImageAuditOnce(): void {
+    if (runImageAudit !== undefined) return
+    runImageAudit = (async () => {
+      await domain.ready()
+      await auditSucceededRunImages({ runTable, taskTable })
+    })().catch(() => { /* best-effort: the next load retries */ })
+  }
+  /**
    * 工作区迁移只跑一次。
    *
    * 放在第一次页面请求里而不是 `apply()` 里：`apply()` 执行时服务图还没挂完，
@@ -333,6 +350,15 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
         getSessionController: () => {
           try { return ctx.get('sessionController') as never } catch { return undefined }
         },
+        // Light cached headers (id + parentSession + origin) for the run cost
+        // tree join; absent on hosts that do not mount the query service.
+        getSessionQuery: () => {
+          try { return ctx.get('sessionQuery') } catch { return undefined }
+        },
+        // Durable proof that the host auto-resumed a session after a restart.
+        // Read from the session log at serve time; absent in tests unless they
+        // inject a fixture root.
+        sessionsRoot: () => sessionsRootFor(),
         // Cost is a separate plugin's data. Read it through its service instead
         // of the ledger file: that plugin owns pricing, currency and rounding.
         getCostMeter: () => {
@@ -407,5 +433,8 @@ export function apply(ctx: PagePluginContext, config?: Record<string, unknown>):
     if (typeof webCtx.effect === 'function') webCtx.effect(register, 'dti-daily-page: report data route')
     else register()
   })
+  // Kick the repair once the domain is open; the first page request also runs
+  // it, so a host that never opens the page still heals on its next boot.
+  runImageAuditOnce()
   ctx.logger?.info?.('dti-daily-page: host route active at ' + PAGE_ROUTE)
 }

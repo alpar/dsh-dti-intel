@@ -234,6 +234,10 @@
     .dti-run-status[data-status="failed"], .dti-run-status[data-status="timed_out"], .dti-run-status[data-status="canceled"], .dti-run-status[data-status="blocked_requires_user"], .dti-run-status[data-status="unknown_after_restart"] { color: var(--dti-err); }
     .dti-run-status[data-status="queued"], .dti-run-status[data-status="starting"], .dti-run-status[data-status="running"] { color: var(--dti-business); }
     .dti-run-statusdot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+    /* Same pill as the board rail's 「已补跑」 (.dti-health-recovered). */
+    .dti-run-resumed { flex: none; white-space: nowrap; padding: 0 6px;
+      border: 0.5px solid var(--dti-border); border-radius: 999px;
+      font-size: 11px; color: var(--dti-text-mute); }
     .dti-run-errorbadge { box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border: 0.5px solid color-mix(in srgb, currentColor 38%, var(--dti-line-soft)); border-radius: 999px; background: color-mix(in srgb, currentColor 8%, var(--dti-card)); color: var(--dti-warn); font: inherit; font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer; }
     .dti-run-errorbadge:hover { background: color-mix(in srgb, currentColor 14%, var(--dti-card)); }
     .dti-run-errorbadge[data-tone="error"] { color: var(--dti-err); }
@@ -281,11 +285,11 @@
     .dti-role-tl-bar[data-hot="true"] { background: color-mix(in srgb, var(--dti-warn) 62%, transparent); }
     .dti-role-tl-axis { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; margin-top: 4px; font-size: 9.5px; color: var(--dti-caption); }
     .dti-role-tl-ticks { display: flex; justify-content: space-between; }
-    .dti-role-toggle { display: inline; padding: 0; border: 0; background: none; color: var(--dti-caption); font: inherit; font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
-    .dti-role-toggle:hover { color: var(--dti-text); }
-    .dti-role-toggle .dti-role-chev { font-size: 9px; color: var(--dti-caption); display: inline-block; transition: transform .15s; }
-    .dti-role-toggle[aria-expanded="true"] { color: var(--dti-text); }
-    .dti-role-toggle[aria-expanded="true"] .dti-role-chev { transform: rotate(180deg); }
+    .dti-run-costtoggle { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font-family: inherit; font-size: 11px; line-height: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
+    .dti-run-costtoggle:hover { color: var(--dti-text); }
+    .dti-run-costtoggle .dti-role-chev { font-size: 9px; color: var(--dti-caption); display: inline-block; transition: transform .15s; }
+    .dti-run-costtoggle[aria-expanded="true"] { color: var(--dti-text); }
+    .dti-run-costtoggle[aria-expanded="true"] .dti-role-chev { transform: rotate(180deg); }
     @media (max-width: 720px) {
       .dti-role-opt { display: none; }
       .dti-role-tl-row, .dti-role-tl-axis { grid-template-columns: 72px minmax(0, 1fr); }

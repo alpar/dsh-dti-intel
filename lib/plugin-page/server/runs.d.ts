@@ -70,11 +70,25 @@ export interface RunRow {
     errorCount: number;
     trigger: string;
     sessionId: string;
+    /** The dead pointer a repair moved out of sessionId; still a cost tree root. */
+    sessionIdOriginal?: string;
+    /**
+     * Serve-time fact, never stored: the host auto-resumed this session after a
+     * restart (its durable log holds a `session-auto-resume` continuation and a
+     * later turn). A stored `canceled` still describes the interrupted turn.
+     */
+    resumed?: boolean;
     message: string;
     errors: RunError[];
     waves: unknown[];
     roles: unknown[];
     roleMetrics: RoleMetricRow[];
+    /**
+     * Whole-tree cost for this run: the lead session plus every subagent
+     * descendant, joined from dsh-cost-meter at read time. Older runs have no
+     * roleMetrics, so summing role rows alone dropped their cost entirely.
+     */
+    cost?: RoleCostRow;
     runtime: unknown;
     delivery?: unknown;
 }
@@ -167,17 +181,28 @@ export declare function readRunHistory(runTable: {
     entries(): IterableIterator<[string, unknown]>;
 } | undefined, limit?: number): RunRow[];
 /**
- * Attach per-session cost to each run's role metrics.
+ * Attach per-session cost to each run's role metrics, and the whole-tree cost
+ * to the run itself.
  *
  * Cost lives in another plugin and changes as its ledger flushes, so it is
  * joined on read, never frozen into the run record. The service caps a query at
  * 100 ids, so a page is queried in chunks. Missing or absent cost-meter simply
  * leaves the rows without cost; the page hides the column instead of showing 0.
+ *
+ * The run total is the lead session plus every subagent descendant from the
+ * host session directory. Summing roleMetrics alone under-reported every run
+ * whose child sessions were not recorded there — and old runs without
+ * roleMetrics showed no cost at all.
  */
 export declare function attachRoleCosts<T extends {
     roleMetrics: RoleMetricRow[];
+    sessionId?: string;
+    sessionIdOriginal?: string;
+    cost?: RoleCostRow;
 }>(ctx: {
     getCostMeter(): unknown;
+    getSessionController?: () => unknown;
+    getSessionQuery?: () => unknown;
 }, runs: T[]): Promise<T[]>;
 export declare function readWaveHistory(runTable: {
     get(key: string): unknown;

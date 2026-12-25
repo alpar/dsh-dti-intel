@@ -3,6 +3,7 @@ import { type TaskStore } from '../../automation/tasks/task-store.js';
 import type { SourceStore } from '../../automation/sources/source-store.js';
 import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/types.js';
 import type { StopTreeResult } from '../../automation/runs/session-tree.js';
+import { type AutoResumeEvidence } from '../../automation/runs/session-log.js';
 import { type TaskService } from '../../automation/tasks/task-service.js';
 import type { ResolvedTask, TaskTrigger } from '../../automation/tasks/task-model.js';
 import { type ReportRow, type TemplateRow } from '../server/index.js';
@@ -85,6 +86,10 @@ export interface PageHandlerOptions {
     /** Open one host file in its default application; tests inject a stub. */
     openPath?: (filePath: string) => Promise<void> | void;
     getSessionController?: () => SessionControllerLike | undefined;
+    /** Host session directory (light cached headers) for whole-tree cost joins. */
+    getSessionQuery?: () => unknown;
+    /** Session-log root; tests inject a fixture, production follows DSH_HOME. */
+    sessionsRoot?: unknown;
     /** dsh-cost-meter's service, when that plugin is mounted. */
     getCostMeter?: () => unknown;
     /** The host credentials service, when this profile exposes one. */
@@ -181,6 +186,10 @@ export interface PageContext {
     getWorkspaceTitle(id: string): string;
     listModes(): Promise<unknown[]>;
     getSessionController(): SessionControllerLike | undefined;
+    /** Host session directory for whole-tree cost joins, when the host exposes it. */
+    getSessionQuery(): unknown;
+    /** Host auto-resume evidence for one session, read from its durable log. */
+    autoResumeOf(sessionId: string): AutoResumeEvidence | undefined;
     /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
     getCostMeter(): unknown;
     /**

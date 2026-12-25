@@ -21,3 +21,46 @@ export declare function sessionsRootFor(env?: Record<string, string | undefined>
  * break startup.
  */
 export declare function readLastTurnEndFromLog(sessionsRoot: string, sessionId: string): TurnEndProof | undefined;
+/** One report-publish call and the content the session log recorded for it. */
+export interface PublishedReportCall {
+    readonly callId: string;
+    readonly name: string;
+    readonly content: string;
+    readonly at: string;
+}
+/**
+ * The report-publish calls a finished session actually made, with the content
+ * that was submitted.
+ *
+ * Used by the after-the-fact image audit: once the bad report has been
+ * replaced, the file on disk is sound and the run record would never learn
+ * that a truncated version had been published. The session log is the durable
+ * evidence of what the tool was called with.
+ *
+ * Returns [] when the log cannot be read (no zstd, missing file): a repair
+ * helper that cannot prove anything must stay silent.
+ */
+export declare function readPublishedReportCalls(sessionsRoot: string, sessionId: string): PublishedReportCall[];
+/** What a session log proves about a host-initiated automatic resume. */
+export interface AutoResumeEvidence {
+    /** The host wrote a `session-auto-resume` continuation message into the log. */
+    readonly resumed: boolean;
+    /** The latest turn after the continuation ended `completed`. */
+    readonly completed: boolean;
+}
+/**
+ * Scan decoded session-log text for the host's automatic resume.
+ *
+ * The host writes a user message with `source.kind: 'session-auto-resume'`
+ * (and may also splice the same message into the inbox) when it continues a
+ * turn that a restart interrupted. "Resumed" needs more than the message: a
+ * turn must actually start or end after it, otherwise a queued-but-never-run
+ * continuation would still be labelled as resumed.
+ */
+export declare function scanAutoResume(text: string): AutoResumeEvidence;
+/**
+ * Read the host auto-resume evidence for one session, or undefined when its
+ * log cannot be read. The decoded result is cached against `mtime + size` so a
+ * runs list does not re-decompress every log on every request.
+ */
+export declare function readAutoResumeEvidence(sessionsRoot: string, sessionId: string): AutoResumeEvidence | undefined;

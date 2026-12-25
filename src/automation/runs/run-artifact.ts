@@ -8,21 +8,25 @@
  * The check is deliberately cheap — mtime, size and a first-line probe — so it
  * runs on every settled run without reading whole reports.
  */
-import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { auditReportImages, describeImageProblems, type ReportImageProblem } from '../reports/report-images.js'
 
 export type ArtifactVerdict =
   | { kind: 'skipped'; reason: 'not-a-report-category' | 'no-report-root' }
   | { kind: 'ok'; file: string }
   | { kind: 'missing' }
   | { kind: 'empty'; file: string }
+  | { kind: 'invalid_images'; file: string; problems: ReportImageProblem[]; images: number }
 
 /**
  * Categories whose run is expected to leave a report behind. `monitor` covers
  * the tender/patent watch template, whose daily cadence must not hide a
- * missing report behind the cadence-derived `daily` check.
+ * missing report behind the cadence-derived `daily` check. `pictorial` is the
+ * bedtime-story picture card: its images are the deliverable, so a run that
+ * left a report with broken inline images is not a success either.
  */
-export const ARTIFACT_CATEGORIES: readonly string[] = ['daily', 'weekly', 'monthly', 'monitor']
+export const ARTIFACT_CATEGORIES: readonly string[] = ['daily', 'weekly', 'monthly', 'monitor', 'pictorial']
 
 /**
  * A file with no non-whitespace content is a stub, not a report. Size alone is
@@ -86,5 +90,20 @@ export function inspectArtifact(
   }
   if (fresh === undefined) return { kind: 'missing' }
   if (!hasContent(fresh.file)) return { kind: 'empty', file: fresh.file }
+  // A report can be non-empty and still unusable: an inline image whose base64
+  // was truncated by the writer's output limit leaves a broken picture while
+  // every cheap check above passes. Audit the inline images so that case is
+  // recorded as a failure, not a green run.
+  let markdown = ''
+  try { markdown = readFileSync(fresh.file, 'utf8') } catch { return { kind: 'ok', file: fresh.file } }
+  const audit = auditReportImages(markdown)
+  if (audit.problems.length > 0) {
+    return { kind: 'invalid_images', file: fresh.file, problems: audit.problems.slice(0, 5), images: audit.images }
+  }
   return { kind: 'ok', file: fresh.file }
+}
+
+/** Message for a report whose inline images failed the audit. */
+export function invalidImagesMessage(verdict: { file: string; problems: readonly ReportImageProblem[] }): string {
+  return '报告内嵌图片损坏：' + verdict.file + ' — ' + describeImageProblems(verdict.problems)
 }
