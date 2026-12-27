@@ -866,6 +866,75 @@ test('exceeding the longest runtime steers the lead to hurry instead of failing'
   }
 })
 
+test('a live subagent tree re-arms the idle deadline instead of being sealed as failed', async () => {
+  // The production bug: the progress poll wedged on a hung `sessions` call and
+  // every re-arm path died while a painter subagent kept producing events; the
+  // idle watchdog fired 138 ms after the painter had finished and the run was
+  // recorded as failed even though both sessions completed. The idle fire must
+  // therefore re-check the session tree first: a live tree is re-armed, and
+  // only a tree silent for the whole window ends the run.
+  const root = mkdtempSync(join(tmpdir(), 'dti-idle-recheck-run-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-idle-recheck-rws-'))
+  const never = new Promise(() => {})
+  const idleMs = 600
+  const quietAfter = Date.now() + 900
+  let listCalls = 0
+  const rows = [{ sessionId: 'painter-1', parentSession: 'session-1' }]
+  const byId = {
+    'session-1': { id: 'session-1', snapshotEvents: () => [{ type: 'turn/end', time: 2000, data: { reason: { kind: 'completed' } } }] },
+    'painter-1': { id: 'painter-1', snapshotEvents: () => [
+      { type: 'tool/call', time: Date.now() < quietAfter ? Date.now() : 1000 },
+    ] },
+  }
+  try {
+    const { ctx } = fakeContext()
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-1' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent: {
+          id: 'session-1',
+          session: { seq: 1, snapshotEvents: () => [{ type: 'turn/end', time: 2000, data: { reason: { kind: 'completed' } } }] },
+          whenIdle: () => never,
+        } }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+      sessions: {
+        // The first list call wedges forever: that is the wedged progress poll
+        // from the bug. Later calls (the recheck probes) answer normally.
+        list: async () => {
+          listCalls += 1
+          if (listCalls === 1) return new Promise(() => {})
+          return { value: rows }
+        },
+        get: async id => ({ value: byId[id] ?? byId['session-' + id] }),
+      },
+    }
+    ctx.get = key => services[key]
+    const record = await Promise.race([
+      runTaskInNewSession(ctx, {
+        id: 't-recheck', title: '复查任务', instruction: 'x', category: 'daily',
+        workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+        limits: { runTimeoutMinutes: 0, idleTimeoutMinutes: 0.01 },
+      }, { runRoot: root, trigger: 'manual' }),
+      new Promise(resolve => setTimeout(() => resolve('HUNG'), 5000)),
+    ])
+    assert.notEqual(record, 'HUNG', 'a silent tree must still end the run')
+    assert.equal(record.status, 'failed')
+    assert.ok((record.errors || []).some(item => item.code === 'IDLE_TIMEOUT'),
+      'a tree silent for the whole window is a genuine idle timeout')
+    assert.ok(record.durationMs >= idleMs * 2 - 150,
+      `the first idle fire must have been re-armed by the live tree (durationMs=${record.durationMs})`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})
+
 test('the idle watchdog still ends a hung run after the wall-clock overrun fires', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-wall-then-idle-'))
   const wsDir = mkdtempSync(join(tmpdir(), 'dti-wall-idle-ws-'))

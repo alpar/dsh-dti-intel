@@ -583,6 +583,32 @@ export function sendOverrunNudge(
  * Poll the run's session tree for the newest persisted event and re-arm the
  * idle deadline on progress. Returns a stop function; polling never throws.
  */
+/** Upper bound for one tree probe; a wedged host call must not stop re-arms. */
+const TREE_PROBE_TIMEOUT_MS = 12_000
+
+/** How the idle recheck judged the run's session tree. */
+export type IdleRecheckVerdict = 'progress' | 'silent' | 'unreadable'
+
+const TREE_PROBE_DONE = Symbol('tree-probe-done')
+
+/**
+ * Race one async probe against a bounded guard so a hung `sessions` call
+ * cannot wedge the caller. Resolves to the probe value, or `fallback` when
+ * the probe did not settle in time.
+ */
+async function probeWithTimeout<T>(probe: Promise<T>, fallback: T, timeoutMs = TREE_PROBE_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const guard = new Promise<typeof TREE_PROBE_DONE>(resolve => {
+      timer = setTimeout(() => resolve(TREE_PROBE_DONE), timeoutMs)
+    })
+    const settled = await Promise.race([probe.then(value => ({ value }), () => ({ value: fallback })), guard])
+    return settled === TREE_PROBE_DONE ? fallback : (settled as { value: T }).value
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export function startProgressWatch(options: {
   sessions: SessionsLike | undefined
   sessionId: string
@@ -596,7 +622,12 @@ export function startProgressWatch(options: {
     if (busy) return
     busy = true
     try {
-      const latest = await latestRunTreeEventAt(options.sessions, options.sessionId)
+      // A hung `sessions` call used to wedge this loop for good (`busy` stayed
+      // true), which stopped every later re-arm and sealed a healthy delegated
+      // run as idle_timeout while its subagents kept producing events. The
+      // probe is therefore bounded: a stalled call counts as "no new event"
+      // and the next tick tries again.
+      const latest = await probeWithTimeout(latestRunTreeEventAt(options.sessions, options.sessionId), 0)
       if (latest > seen) { seen = latest; options.armIdle() }
     } catch { /* progress polling is best-effort */ }
     finally { busy = false }
@@ -606,4 +637,30 @@ export function startProgressWatch(options: {
   if (typeof (timer as { unref?: () => void }).unref === 'function') (timer as { unref: () => void }).unref()
   void poll()
   return () => { clearInterval(timer) }
+}
+
+/**
+ * Re-check whether the run's session tree actually went quiet, used before
+ * the idle watchdog ends a run. Both re-arm paths (the event subscription and
+ * the tree poll) are best-effort, so a healthy delegated run can lose them
+ * all while its subagents keep appending events; the tree itself is the
+ * ground truth. Returns 'progress' when the newest tree event falls inside
+ * the idle window, 'silent' when the tree has been quiet for the whole
+ * window, and 'unreadable' when the tree could not be read in time.
+ */
+export function createIdleRecheck(options: {
+  sessions: SessionsLike | undefined
+  idleMinutes: number
+  /** Test hook: shrink the probe timeout instead of waiting the full bound. */
+  probeTimeoutMs?: number
+}): (mainSessionId: string) => Promise<IdleRecheckVerdict> {
+  // The window is the idle deadline itself; callers only arm the recheck when
+  // an idle deadline is configured, so no lower-bound guard is wanted here.
+  const windowMs = options.idleMinutes * 60_000
+  return async mainSessionId => {
+    if (options.sessions === undefined || String(mainSessionId || '').length === 0) return 'unreadable'
+    const at = await probeWithTimeout(latestRunTreeEventAt(options.sessions, mainSessionId), 0, options.probeTimeoutMs)
+    if (!(Number.isFinite(at) && at > 0)) return 'unreadable'
+    return Date.now() - at < windowMs ? 'progress' : 'silent'
+  }
 }

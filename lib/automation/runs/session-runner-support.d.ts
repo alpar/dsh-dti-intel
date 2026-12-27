@@ -265,13 +265,26 @@ export declare function sendOverrunNudge(sessionController: SessionControllerLik
     signal: AbortSignal;
     timeZone?: unknown;
 }): void;
-/**
- * Poll the run's session tree for the newest persisted event and re-arm the
- * idle deadline on progress. Returns a stop function; polling never throws.
- */
+/** How the idle recheck judged the run's session tree. */
+export type IdleRecheckVerdict = 'progress' | 'silent' | 'unreadable';
 export declare function startProgressWatch(options: {
     sessions: SessionsLike | undefined;
     sessionId: string;
     idleMinutes: number;
     armIdle: () => void;
 }): () => void;
+/**
+ * Re-check whether the run's session tree actually went quiet, used before
+ * the idle watchdog ends a run. Both re-arm paths (the event subscription and
+ * the tree poll) are best-effort, so a healthy delegated run can lose them
+ * all while its subagents keep appending events; the tree itself is the
+ * ground truth. Returns 'progress' when the newest tree event falls inside
+ * the idle window, 'silent' when the tree has been quiet for the whole
+ * window, and 'unreadable' when the tree could not be read in time.
+ */
+export declare function createIdleRecheck(options: {
+    sessions: SessionsLike | undefined;
+    idleMinutes: number;
+    /** Test hook: shrink the probe timeout instead of waiting the full bound. */
+    probeTimeoutMs?: number;
+}): (mainSessionId: string) => Promise<IdleRecheckVerdict>;
