@@ -18,6 +18,7 @@ export type ArtifactVerdict =
   | { kind: 'missing' }
   | { kind: 'empty'; file: string }
   | { kind: 'invalid_images'; file: string; problems: ReportImageProblem[]; images: number }
+  | { kind: 'name_mismatch'; file: string; expected: string }
 
 /**
  * Categories whose run is expected to leave a report behind. `monitor` covers
@@ -67,6 +68,7 @@ export function inspectArtifact(
   workspaceRoot: string,
   startedAtMs: number,
   category: string,
+  expectedOutput?: unknown,
 ): ArtifactVerdict {
   if (!ARTIFACT_CATEGORIES.includes(String(category || ''))) {
     return { kind: 'skipped', reason: 'not-a-report-category' }
@@ -100,7 +102,38 @@ export function inspectArtifact(
   if (audit.problems.length > 0) {
     return { kind: 'invalid_images', file: fresh.file, problems: audit.problems.slice(0, 5), images: audit.images }
   }
+  // The deliverable exists and is fine, but the name drifted from the task's
+  // declared output path. The board infers a report's layout from its file
+  // name, so a drifted name silently picks the wrong template — record it and
+  // let the caller warn without failing the run.
+  const expected = expectedReportPattern(expectedOutput)
+  if (expected !== undefined) {
+    const base = fresh.file.split('/').pop() || fresh.file
+    if (!expected.test(base)) return { kind: 'name_mismatch', file: fresh.file, expected: String(expectedOutput) }
+  }
   return { kind: 'ok', file: fresh.file }
+}
+
+/**
+ * A task may declare its deliverable path (`reports/{{date}}-patent-monitor.md`).
+ * The placeholders are per-run values; the fixed slug around them is the naming
+ * convention the board's category inference keys on. Build a matcher from the
+ * declared basename: each `{{…}}` hole accepts any dot-free segment, every
+ * other character is literal. A declared path without placeholders is taken
+ * literally, and an unusable declaration returns undefined so the guard stays
+ * silent instead of guessing.
+ */
+export function expectedReportPattern(output: unknown): RegExp | undefined {
+  const name = String(output ?? '').trim().split('/').pop() || ''
+  if (!name) return undefined
+  const escape = (part: string): string => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const parts = name.split(/\{\{[^}]+\}\}/)
+  const source = parts.map(escape).join('[^.]+')
+  try {
+    return new RegExp('^' + source + '$')
+  } catch {
+    return undefined
+  }
 }
 
 /** Message for a report whose inline images failed the audit. */

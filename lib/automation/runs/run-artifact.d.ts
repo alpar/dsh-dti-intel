@@ -15,6 +15,10 @@ export type ArtifactVerdict = {
     file: string;
     problems: ReportImageProblem[];
     images: number;
+} | {
+    kind: 'name_mismatch';
+    file: string;
+    expected: string;
 };
 /**
  * Categories whose run is expected to leave a report behind. `monitor` covers
@@ -30,7 +34,17 @@ export declare const ARTIFACT_CATEGORIES: readonly string[];
  * report can be small. The probe reads only the head of the file.
  */
 export declare const ARTIFACT_PROBE_BYTES = 4096;
-export declare function inspectArtifact(workspaceRoot: string, startedAtMs: number, category: string): ArtifactVerdict;
+export declare function inspectArtifact(workspaceRoot: string, startedAtMs: number, category: string, expectedOutput?: unknown): ArtifactVerdict;
+/**
+ * A task may declare its deliverable path (`reports/{{date}}-patent-monitor.md`).
+ * The placeholders are per-run values; the fixed slug around them is the naming
+ * convention the board's category inference keys on. Build a matcher from the
+ * declared basename: each `{{…}}` hole accepts any dot-free segment, every
+ * other character is literal. A declared path without placeholders is taken
+ * literally, and an unusable declaration returns undefined so the guard stays
+ * silent instead of guessing.
+ */
+export declare function expectedReportPattern(output: unknown): RegExp | undefined;
 /** Message for a report whose inline images failed the audit. */
 export declare function invalidImagesMessage(verdict: {
     file: string;

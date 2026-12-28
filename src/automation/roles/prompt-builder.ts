@@ -30,7 +30,10 @@ import { MAIN_PRESET_SKILLS } from './role-skills.js'
  */
 export const REPORT_FORM_RULES: readonly string[] = [
   '首行用给定的 H2 报告标题，逐字使用，不得改写名称、emoji 或周期。',
-  '标题下单独一行引用写期号行：> <日期> · 第 <期号> 期 · 私人订阅版；期号由插件计算，不知道时省略该段，不要自己编。',
+  // {{issue}} is rendered per run from the declared series' publication count,
+  // so the writer prints the same number the renderer counts — the edition line
+  // no longer depends on the writer guessing or omitting it.
+  '标题下单独一行引用写期号行：> <日期> · 第 {{issue}} 期 · 私人订阅版；期号由插件按本系列已发布期数计算，逐字使用本行数字，不要自己编或改写。',
   '用「## 栏目名」分栏、用「### 标题」列条目；条目末尾给可点击来源链接。',
   '不要用表格，不要用 --- 分隔线；报纸版式 HTML 由插件统一渲染，不要另写或覆盖 .html 文件。',
 ]
@@ -42,7 +45,7 @@ export const TASK_GUIDANCE: Readonly<Record<string, string>> = {
   weekly: '周报：先给本周结论，再按主题展开关键进展；标注来源与时间，末尾列下周跟踪项。',
   monthly: '月度：先给本月结论与跨月趋势，再给统计口径与数据质量；趋势必须有脚本计算的数字支撑，缺口如实列出。',
   research: '研究：先给结论与风险，再给证据、假设与验证路径；区分已证实与未证实。',
-  monitor: '监控：招投标 / 中标监测写作前先用 dti_script_run 运行 build_monitor_index（--run-dir runs/<run_id>），读 monitor_index.md / monitor_index.json 后按下列字段行成稿（专利无需此步）。报告按监测类别分节（不套用日报的 15–25 条与四类 emoji 要求），每个类别用「## 栏目名」，条目标题用带序号的「### 1. 名称」，条目下一行起逐行写「- 字段：值」。招投标 / 中标用「招投标 / 采购」「中标 / 成交」「综合类」「更正 / 澄清」四种栏目（无该类的可省），字段名固定：项目编号（可缺）、采购人 / 招标人、中标人（中标条）、所在地、预算 / 控制价（招标条）、中标金额（中标条）、发布日期、截止时间（招标条）、摘要、原文：[来源名](https://...)；更正经「更正日期」「更正 / 延期内容」。专利用「## 公开 / 授权专利」，字段固定：公开号、申请人、发明人、申请日、公开日、类型（发明申请 / 授权公告 / PCT 国际申请）、领域、摘要、原文：[来源名](https://...)。缺项写「未载明」，不得留空或编造；组内按金额降序（未载明列末）或公开日降序。末尾追加「## 采集渠道与检索关键词」和「## 完整性说明」，各用「- 标签：内容」逐行写（如 采集渠道、核心词、同义 / 变体、交叉词、公告类型词、时间过滤、缺报提示）。招投标与中标只关注中国大陆境内公告：仅用 tender-cn（全国公共资源交易平台）及国内政府采购 / 公共资源交易平台，不采集 SAM.gov、GOV.UK、TED 等海外招标。采集渠道至少覆盖这几类，命中即记录来源名与原文链接：中国政府采购网 ccgp（含上海 / 浙江 / 江西 / 山东 / 天津 / 福建 / 河南分网）；各省公共资源交易平台（北京、天津、山东、贵州、湖北、广州、浙江国资）；大型企业电子采购平台（三峡集团 eps / ctg、三峡国际招标 tgtiis、北投集团 ebidding、华电电招慧采）；高校采购官网（东南大学、重庆建筑工程职业学院）；行业媒体转载（知了标讯）。转载稿回溯到首发平台，媒体只能作线索、不能当一手来源。检索关键词组按四层展开并逐组检索：核心词「数字孪生」；同义 / 变体「孪生、数字建模与孪生、数字孪生体、数字孪生平台、数字孪生场景、数字孪生工厂、数字孪生校园、数字孪生水网、孪生服务」；综合类交叉词为「数字孪生」分别叠加「智慧城市 / 智慧园区 / 工业互联网 / BIM / CIM / 智慧水利 / 水库 / 电站 / 矿山 / 高速公路」；公告类型词「招标公告、采购意向 / 预告、事前公示、竞争性磋商、竞争性谈判、询比、比选、中标公告、成交公告、中标候选人公示、更正 / 澄清 / 答疑 / 延期」。只有裸「孪生」两字、又无法确认数字孪生语境的，不作为命中。数据源页里的「招投标URL采集」这一条不要当检索源调用：它没有可调用的检索接口，调用只会返回无自动通道。它的作用是入口页清单，详情里逐条维护着中国政府采购网各分网、各省公共资源交易平台、企业电子采购平台、高校采购与行业媒体的入口地址。需要这些渠道的公告时，先读这条来源的入口页清单挑对站点，再用 web_search 或直接 web_fetch 抓该站点的公告正文；来源填站点名、原文链接填抓到的公告地址，把 web_fetch 的结果当作一手取证，不要据渠道名编造条目。新增站点由维护者在详情里添加入口页，不需要改代码。数据源详情会对每个入口页做真实抓取检测，状态与字数说明哪些站点能直接取到正文；标注「渲染」的站点是单页应用（Vue/政采云），直接抓 HTML 只能拿到空壳，需要浏览器渲染后才有正文。遇到这类站点时，用 web_fetch 抓不到内容不代表站点没公告，应改用能渲染页面的方式取证，或换该省可直连的上级平台；取证失败要写进完整性说明，不得写成「无新增」。专利仍按原口径优先用 patent（Google Patents），调用、日期口径与失败降级见 dti-news-protocol 第 9.4 节；源失败写进完整性说明，不得写成「无新增」。同一项目多平台重复合并为一条并标最早来源；招标与中标分属不同阶段不得合并。不写表格，不写 ---。',
+  monitor: '监控：招投标 / 中标监测写作前先用 dti_script_run 运行 build_monitor_index（--run-dir runs/<run_id>），读 monitor_index.md / monitor_index.json 后按下列字段行成稿（专利无需此步）。报告按监测类别分节（不套用日报的 15–25 条与四类 emoji 要求），每个类别用「## 栏目名」，条目标题用带序号的「### 1. 名称」，条目下一行起逐行写「- 字段：值」。招投标 / 中标用「招投标 / 采购」「中标 / 成交」「综合类」「更正 / 澄清」四种栏目（无该类的可省），字段名固定：项目编号（可缺）、采购人 / 招标人、中标人（中标条）、所在地、预算 / 控制价（招标条）、中标金额（中标条）、发布日期、截止时间（招标条）、摘要、原文：[来源名](https://...)；更正经「更正日期」「更正 / 延期内容」。专利用「## 公开 / 授权专利」，字段固定：公开号、申请人、发明人、申请日、公开日、类型（发明申请 / 授权公告 / PCT 国际申请）、领域、摘要、原文：[来源名](https://...)。缺项写「未载明」，不得留空或编造；组内按金额降序（未载明列末）或公开日降序。末尾追加「## 采集渠道与检索关键词」和「## 完整性说明」，各用「- 标签：内容」逐行写（如 采集渠道、核心词、同义 / 变体、交叉词、公告类型词、时间过滤、缺报提示）。招投标与中标只关注中国大陆境内公告：仅用 tender-cn（全国公共资源交易平台）及国内政府采购 / 公共资源交易平台，不采集 SAM.gov、GOV.UK、TED 等海外招标。采集渠道至少覆盖这几类，命中即记录来源名与原文链接：中国政府采购网 ccgp（含上海 / 浙江 / 江西 / 山东 / 天津 / 福建 / 河南分网）；各省公共资源交易平台（北京、天津、山东、贵州、湖北、广州、浙江国资）；大型企业电子采购平台（三峡集团 eps / ctg、三峡国际招标 tgtiis、北投集团 ebidding、华电电招慧采）；高校采购官网（东南大学、重庆建筑工程职业学院）；行业媒体转载（知了标讯）。转载稿回溯到首发平台，媒体只能作线索、不能当一手来源。检索关键词组按四层展开并逐组检索：核心词「数字孪生」；同义 / 变体「孪生、数字建模与孪生、数字孪生体、数字孪生平台、数字孪生场景、数字孪生工厂、数字孪生校园、数字孪生水网、孪生服务」；综合类交叉词为「数字孪生」分别叠加「智慧城市 / 智慧园区 / 工业互联网 / BIM / CIM / 智慧水利 / 水库 / 电站 / 矿山 / 高速公路」；公告类型词「招标公告、采购意向 / 预告、事前公示、竞争性磋商、竞争性谈判、询比、比选、中标公告、成交公告、中标候选人公示、更正 / 澄清 / 答疑 / 延期」。只有裸「孪生」两字、又无法确认数字孪生语境的，不作为命中。数据源页里的「招投标URL采集」这一条不要当检索源调用：它没有可调用的检索接口，调用只会返回无自动通道。它的作用是入口页清单，详情里逐条维护着中国政府采购网各分网、各省公共资源交易平台、企业电子采购平台、高校采购与行业媒体的入口地址。需要这些渠道的公告时，先读这条来源的入口页清单挑对站点，再用 web_search 或 gateway webfetch（collector-cn 可用宿主 web_fetch）抓该站点的公告正文；来源填站点名、原文链接填抓到的公告地址，把 web_fetch 的结果当作一手取证，不要据渠道名编造条目。新增站点由维护者在详情里添加入口页，不需要改代码。数据源详情会对每个入口页做真实抓取检测，状态与字数说明哪些站点能直接取到正文；标注「渲染」的站点是单页应用（Vue/政采云），直接抓 HTML 只能拿到空壳，需要浏览器渲染后才有正文。遇到这类站点时，用 webfetch / web_fetch 抓不到内容不代表站点没公告，应改用能渲染页面的方式取证，或换该省可直连的上级平台；取证失败要写进完整性说明，不得写成「无新增」。专利仍按原口径优先用 patent（Google Patents），调用、日期口径与失败降级见 dti-news-protocol 第 9.4 节；源失败写进完整性说明，不得写成「无新增」。同一项目多平台重复合并为一条并标最早来源；招标与中标分属不同阶段不得合并。不写表格，不写 ---。',
   // The newspaper class carries the full front-page contract: a template that
   // only says "write today's news" must still produce columns the renderer can
   // lay out. Everything below is form, and form is plugin-owned.
@@ -213,7 +216,11 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   // stable identity a report file carries after a reindex.
   const period = reportTitlePeriod(task.category ?? task.cadence, localDate[0], localDate[1], localDate[2])
   const outputName = String(task.output || '').trim()
-  const series = reportSeries(outputName) ?? reportSeries('x-' + (String(task.id || '') || 'report') + '-' + period + '.md')
+  // A template output carries {{date}}-style holes: substitute the run period
+  // before extracting the series, so the slug matches the file the run will
+  // actually write and the count reads the same series the renderer counts.
+  const series = reportSeries(outputName.replace(/\{\{[^}]+\}\}/g, period))
+    ?? reportSeries('x-' + (String(task.id || '') || 'report') + '-' + period + '.md')
   const published = Array.isArray(task.published) ? task.published as IssueSource[] : []
   const issue = issueNoFor(published, String(series || ''), period)
   const runVars: Record<string, string> = {
@@ -306,7 +313,7 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   // copied into every template. A template that only says what to write still
   // gets a file the renderer and the gate accept.
   lines.push('报告格式要求（插件规定，必须遵守）:')
-  for (const rule of REPORT_FORM_RULES) lines.push('- ' + rule)
+  for (const rule of REPORT_FORM_RULES) lines.push('- ' + renderInstruction(rule))
   lines.push('')
   lines.push('任务指令（唯一可执行指令）:', remap(renderInstruction(task.instruction)).trim())
   if (rawContext) {
@@ -327,7 +334,7 @@ export function buildRunPrompt(input?: RunPromptInput | null): string {
   // fires at compaction pressure, which a 1M-token window rarely reaches, so every
   // raw page and every whole-file dump is re-sent on each later step. Stating the
   // budget here is cheaper than paying for it on every request.
-  lines.push('- 工具输出要收口：读文件只取需要的字段，不要 cat/sed 整个大 JSON，不要递归 grep 大目录，不要重复读同一个文件；单次输出控制在 200 行或 8KB 内，超出改用 python/jq 提取目标字段。research 单次返回很长，只在确需多源证据时使用；已知 URL 时改用 web_fetch 定点取证。')
+  lines.push('- 工具输出要收口：读文件只取需要的字段，不要 cat/sed 整个大 JSON，不要递归 grep 大目录，不要重复读同一个文件；单次输出控制在 200 行或 8KB 内，超出改用 python/jq 提取目标字段。research 单次返回很长，只在确需多源证据时使用；已知 URL 时改用 web_fetch 定点取证。web_fetch 报「DeepSeek API error (HTTP 404): failed to fetch URL」，或目标站是 patents.google.com / toutiao / 36kr / arXiv API 时，改走 gateway webfetch（dti_source_call source=webfetch）；bash 与 run_code 沙箱无外网出口，不要用它们抓网页。')
   lines.push('- 最终答复必须自足：结论、证据与来源、局限与风险；不要写「见上」「已完成」。')
   lines.push('- 缺少关键输入时，采用最保守的可核查口径继续，并在开头写明「需要用户确认」及具体缺口。')
   // The global push gate is the prefix of every task-level push switch. When the

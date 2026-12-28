@@ -71,6 +71,17 @@ export declare function classifySection(sec: {
 }): MonitorSection['kind'];
 /** Split a Markdown report into title, preamble and sections (H2 → H3 entries). */
 export declare function parseMonitorReport(markdown: unknown): MonitorDocument;
+/**
+ * Whether a body has the watch-list shape, whatever its file is called.
+ *
+ * The board infers a report's layout from its file name, so a monitor report
+ * whose name drifted (an older build shipped no output convention) would fall
+ * to the newspaper front page while its body is a watch list. Entries carry
+ * the decision: only watch-list entries parse into whitelisted field rows
+ * (`公开号：`, `项目编号：`, …), a numbered daily digest does not, so a
+ * floor of three structured entries separates the two without a category.
+ */
+export declare function monitorShaped(markdown: unknown): boolean;
 export declare const GROUP_META: Readonly<Record<GroupKey, {
     label: string;
     foot: string;

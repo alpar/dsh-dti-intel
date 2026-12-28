@@ -192,7 +192,8 @@ test('patent monitor reports switch KPI and columns to patent fields', () => {
   assert.equal(html.includes('专利雷达'), false, 'the casual radar line is gone')
   assert.equal(html.includes('本期专利监测已完成'), false, 'the previous temporary footer line is gone')
   assert.ok(html.includes('覆盖领域'))
-  assert.ok(html.includes('专利 · 每日监测'))
+  assert.ok(html.includes('专利 · 7 日窗口'))
+  assert.equal(html.includes('每日监测'), false, 'the cadence chip states the report window, not a hard-coded daily schedule')
   assert.equal(html.includes('每 日监测'), false, 'no stray space in the patent status label')
   assert.ok(html.includes('CN123456789A'))
   assert.ok(html.includes('US1234567B2'))
@@ -232,3 +233,74 @@ test('the category boundary still routes other classes to their existing layouts
   assert.ok(daily.includes('paper-columns'), 'daily still uses the newspaper layout')
   assert.equal(daily.includes('DTi 画报'), false)
 })
+
+test('a watch list whose file name drifted still opens as the monitor layout', () => {
+  // The 12-28 patent run wrote patent-daily-2026-12-28.md because the build it
+  // ran on shipped no output convention: the category fell to daily while the
+  // body stayed a watch list. Content, not the file name, picks the layout.
+  const drifted = renderReportHtml({ title: '专利监测 2026-12-28', markdown: PATENT_DRIFTED, date: '2026-12-28', category: 'daily' })
+  assert.ok(drifted.includes('DTi 监控报告'), 'the structured body re-routes to the monitor renderer')
+})
+
+test('a daily digest with numbered entries is never re-routed to the monitor layout', () => {
+  const daily = renderReportHtml({ markdown: DAILY_DIGEST, date: '2026-12-28', category: 'daily' })
+  assert.ok(daily.includes('paper-columns'), 'prose entries keep the newspaper layout')
+})
+
+const PATENT_DRIFTED = [
+  '## 📰 专利监测 2026-12-28',
+  '',
+  '> 2026-12-28 · 私人订阅版 | 共 10 条 | 数据源：Google Patents（网关故障，降级 web_search 定向检索）· Espacenet · EPO/USPTO 公开目录',
+  '',
+  '## 公开 / 授权专利',
+  '',
+  '### 1. 量子线路的数字孪生方法、装置、设备及存储介质',
+  '- 公开号：CN123335966A',
+  '- 申请人：北京智源人工智能研究院',
+  '- 申请日：2026-09-04',
+  '- 公开日：2026-12-22',
+  '- 类型：发明申请',
+  '- 领域：数字孪生',
+  '- 摘要：实现对量子线路执行结果的可信预测。',
+  '- 原文：[Google Patents](https://patents.google.com/patent/CN123335966A/zh)',
+  '',
+  '### 2. 一种物流枢纽数字孪生管控系统及方法',
+  '- 公开号：CN123336314A',
+  '- 申请人：贵阳中科富创科技有限公司',
+  '- 申请日：2026-11-25',
+  '- 公开日：2026-12-22',
+  '- 类型：发明申请',
+  '- 领域：数字孪生',
+  '- 摘要：分布式时空数据库构建与并发数据因果一致性保护。',
+  '- 原文：[Google Patents](https://patents.google.com/patent/CN123336314A/zh)',
+  '',
+  '### 3. 一种机械手视觉抓取的数字孪生协同优化系统及方法',
+  '- 公开号：CN123328341A',
+  '- 申请人：北自所（北京）科技发展股份有限公司',
+  '- 申请日：2026-10-15',
+  '- 公开日：2026-12-22',
+  '- 类型：发明申请',
+  '- 领域：数字孪生',
+  '- 摘要：虚实双向数据驱动的闭环协同优化。',
+  '- 原文：[Google Patents](https://patents.google.com/patent/CN123328341A/zh)',
+].join('\n')
+
+const DAILY_DIGEST = [
+  '## 📰 数字孪生日报 2026-12-28',
+  '',
+  '> 2026-12-28 · 第 052 期 · 私人订阅版',
+  '',
+  '## 世界模型：能力边界与数据平台化',
+  '',
+  '### 1. 🌍 Genmo 发 45B 稀疏 MoE 世界模型 Mochi 2',
+  '两条奔着控制去，一条奔着数据去。',
+  '',
+  '### 2. 🌍 Echo-RoboWorld 把动作条件视频模型改造成机器人数据生产线',
+  '验收标准从「画面像不像」挪到「能不能训出策略」。',
+  '',
+  '### 3. 🌍 论文把动态背景与环境参数一起生成',
+  '指向引擎可读的世界模型。',
+  '',
+  '### 4. 🤖 HumanoidDojo 基准：56 项全身移动操作',
+  '最好模型成功率 30.8%。',
+].join('\n')

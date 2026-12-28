@@ -15,6 +15,7 @@ import { reportTitle, reportSummary, reportCategory, derivedFor } from './report
 import { renderNewspaperHtml } from './report-newspaper.js'
 import { renderPictorialHtml } from './report-pictorial.js'
 import { renderMonitorHtml } from './report-monitor.js'
+import { monitorShaped } from './report-monitor-parse.js'
 export { reportIssueNo } from './report-issue.js'
 export type { IssueRow } from './report-issue.js'
 // Re-exported so the server barrel keeps its existing surface.
@@ -199,11 +200,17 @@ export function readReport(reportRoot: string, date: unknown): string | undefine
  * as the DTi 监控报告 watch-list layout; every other report opens as a
  * newspaper front page. `layout` is accepted only so older callers keep
  * compiling; it no longer changes the output.
+ *
+ * The category travels from the file-name inference, so a monitor report whose
+ * name drifted still opens as the watch list: the parsed body, not the name,
+ * decides the fallback. Newspaper stays explicit — that class owns the
+ * front-page contract and never re-routes.
  */
 export function renderReportHtml(input: ReportHtmlInput = {}): string {
   const category = String(input.category ?? '')
   if (category === 'pictorial') return renderPictorialHtml(input)
   if (category === 'monitor') return renderMonitorHtml(input)
+  if (category !== 'newspaper' && monitorShaped(input.markdown)) return renderMonitorHtml(input)
   return renderNewspaperHtml(input)
 }
 
