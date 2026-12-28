@@ -83,6 +83,11 @@ export declare function readReport(reportRoot: string, date: unknown): string | 
  * as the DTi 监控报告 watch-list layout; every other report opens as a
  * newspaper front page. `layout` is accepted only so older callers keep
  * compiling; it no longer changes the output.
+ *
+ * The category travels from the file-name inference, so a monitor report whose
+ * name drifted still opens as the watch list: the parsed body, not the name,
+ * decides the fallback. Newspaper stays explicit — that class owns the
+ * front-page contract and never re-routes.
  */
 export declare function renderReportHtml(input?: ReportHtmlInput): string;
 /** Parse a report markdown into a Feishu digest: summary plus top item titles. */

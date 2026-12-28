@@ -171,8 +171,24 @@ test('the prompt states the report form rules for every class', async () => {
   for (const category of ['daily', 'weekly', 'newspaper', 'research']) {
     const prompt = buildRunPrompt({ instruction: 'x', category })
     assert.ok(prompt.includes('报告格式要求（插件规定，必须遵守）:'), category + ' gets the form block')
-    for (const rule of REPORT_FORM_RULES) assert.ok(prompt.includes(rule), category + ' carries every form rule')
+    for (const rule of REPORT_FORM_RULES) {
+      const rendered = rule.replace(/\{\{issue\}\}/g, '001')
+      assert.ok(prompt.includes(rendered), category + ' carries every form rule')
+    }
   }
+})
+
+test('the counted issue number travels into the edition-line rule', () => {
+  // The declared output names the series the run will write; the count reads
+  // the same series the renderer counts, so both surfaces print one number.
+  const prompt = buildRunPrompt({
+    id: 'bt_patent', instruction: 'x', category: 'monitor',
+    output: 'reports/{{date}}-patent-monitor.md',
+    published: [{ file: '2026-12-21-patent-monitor.md', date: '2026-12-21' }],
+    now: Date.parse('2026-12-28T10:13:00+08:00'), timeZone: 'Asia/Shanghai',
+  })
+  assert.ok(prompt.includes('第 002 期'), 'the counted issue replaces the placeholder')
+  assert.ok(prompt.includes('报告落盘（逐字使用）: reports/2026-12-28-patent-monitor.md'), 'the declared path is stated')
 })
 
 test('the form block sits before the order and does not become part of it', () => {
