@@ -81,7 +81,58 @@ test('every registered migration is well formed and the order is stable', () => 
   }
   // Order is a contract: the namespace rename must precede anything that reads
   // the renamed document.
-  assert.deepEqual(migrationIds(), ['1-ddi-to-dti', '1-strip-builtin-prefix', '1-rename-lock-dir'])
+  assert.deepEqual(migrationIds(), ['1-ddi-to-dti', '1-strip-builtin-prefix', '1-rename-lock-dir', '2-webfetch-retrieval-grant'])
+})
+
+test('the webfetch grant heal unions retrieval roles into a stored verifier-only row', async () => {
+  const { dir, done } = scratch()
+  try {
+    writeFileSync(join(dir, 'dti_automation.json'), JSON.stringify({
+      unit: { name: 'dti_automation', version: 1 },
+      global: null,
+      tables: {
+        source_settings: {
+          webfetch: { sourceId: 'webfetch', enabled: true, roles: ['dti-verifier'], budget: 8, updatedAt: '2026-12-20T04:09:25.542Z' },
+        },
+        source_meta: { main: { revision: 16, legacyImportedRunIds: [], updatedAt: '2026-12-20T04:09:25.542Z' } },
+      },
+    }, null, 2))
+    const outcome = runMigrations(dir)
+    assert.deepEqual(outcome.failed, [], 'the heal must not fail on a real-shaped document')
+    const doc = JSON.parse(readFileSync(join(dir, 'dti_automation.json'), 'utf8'))
+    const row = doc.tables.source_settings.webfetch
+    for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-verifier']) {
+      assert.ok(row.roles.includes(role), 'grant includes ' + role)
+    }
+    assert.equal(doc.tables.source_meta.main.revision, 17, 'the settings revision advances so cached gateway state re-reads')
+    assert.ok(existsSync(watermarkPath(dir)), 'the watermark records the heal')
+    const second = runMigrations(dir)
+    assert.deepEqual(second.skipped, migrationIds(), 'the heal runs once (watermark), so it never re-writes')
+  } finally { done() }
+})
+
+test('the webfetch grant heal is a no-op for fresh installs and complete grants', async () => {
+  // Fresh install: no stored row yet; ensureSeeded creates it from the new
+  // RETRIEVAL_ROLES default, so there is nothing to heal.
+  const { dir, done } = scratch()
+  try {
+    const outcome = runMigrations(dir)
+    assert.ok(outcome.ran.includes('2-webfetch-retrieval-grant'))
+    assert.equal(readWatermark(dir).applied.includes('2-webfetch-retrieval-grant'), true)
+  } finally { done() }
+  // Already-complete grant: the row must not be rewritten.
+  const second = scratch()
+  try {
+    const row = { sourceId: 'webfetch', enabled: true, roles: ['dti-collector-cn', 'dti-collector-en', 'dti-verifier'], budget: 8, updatedAt: '2026-12-20T04:09:25.542Z' }
+    writeFileSync(join(second.dir, 'dti_automation.json'), JSON.stringify({
+      unit: { name: 'dti_automation', version: 1 }, global: null,
+      tables: { source_settings: { webfetch: row }, source_meta: { main: { revision: 3, legacyImportedRunIds: [], updatedAt: 'x' } } },
+    }, null, 2))
+    const before = readFileSync(join(second.dir, 'dti_automation.json'), 'utf8')
+    runMigrations(second.dir)
+    assert.equal(readFileSync(join(second.dir, 'dti_automation.json'), 'utf8'), before, 'a complete grant is left byte-identical')
+    assert.equal(JSON.parse(before).tables.source_meta.main.revision, 3, 'and the revision stays put')
+  } finally { second.done() }
 })
 
 test('the first pass runs everything and records it', () => {

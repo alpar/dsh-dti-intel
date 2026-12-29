@@ -54,6 +54,8 @@ export interface WaitForAgentsDeps extends WaitForAgentsOptions {
     events?: EventContextLike;
     agents?: () => AgentsLike | undefined;
 }
+export declare const DEFAULT_WAIT_SLICE_MS = 90000;
+export declare const MAX_WAIT_SLICE_MS = 180000;
 /**
  * Pure tool definition factory. Tests build it with fake services; production
  * wires it through `registerWaitForAgentsTool`.

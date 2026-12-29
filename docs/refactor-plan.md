@@ -33,7 +33,7 @@
 
 **工作项：**追踪 `runTimeoutMinutes`、`idleTimeoutMinutes`、`maxSteps`、`maxToolCalls` 从配置到宿主调用的完整链路；避免重复计数或未生效。为终态证据、产物检查和 `NO_ARTIFACT` 告警建立表驱动测试。为工作区缺失建立明确状态，不伪造正文或运行成功。
 
-**运行限额：**runner 将墙钟与空闲限额传给 watchdog，并写入 prompt；`maxSteps` / `maxToolCalls` 按主 Agent 与子 Agent 的 session tree 合计统计，超过上限时取消整个 session tree 并将运行记为失败。树级停止能力已接到自动化服务层，回归覆盖迟到事件、取消幂等与 runner 收尾。
+**运行限额：**runner 将墙钟与空闲限额传给 watchdog，并写入 prompt；`maxSteps` 只统计主会话的 step（子 Agent 步骤不计入，避免子角色探索挤占主控预算），`maxToolCalls` 按主 Agent 与子 Agent 的 session tree 合计统计，超过上限时取消整个 session tree 并将运行记为失败。树级停止能力已接到自动化服务层，回归覆盖迟到事件、取消幂等与 runner 收尾。
 
 **验收：**超限场景按约定终止并记录原因；取消 session tree 后不再被迟到通知唤醒；重启恢复状态与 domain 记录一致；缺失产物可辨别且不被记成成功。
 

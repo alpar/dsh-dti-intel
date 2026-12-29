@@ -373,7 +373,14 @@ export function createSourceAdapters(deps: AdapterDeps = {}): SourceAdapter {
       if (def.id === 'webfetch') {
         const target = String(input.url ?? '').trim()
         if (target.length === 0) return fail('invalid_args', 'webfetch requires url')
-        const got = await fetchText(target, { allowedHosts: def.allowedHosts }, {
+        // Browser UA + http: some entry pages (procurement portals) publish
+        // only on plain http, and several sites refuse a bare Node request. The
+        // SSRF guard still pins resolved addresses and validates every hop.
+        const got = await fetchText(target, {
+          allowedHosts: def.allowedHosts,
+          headers: { 'user-agent': BROWSER_UA },
+          allowHttp: true,
+        }, {
           ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
           ...(deps.lookupHost === undefined ? {} : { lookupHost: deps.lookupHost }),
           ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),

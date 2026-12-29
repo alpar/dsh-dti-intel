@@ -20,7 +20,7 @@ export const preferenceFields = {
   defaultWorkspace: z.string().default('').volatile().description('默认工作区 id；任务未指定工作区时使用'),
   runTimeoutMinutes: z.number().min(5).max(120).default(60).volatile().description('单次任务最长运行时间（分钟）'),
   idleTimeoutMinutes: z.number().min(1).max(30).default(5).volatile().description('空闲超时（分钟）'),
-  maxSteps: z.number().min(100).max(2000).default(300).volatile().description('单次任务最大步骤数'),
+  maxSteps: z.number().min(100).max(2000).default(300).volatile().description('单次任务主会话最大步骤数（子 Agent 步骤不计入）'),
   maxToolCalls: z.number().min(100).max(5000).default(1200).volatile().description('单次任务最大工具调用数'),
   inAppNotify: z.boolean().default(true).volatile().description('运行结束、失败或超时后写入应用内通知'),
 }

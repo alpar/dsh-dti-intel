@@ -222,6 +222,42 @@ test('run limits stop the session tree when aggregate step or tool-call counts e
   }
 })
 
+test('subagent steps no longer consume the lead step cap, but tree tool calls still do', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-run-limit-child-'))
+  try {
+    const { ctx, emit } = fakeContext()
+    const baseGet = ctx.get
+    let sawLimit = false
+    ctx.get = key => {
+      if (key === 'agents') return { get: () => ({ cancel: () => { sawLimit = true } }) }
+      if (key === 'subagents') return { drainDescendants: async () => {} }
+      if (key !== 'sessionController') return baseGet(key)
+      const service = baseGet(key)
+      return {
+        ...service,
+        prompt: async (request, signal) => {
+          signal.throwIfAborted()
+          const main = { id: 'session-1', header: { agentPreset: 'dsh-dti-intel' } }
+          const child = { id: 'sub-1', header: { parentSession: 'session-1', agentPreset: 'dti-verifier' } }
+          emit(main, { type: 'step/start', time: 1000 })
+          // A child that burns many steps must not trip the lead's cap.
+          for (let i = 0; i < 5; i += 1) emit(child, { type: 'step/start', time: 1100 + i })
+          emit(main, { type: 'tool/call', time: 2000, data: { callId: 'c1', name: 'bash' } })
+          signal.throwIfAborted()
+          return { accepted: true }
+        },
+      }
+    }
+    const limits = { runTimeoutMinutes: 60, idleTimeoutMinutes: 5, maxSteps: 3, maxToolCalls: 20 }
+    const record = await runTaskInNewSession(ctx, {
+      id: 'limit-child-steps', title: '子代理步数', instruction: 'x', category: 'daily',
+      workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' }, effectiveLimits: limits,
+    }, { runRoot: memoryRunTable(), trigger: 'manual' })
+    assert.equal(sawLimit, false, 'child steps alone must not trigger RUN_STEP_LIMIT')
+    assert.ok(!(record.errors || []).some(error => error.code === 'RUN_STEP_LIMIT'))
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('runTaskInNewSession settles a user-cancelled turn as canceled, never succeeded', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dti-session-cancel-'))
   try {

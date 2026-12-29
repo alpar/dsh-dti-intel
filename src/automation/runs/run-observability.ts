@@ -34,6 +34,11 @@ export interface RunObservabilityContext {
   sessionId: string
   readonly trackedSessionIds: Set<string>
   readonly roleSessions: Map<string, RoleSessionAccumulator>
+  /**
+   * Usage callback. `steps` counts only the main session (a per-tree cap on
+   * lead steps, so a verifier/analyst that burns dozens of its own steps cannot
+   * starve the lead of its budget); `toolCalls` stays tree-wide.
+   */
   onUsage?: (usage: { steps: number; toolCalls: number }) => void
 }
 
@@ -64,7 +69,7 @@ function callSummaryOf(data: Record<string, unknown>): string {
  */
 export function subscribeRunEvents(context: RunObservabilityContext): unknown {
   if (typeof context.ctx.on !== 'function') return undefined
-  let totalSteps = 0
+  let mainSteps = 0
   let totalToolCalls = 0
   const trackSession = (session: unknown): boolean => {
     if (!isObjectLike(session)) return false
@@ -139,9 +144,18 @@ export function subscribeRunEvents(context: RunObservabilityContext): unknown {
     context.watchdog.armIdle()
     if (isObjectLike(session)) noteRoleEvent(session, event)
     if (event.type === 'step/start' || event.type === 'tool/call') {
-      if (event.type === 'step/start') totalSteps += 1
-      else totalToolCalls += 1
-      context.onUsage?.({ steps: totalSteps, toolCalls: totalToolCalls })
+      // Steps cap the main session only: a run's orchestration budget must not
+      // be consumed by a subagent's own exploration (a verifier that reads
+      // plugin source or historical runs can burn 80+ steps by itself). Tool
+      // calls remain tree-wide.
+      const eventSessionId = isObjectLike(session) && typeof session.id === 'string' ? session.id : ''
+      const isMain = normalizeSessionId(eventSessionId) === normalizeSessionId(context.sessionId)
+      if (event.type === 'step/start') {
+        if (isMain) mainSteps += 1
+      } else {
+        totalToolCalls += 1
+      }
+      context.onUsage?.({ steps: mainSteps, toolCalls: totalToolCalls })
     }
     const data = isObjectLike(event.data) ? event.data : undefined
     if ((event.type === 'tool/call' || event.type === 'tool/ptc-dispatch') && data !== undefined) {
