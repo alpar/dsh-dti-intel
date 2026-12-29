@@ -1,3 +1,8 @@
+/** One turn's span inside a role's wall-clock window. */
+export interface RoleMetricSegment {
+    startedAt: string;
+    finishedAt: string;
+}
 /** One role row as the Runs page reads it. */
 export interface RoleMetricRow {
     role: string;
@@ -10,6 +15,7 @@ export interface RoleMetricRow {
     steps: number;
     toolCalls: number;
     turns: number;
+    segments?: RoleMetricSegment[];
 }
 /** What this module needs from the host `sessions` service. */
 export interface SessionsLike {

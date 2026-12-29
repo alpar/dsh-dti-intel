@@ -22,6 +22,8 @@ export interface RoleSessionAccumulator {
   turns: number
   activeMs: number
   activeSince: number
+  /** One span per turn: [turn/start, turn/end], open while the turn runs. */
+  turnSpans: Array<{ startAt: number; endAt: number }>
 }
 
 /** The slice of RunContext this module observes. */
@@ -118,6 +120,7 @@ export function subscribeRunEvents(context: RunObservabilityContext): unknown {
         turns: event.type === 'turn/start' ? 1 : 0,
         activeMs: 0,
         activeSince: event.type === 'turn/start' ? at : 0,
+        turnSpans: event.type === 'turn/start' ? [{ startAt: at, endAt: 0 }] : [],
       })
       return
     }
@@ -128,9 +131,12 @@ export function subscribeRunEvents(context: RunObservabilityContext): unknown {
     if (event.type === 'turn/start') {
       existing.turns += 1
       existing.activeSince = at
+      existing.turnSpans.push({ startAt: at, endAt: 0 })
     } else if (event.type === 'turn/end' && existing.activeSince > 0) {
       existing.activeMs += Math.max(0, at - existing.activeSince)
       existing.activeSince = 0
+      const open = existing.turnSpans[existing.turnSpans.length - 1]
+      if (open !== undefined && open.endAt === 0) open.endAt = Math.max(at, open.startAt)
     }
     if (existing.role === 'subagent' && preset.length > 0) existing.role = preset
   }
@@ -205,5 +211,17 @@ export function roleMetricsOf(roleSessions: ReadonlyMap<string, RoleSessionAccum
       steps: metric.steps,
       toolCalls: metric.toolCalls,
       turns: metric.turns,
+      segments: turnSegmentsOf(metric.turnSpans, metric.lastAt),
     }))
+}
+
+/** Close a still-open turn at the session's last event; drop empty spans. */
+export function turnSegmentsOf(
+  spans: ReadonlyArray<{ startAt: number; endAt: number }>,
+  lastAt: number,
+): Array<{ startedAt: string; finishedAt: string }> {
+  return spans
+    .map(span => ({ startAt: span.startAt, endAt: span.endAt > 0 ? span.endAt : Math.max(span.startAt, lastAt) }))
+    .filter(span => span.endAt > span.startAt)
+    .map(span => ({ startedAt: new Date(span.startAt).toISOString(), finishedAt: new Date(span.endAt).toISOString() }))
 }

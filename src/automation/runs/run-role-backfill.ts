@@ -14,6 +14,13 @@
  * never leak into this row.
  */
 import { isObjectLike } from '../../shared/guards.js'
+import { turnSegmentsOf } from './run-observability.js'
+
+/** One turn's span inside a role's wall-clock window. */
+export interface RoleMetricSegment {
+  startedAt: string
+  finishedAt: string
+}
 
 /** One role row as the Runs page reads it. */
 export interface RoleMetricRow {
@@ -27,6 +34,7 @@ export interface RoleMetricRow {
   steps: number
   toolCalls: number
   turns: number
+  segments?: RoleMetricSegment[]
 }
 
 /** What this module needs from the host `sessions` service. */
@@ -46,6 +54,7 @@ interface CountedRole {
   turns: number
   activeMs: number
   activeSince: number
+  turnSpans: Array<{ startAt: number; endAt: number }>
 }
 
 const stripPrefix = (value: unknown): string => String(value ?? '').trim().replace(/^session-/, '')
@@ -105,6 +114,7 @@ function countSession(session: Record<string, unknown>, preset: string, isMain: 
     turns: 0,
     activeMs: 0,
     activeSince: 0,
+    turnSpans: [],
   }
   for (const event of events) {
     if (!isObjectLike(event)) continue
@@ -119,9 +129,12 @@ function countSession(session: Record<string, unknown>, preset: string, isMain: 
     if (type === 'turn/start') {
       counted.turns += 1
       counted.activeSince = at
+      counted.turnSpans.push({ startAt: at, endAt: 0 })
     } else if (type === 'turn/end' && counted.activeSince > 0) {
       counted.activeMs += Math.max(0, at - counted.activeSince)
       counted.activeSince = 0
+      const open = counted.turnSpans[counted.turnSpans.length - 1]
+      if (open !== undefined && open.endAt === 0) open.endAt = Math.max(at, open.startAt)
     }
   }
   if (counted.events === 0) return undefined
@@ -170,6 +183,7 @@ export function mergeRoleMetrics(
       steps: counted.steps,
       toolCalls: counted.toolCalls,
       turns: counted.turns,
+      segments: turnSegmentsOf(counted.turnSpans, counted.lastAt),
     })
   }
   return sortRoles(merged)

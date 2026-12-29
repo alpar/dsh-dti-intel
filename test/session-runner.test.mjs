@@ -173,6 +173,7 @@ test('runTaskInNewSession records per-role wall time from session events', async
     assert.equal(verifier.turns, 1)
     assert.equal(verifier.steps, 1)
     assert.equal(verifier.toolCalls, 1)
+    assert.deepEqual(verifier.segments, [{ startedAt: new Date(2000).toISOString(), finishedAt: new Date(5000).toISOString() }], 'each turn is recorded as its own span')
     // Top-level counters aggregate every role, so the row no longer prints 0.
     assert.equal(record.steps, 2)
     assert.equal(record.toolCalls, 2)

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readLastTurnEndFromLog, readAutoResumeEvidence, scanAutoResume, sessionsRootFor } from '../lib/automation/runs/session-log.js'
+import { readLastTurnEndFromLog, readAutoResumeEvidence, readTurnSegmentsFromLog, scanAutoResume, scanTurnSpans, sessionsRootFor } from '../lib/automation/runs/session-log.js'
 
 test('the sessions root is resolved from the DSH home, not by walking up a data path', () => {
   assert.equal(sessionsRootFor({ DSH_HOME: '/home/u/.dsh' }), '/home/u/.dsh/sessions')
@@ -77,5 +77,48 @@ test('readAutoResumeEvidence reads the compressed log and stays silent on missin
     assert.deepEqual(readAutoResumeEvidence(sessions, 'session-r'), { resumed: true, completed: true })
     assert.equal(readAutoResumeEvidence(sessions, 'session-missing'), undefined)
     assert.equal(readAutoResumeEvidence('', 'session-r'), undefined)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('scanTurnSpans pairs each turn/start with its turn/end and closes a trailing open turn', () => {
+  const text = [
+    { type: 'turn/start', time: 1000 },
+    { type: 'turn/end', time: 2000 },
+    { type: 'step/start', time: 2500 },
+    { type: 'turn/start', time: 3000 },
+    { type: 'turn/end', time: 3500 },
+    { type: 'turn/start', time: 5000 },
+    { type: 'step/start', time: 6000 },
+  ].map(event => JSON.stringify(event)).join('\n') + '\n'
+  assert.deepEqual(scanTurnSpans(text), [
+    { startedAt: new Date(1000).toISOString(), finishedAt: new Date(2000).toISOString() },
+    { startedAt: new Date(3000).toISOString(), finishedAt: new Date(3500).toISOString() },
+    { startedAt: new Date(5000).toISOString(), finishedAt: new Date(6000).toISOString() },
+  ], 'multi-turn sessions yield one span per turn; an unfinished turn closes at the last event')
+})
+
+test('readTurnSegmentsFromLog reads the compressed log and stays silent on missing sessions', (t) => {
+  const probe = spawnSync('zstd', ['--version'], { encoding: 'utf8' })
+  if (probe.status !== 0) { t.skip('zstd is not installed here'); return }
+  const dir = mkdtempSync(join(tmpdir(), 'dti-session-turns-'))
+  try {
+    const sessions = join(dir, 'sessions')
+    const target = join(sessions, 'project-a', 'session-t')
+    mkdirSync(target, { recursive: true })
+    const plain = join(dir, 'turns.jsonl')
+    writeFileSync(plain, [
+      { type: 'turn/start', time: 1000 },
+      { type: 'turn/end', time: 2000 },
+      { type: 'turn/start', time: 3000 },
+      { type: 'turn/end', time: 5000 },
+    ].map(event => JSON.stringify(event)).join('\n') + '\n')
+    const packed = spawnSync('zstd', ['-q', '-f', plain, '-o', join(target, 'session.v4.jsonl.zstd')], { encoding: 'utf8' })
+    if (packed.status !== 0) { t.skip('could not build the fixture'); return }
+    assert.deepEqual(readTurnSegmentsFromLog(sessions, 'session-t'), [
+      { startedAt: new Date(1000).toISOString(), finishedAt: new Date(2000).toISOString() },
+      { startedAt: new Date(3000).toISOString(), finishedAt: new Date(5000).toISOString() },
+    ])
+    assert.deepEqual(readTurnSegmentsFromLog(sessions, 'session-missing'), [])
+    assert.deepEqual(readTurnSegmentsFromLog('', 'session-t'), [])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

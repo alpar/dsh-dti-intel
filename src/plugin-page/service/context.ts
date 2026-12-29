@@ -12,7 +12,7 @@ import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/typ
 import { createPageStorage } from './page-storage.js'
 import { bindReportIndex } from '../../automation/runs/session-runner-support.js'
 import type { StopTreeResult } from '../../automation/runs/session-tree.js'
-import { readAutoResumeEvidence, type AutoResumeEvidence } from '../../automation/runs/session-log.js'
+import { readAutoResumeEvidence, readTurnSegmentsFromLog, type AutoResumeEvidence, type TurnSpan } from '../../automation/runs/session-log.js'
 import { getRuntimeConfig, taskSettingsFromRuntime } from '../../config/index.js'
 import { createTaskService, type TaskService } from '../../automation/tasks/task-service.js'
 import { normalizeRunStatus } from '../../automation/runs/run-status.js'
@@ -204,6 +204,8 @@ export interface PageContext {
   getSessionQuery(): unknown
   /** Host auto-resume evidence for one session, read from its durable log. */
   autoResumeOf(sessionId: string): AutoResumeEvidence | undefined
+  /** Per-turn spans for one session, read from its durable log when a run record lacks them. */
+  turnSegmentsOf(sessionId: string): TurnSpan[]
   /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
   getCostMeter(): unknown
   /**
@@ -381,6 +383,16 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       if (root.length === 0) return undefined
       return readAutoResumeEvidence(root, sessionId)
     } catch { return undefined }
+  }
+  const turnSegmentsOf = (sessionId: string): TurnSpan[] => {
+    try {
+      const injected = options.sessionsRoot
+      const root = typeof injected === 'function'
+        ? String((injected as () => unknown)())
+        : String(injected || '')
+      if (root.length === 0) return []
+      return readTurnSegmentsFromLog(root, sessionId)
+    } catch { return [] }
   }
   const getCostMeter = typeof options.getCostMeter === 'function'
     ? options.getCostMeter
@@ -629,6 +641,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
     getSessionController,
     getSessionQuery,
     autoResumeOf,
+    turnSegmentsOf,
     getCostMeter,
     getCredentials,
     ...(sourceStore === undefined ? {} : { sourceStore }),
