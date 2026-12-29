@@ -64,11 +64,15 @@ const sources: SourceDef[] = [
   },
   {
     id: 'webfetch', name: 'web_fetch 正文抓取', kind: 'data', group: sourceGroupOf('data'), access: 'auto',
-    description: '抓取已发现 URL 的原文正文（只读 HTML）。',
+    description: '抓取已发现 URL 的原文正文（只读 HTML，宿主直连 HTTP；不依赖模型服务的 fetch 后端）。',
     need: 'retrieval', actions: ['fetch'], adapter: { kind: 'html', ref: 'webfetch' },
     credentials: [], probe: { label: 'web_fetch 固定 URL 抓取', url: 'https://example.com/' },
     aliases: ['^web_fetch', '^webfetch', '^正文抓取'],
-    defaultRoles: [VERIFIER], grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['*'],
+    // Collectors are the ones fetching bodies. The old verifier-only default
+    // cut them off from the gateway's raw-fetch channel, so they fell back to
+    // the host web_fetch tool whose backend answers 404 for several sites
+    // (patents.google.com, toutiao, 36kr) — the collectors then stalled.
+    defaultRoles: RETRIEVAL_ROLES, grantableRoles: RETRIEVAL_ROLES, allowedHosts: ['*'],
   },
   {
     id: 'sogou', name: 'Sogou 网页', kind: 'search', group: sourceGroupOf('search'), access: 'auto',
@@ -99,7 +103,7 @@ const sources: SourceDef[] = [
     description: '全国公共资源交易平台公开检索；招标/采购公告、中标/成交公告、合同与结果公示。'
       + ' 覆盖渠道：中国政府采购网 ccgp（含上海/浙江/江西/山东/天津/福建/河南分网）、各省公共资源交易平台（北京、天津、山东、贵州、湖北、广州、浙江国资）、'
       + '大型企业电子采购平台（三峡集团 eps/ctg、三峡国际招标 tgtiis、北投集团 ebidding、华电电招慧采）、高校采购官网（东南大学、重庆建筑工程职业学院）、行业媒体转载（知了标讯）。'
-      + '其中 ccgp 检索页与详情页对非浏览器请求返回拦截页，这些站点按关键词检索需改用 web_fetch 抓取已发现链接的正文；媒体只作线索，转载回溯首发。',
+      + '其中 ccgp 检索页与详情页对非浏览器请求返回拦截页，这些站点按关键词检索需改用 gateway webfetch 抓取已发现链接的正文；媒体只作线索，转载回溯首发。',
     need: 'retrieval', actions: ['search'],
     adapter: { kind: 'json', ref: 'www.ggzy.gov.cn/information/pubTradingInfo/getTradList' },
     credentials: [], probe: { label: '全国公共资源交易平台关键词检索' },
@@ -125,7 +129,7 @@ const sources: SourceDef[] = [
     id: 'tender-urls', name: '招投标URL采集', kind: 'tender', group: sourceGroupOf('tender'), access: 'manual',
     description: '招投标与中标公告的入口页集合：中国政府采购网 ccgp 及上海/浙江/江西/山东/天津/福建/河南分网、各省公共资源交易平台（北京/天津/山东/贵州/湖北/广州/浙江国资）、'
       + '大型企业电子采购平台（三峡 eps / 三峡国际招标 tgtiis / 北投 ebidding / 华电电招慧采）、高校采购官网（东南大学 / 重庆建筑工程职业学院）、行业媒体（知了标讯）。'
-      + '这些站点没有可调用的检索接口，采集端用 web_fetch 抓取下面配置的入口页正文；新增渠道只需在详情里添加入口页，不用改代码。',
+      + '这些站点没有可调用的检索接口，采集端用 gateway webfetch 抓取下面配置的入口页正文；新增渠道只需在详情里添加入口页，不用改代码。',
     need: 'retrieval', actions: ['fetch'],
     adapter: { kind: 'none', ref: 'tender-urls' },
     // The probe fetches every entry page for real and passes only when a page

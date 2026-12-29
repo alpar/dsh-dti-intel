@@ -9,7 +9,10 @@ description: DTi 情报站采集与验收协议：来源分工、候选字段、
 
 - 每个运行会话首次取数前调一次 `dti_source_state()`：返回 `revision`、当前角色的 `sources`（id / actions / state / budget）与 blocked 原因。设置未变时沿用结果。**gateway 源只用它列出的 source，不要用硬编码渠道。**
 - 综合网页检索直接调用宿主 `web_search` 工具（走宿主 web 服务，不占 gateway 预算，也不写 sourceObservation）。其余源走 gateway：`dti_source_call({source, action, query?, since?, until?, limit?})`；多主题用 `dti_source_call_batch({calls:[...], concurrency?})`（≤16 条、并发≤4、同源≤2、重复去重）。
-- collector-cn 还可以直接调用宿主 `web_fetch` 工具抓正文；其它角色抓正文用 gateway 的 `webfetch` source。检索与取数只使用宿主 `web_search`、`web_fetch` 与 gateway 基础动作，不调用 `advanced_search`、`multi_search`、`platform_search`、`domain_search`、`research`。
+- 抓已发现 URL 的正文 / 详情页，通道按序取用：① gateway `webfetch`（`dti_source_call({source:"webfetch", action:"fetch", url})`，采集与验收角色都可用，宿主直连 HTTP）；② 宿主 `web_fetch` 工具（仅 collector-cn 可用，走模型服务的 fetch 后端）。①失败再试②；两者都失败时用 `web_search` 重定位，再回①。
+- 宿主 `web_fetch` 报 `DeepSeek API error (HTTP 404): failed to fetch URL`，表示其 fetch 后端取不到该 URL（patents.google.com、toutiao.com、36kr.com、arXiv API 等站点常见），不是本机配置问题：不要改 `fetchBaseURL`、不要反复重试，直接改走 gateway `webfetch`。
+- 会话沙箱（bash / run_code / python）没有外网出口：禁止用它抓网页、探测连通性或「等冷却」。外网只有三条通道：宿主 `web_search`、宿主 `web_fetch`（collector-cn）与 gateway。
+- 检索与取数只使用宿主 `web_search`、`web_fetch` 与 gateway 基础动作，不调用 `advanced_search`、`multi_search`、`platform_search`、`domain_search`、`research`。
 - 错误按 `error.kind` 处理：`disabled` / `role_not_granted` / `capability_denied` / `credential_missing` / `budget_exhausted` / `temporarily_blocked` → skip，不重试；`rate_limited` / `timeout` / `network` 可退避 1 次；`auth` / `quota` / `blocked` / `config` → 记 fail 并报告。
 - `source_health` 由 gateway 自动记录 observation，**无需也不应手写**。`items[]` 是 SourceItem：title、url、source、publishedAt、summary、lang、tier、author、firstPublish*、publishedAtConfidence、uncertainty。
 
@@ -136,10 +139,10 @@ dti_source_call({ source: "patent", action: "search", query: "数字孪生", sin
 - `tender-cn` 返回全国公共资源交易平台的公告记录：title、url（详情页）、publishedAt（发布日期，+08:00）、summary（公告类型 · 省份 · 城市 · 交易平台）、source、lang=zh、tier=official；另带结构化字段 noticeType（公告类型）、noticeTypeCode、province、city、platform。一次返回至多 20 条；用 `since` 与 `until` 同时给定时按公告日期过滤，只给一个边界时源站不认半区间，适配器按近期窗口取回后再按日过滤。
 - 招投标监测：collector 把 `tender-cn` 结果写入候选时保留结构化字段——`领域`、`类型`（招标 / 中标 / 更正等）、`采购人/招标人`、`中标人/成交供应商`、`项目名称`、`地区`、`关键日期`（`发布日期`、`截止日` 等）、`金额`、`来源链接`、`来源平台名`、`关联点`；没有的写 `None`，拿不到的不要推测。核验后由 `build_monitor_index` 用这些字段生成可写作的索引（`monitor_index.md` / `.json`），writer 不再手工翻候选重组。
 - **招投标范围只做中国大陆境内**：只收录国内招标采购、中标成交与合同公告（全国公共资源交易平台、中国政府采购网、省市级公共资源交易中心、央企 / 高校 / 医院等采购官网）。不采集、不纳入 SAM.gov、GOV.UK、TED 等海外招标；招投标监测任务只派 collector-cn，collector-en 不负责海外招标。`build_monitor_index` 还会按来源 / 域名 / 地区过滤海外条目，记在 `excluded_non_domestic`。专利监测仍按全球口径。
-- `patent` 返回 Google Patents 的专利记录：title、url（`https://patents.google.com/patent/<公开号>/<语言>`）、publishedAt（公开日）、summary（公开号 · 申请人 · 发明人 · 申请日 · 摘要片段）、author（申请人）、source、tier=official。一次返回至多 10 条；`since` / `until` 按公开日闭区间过滤。该接口对连续请求敏感，503 会映射为 `rate_limited`（可重试一次，仍失败按缺口记录）。
+- `patent` 返回 Google Patents 的专利记录：title、url（`https://patents.google.com/patent/<公开号>/<语言>`）、publishedAt（公开日）、summary（公开号 · 申请人 · 发明人 · 申请日 · 摘要片段）、author（申请人）、source、tier=official。一次返回至多 10 条；`since` / `until` 按公开日闭区间过滤。该接口对连续请求敏感，503 会映射为 `rate_limited`（可重试一次，仍失败按缺口记录）。需要详情页或摘要全文时用 gateway `webfetch` 抓取：宿主 `web_fetch` 对 patents.google.com 常返回后端 404，不要反复重试。
 - 公告类型（采购公告 / 中标公告 / 合同 / 结果公示 / 招标公告）不在结构化字段里，按 title 与 summary 归类；不要凭标题猜金额或中标人，正文缺失时写未披露。
 - 失败按 §0 的 `error.kind` 处理：`rate_limited` 可退避重试 1 次；`blocked`（验证码）/ `bad_response` 不重试，改走 `web_search` 与 `webfetch` 回查一手公告或专利页，并在信息缺口里说明。不要把源失败写成「无新增」。
-- **`tender-urls`（招投标URL采集）不是检索源**：它是覆盖清单，调用只会返回 `error.kind=manual_access`，这是设计如此，不是故障。要取这些站的公告，先看它的入口页清单（数据源详情里逐条列出，带站点名与检测状态），再用 `web_search` 或 `web_fetch` 抓该站正文；来源写站点名，原文链接写抓到的公告地址。
+- **`tender-urls`（招投标URL采集）不是检索源**：它是覆盖清单，调用只会返回 `error.kind=manual_access`，这是设计如此，不是故障。要取这些站的公告，先看它的入口页清单（数据源详情里逐条列出，带站点名与检测状态），再用 `web_search` 或 gateway `webfetch` 抓该站正文（collector-cn 可用宿主 `web_fetch`）；来源写站点名，原文链接写抓到的公告地址。
 - 入口页清单的检测结果是取数可行性的依据：状态「有正文」可直接抓；标注「渲染」的站点是单页应用（Vue / 政采云），直接抓 HTML 只有空壳，需用能渲染页面的方式取证；「无正文」或「取数失败」（如 WAF 返回 412/405）说明该站当前抓不到，应换该省可直连的上级平台或改走 `web_search`。任何情况下都不要据渠道名编造条目，取证失败写进完整性说明，不得写成「无新增」。
 - 其它一手来源（中国政府采购网、各级公共资源交易平台、央企采购平台、CNIPA、USPTO、EPO、WIPO PATENTSCOPE、Lens.org）仍可用于补充与回查。
 
