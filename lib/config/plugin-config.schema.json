@@ -10,7 +10,7 @@
     "defaultWorkspace": { "type": "string", "default": "", "description": "默认工作区 id；任务模板创建任务时使用", "x-storage": "plugin-config" },
     "runTimeoutMinutes": { "type": "integer", "minimum": 5, "maximum": 120, "default": 60, "description": "单次任务最长运行时间（分钟）", "x-storage": "plugin-config" },
     "idleTimeoutMinutes": { "type": "integer", "minimum": 1, "maximum": 30, "default": 5, "description": "空闲超时（分钟）", "x-storage": "plugin-config" },
-    "maxSteps": { "type": "integer", "minimum": 100, "maximum": 2000, "default": 300, "description": "单次任务最大步骤数", "x-storage": "plugin-config" },
+    "maxSteps": { "type": "integer", "minimum": 100, "maximum": 2000, "default": 300, "description": "单次任务主会话最大步骤数（子 Agent 步骤不计入）", "x-storage": "plugin-config" },
     "maxToolCalls": { "type": "integer", "minimum": 100, "maximum": 5000, "default": 1200, "description": "单次任务最大工具调用数", "x-storage": "plugin-config" },
     "inAppNotify": { "type": "boolean", "default": true, "description": "运行结束、失败或超时后写入应用内通知", "x-storage": "plugin-config" }
   }

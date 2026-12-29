@@ -5,7 +5,7 @@
  * Ported from CapGen `src/agents/wait-for-agents.ts` (same four states and
  * `running` payload). One call waits on the whole subtree
  * (`subagents.waitForTreeWork`), races the root inbox (`agent/inbox/inserted`)
- * and a bounded wait slice (30s, max 60s), and returns:
+ * and a bounded wait slice (90s default, max 180s), and returns:
  *   - `all_settled`: no progressing child is left; run the reconciliation table
  *   - `message`: an `agent-message` relay is pending for the next step
  *   - `user_input`: a human message arrived while waiting
@@ -78,8 +78,8 @@ export interface WaitForAgentsDeps extends WaitForAgentsOptions {
   agents?: () => AgentsLike | undefined
 }
 
-const DEFAULT_WAIT_SLICE_MS = 30_000
-const MAX_WAIT_SLICE_MS = 60_000
+export const DEFAULT_WAIT_SLICE_MS = 90_000
+export const MAX_WAIT_SLICE_MS = 180_000
 
 function sourceKindOf(message: unknown): string | undefined {
   if (message === null || typeof message !== 'object') return undefined
@@ -190,7 +190,7 @@ function hintFor(status: WaitForAgentsStatus, pending: number, running: number):
       return `用户在等待期间发来消息；当前有 ${pending} 条可执行消息待处理，先处理用户输入，再决定是否继续等待。`
     case 'timeout':
       return running > 0
-        ? `本次等待窗口内未收敛，仍有 ${running} 个子 Agent 在运行；继续调用 wait_for_agents。running 已列出存活子树，不要再调用 list_agents，也不要 send_message 催运行中的子 Agent；只有用户要求进度或无法继续时才说明。`
+        ? `本次等待窗口内未收敛，仍有 ${running} 个子 Agent 在运行；继续调用 wait_for_agents（不要先用 bash 查时钟或 ls 文件）。running 已列出存活子树，不要再调用 list_agents，也不要 send_message 催运行中的子 Agent；只有用户要求进度或无法继续时才说明。`
         : '本次等待窗口内未收敛，也没有可报告的运行中子 Agent；再调用一次确认，不要调用 list_agents，不要当作完成。'
   }
 }
@@ -205,11 +205,12 @@ export function waitForAgentsToolDefinition(deps: WaitForAgentsDeps) {
   return {
     name: 'wait_for_agents',
     description:
-      '等待你的子 Agent 树完成当前工作，单次最多 30 秒；把“每个子 Agent 回传/结算各开一轮”收敛成同一轮。'
+      '等待你的子 Agent 树完成当前工作，单次最多 90 秒；把“每个子 Agent 回传/结算各开一轮”收敛成同一轮。'
       + '创建、复用或 send_message 之后调用它，等待期间不写可见正文，也不要用“请稍候”式正文结束回合。'
       + '返回 message 或 user_input 时，下一步会带上这些消息；处理完继续调用。'
       + '返回 all_settled 才进入对账与最终答复；timeout 表示仍未收敛，仍有 running 时继续调用，不要仅因一次超时写等待行。'
-      + '等待期间不要用 list_agents 轮询。只对主 Agent 开放；没有子 Agent 时会立即返回 all_settled。',
+      + '等待期间不要用 list_agents 轮询，也不要在每次等待前后用 bash 查时钟或 ls 文件（每次探查都算一个步骤）；'
+      + '确认子 Agent 产出由 message/all_settled 或到点后的集中检查完成。只对主 Agent 开放；没有子 Agent 时会立即返回 all_settled。',
     parameters: {},
     output: {
       render: renderJson,

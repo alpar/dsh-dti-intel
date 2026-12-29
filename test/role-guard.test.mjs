@@ -103,3 +103,37 @@ test('registerRoleGuard installs on a Cordis 4 context whose root is not readabl
   assert.equal(registerRoleGuard(ctx), false, 'the shared tools service is the dedupe key')
   assert.equal(installed, 1)
 })
+
+test('script-only roles are denied the PTC program tool that restrict() cannot filter', () => {
+  for (const role of ['dti-verifier', 'dti-analyst']) {
+    const reason = roleGuardReasonFor(ctxFor(role))
+    const denial = reason({ name: 'cua_run_code', agent: { ctx: {} } })
+    assert.ok(typeof denial === 'string' && denial.includes(role), `${role}/cua_run_code must be denied with identity`)
+  }
+  // Collectors and writers still legitimately use cua_run_code for spill reads
+  // and cross-checking, so the PTC ban stays scoped to the two analysis roles.
+  for (const role of ['dti-collector-cn', 'dti-collector-en', 'dti-daily-writer', 'dti-research-writer']) {
+    assert.equal(roleGuardReasonFor(ctxFor(role))({ name: 'cua_run_code', agent: { ctx: {} } }), undefined, role + ' keeps cua_run_code')
+  }
+  // The lead is untouched.
+  assert.equal(roleGuardReasonFor(ctxFor('dsh-dti-intel'))({ name: 'cua_run_code', agent: { ctx: {} } }), undefined)
+})
+
+test('verifier and analyst may only read inside the current run directory', () => {
+  const ws = '/tmp/dti-ws'
+  for (const role of ['dti-verifier', 'dti-analyst']) {
+    const reason = roleGuardReasonFor(ctxFor(role))
+    const agent = { ctx: {}, session: { id: 's1', header: { cwd: ws } } }
+    const inside = reason({ name: 'read', arguments: { file_path: ws + '/runs/run-x/verified_items.json' }, agent })
+    assert.equal(inside, undefined, role + ' may read current run artifacts')
+    const relativeInside = reason({ name: 'read', arguments: { file_path: 'runs/run-x/analysis.json' }, agent })
+    assert.equal(relativeInside, undefined, role + ' may read relative run paths')
+    for (const outside of ['/Users/x/.dsh/dsh-dti-intel/pipeline/build_analysis.py', ws + '/reports/2026-W52-digital-twin-research.md', ws + '/tools/verify_candidates.py']) {
+      const denial = reason({ name: 'read', arguments: { file_path: outside }, agent })
+      assert.ok(typeof denial === 'string' && denial.includes(role), `${role} must not read ${outside}`)
+    }
+  }
+  // Collectors still read historical run shapes; only verifier/analyst are fenced.
+  const collector = roleGuardReasonFor(ctxFor('dti-collector-cn'))
+  assert.equal(collector({ name: 'read', arguments: { file_path: '/Users/x/.dsh/dsh-dti-intel/pipeline/build_analysis.py' }, agent: { ctx: {}, session: { id: 's2', header: { cwd: ws } } } }), undefined)
+})

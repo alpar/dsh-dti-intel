@@ -33,7 +33,7 @@ Built-in templates cover digital twin, policy, technology, and healthcare (daily
 - **Copy as my task** = create an editable copy; change its category and instruction.
 - **Restore default** = discard edits and return to the template definition.
 
-The task instruction is the only executable order at runtime. The description, category guidance, and execution budget are filled in by the plugin. A wall-clock overrun nudges the lead session to wrap up, while an idle timeout stops the run. Step and tool-call counts aggregate the lead and child session tree. Exceeding either cap cancels the root and drains subagents, and records the run as failed. The detail page shows origin, category, run history, and a heatmap.
+The task instruction is the only executable order at runtime. The description, category guidance, and execution budget are filled in by the plugin. A wall-clock overrun nudges the lead session to wrap up, while an idle timeout stops the run. The step cap counts lead-session steps only; tool-call counts aggregate the lead and child session tree. Exceeding either cap cancels the root and drains subagents, and records the run as failed. The detail page shows origin, category, run history, and a heatmap.
 
 ## Deliverables
 

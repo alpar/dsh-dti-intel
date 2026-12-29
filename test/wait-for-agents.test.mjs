@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { waitForAgentsToolDefinition } from '../lib/automation/tools/wait-agents.js'
+import { DEFAULT_WAIT_SLICE_MS, MAX_WAIT_SLICE_MS, waitForAgentsToolDefinition } from '../lib/automation/tools/wait-agents.js'
 
 function agent(overrides = {}) {
   return {
@@ -161,4 +161,24 @@ test('the registered tool has a valid output schema', () => {
   const tool = waitForAgentsToolDefinition(deps())
   assert.equal(tool.output.schema.type, 'object')
   assert.deepEqual(tool.output.schema.properties.status.enum, ['all_settled', 'message', 'user_input', 'timeout'])
+})
+
+test('default wait slice is 90 seconds so the lead stops burning steps on 30s polls', () => {
+  assert.equal(DEFAULT_WAIT_SLICE_MS, 90_000)
+  assert.equal(MAX_WAIT_SLICE_MS, 180_000)
+  const tool = waitForAgentsToolDefinition(deps())
+  assert.ok(tool.description.includes('90 秒'), 'the description must name the new window')
+})
+
+test('the timeout hint tells the lead not to probe with bash between waits', async () => {
+  const tool = waitForAgentsToolDefinition(deps({
+    waitSliceMs: 10,
+    subagents: () => ({
+      waitForTreeWork: () => new Promise(() => {}),
+      listDescendants: async () => [{ kind: 'child', id: 'c1', label: 'analyst', activity: 'running' }],
+    }),
+  }))
+  const result = await tool.execute({}, { agent: agent(), signal: new AbortController().signal })
+  assert.match(result.hint, /继续调用 wait_for_agents/)
+  assert.match(result.hint, /不要先用 bash 查时钟或 ls 文件/)
 })

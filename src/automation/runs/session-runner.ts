@@ -461,7 +461,9 @@ async function superviseRun(context: RunContext): Promise<void> {
             : undefined
         if (exceeded === undefined) return
         const code = exceeded.kind === 'step' ? 'RUN_STEP_LIMIT' : 'RUN_TOOL_CALL_LIMIT'
-        context.failure = `运行${exceeded.kind === 'step' ? '步骤' : '工具调用'}数超过上限（${exceeded.count}/${exceeded.limit}）`
+        context.failure = exceeded.kind === 'step'
+          ? `主会话步骤数超过上限（${exceeded.count}/${exceeded.limit}）`
+          : `运行工具调用数超过上限（${exceeded.count}/${exceeded.limit}）`
         context.forcedStatus = 'failed'
         addError(context, context.failure, code)
         try { context.lifetime.abort(new Error(code)) } catch { /* already aborted */ }

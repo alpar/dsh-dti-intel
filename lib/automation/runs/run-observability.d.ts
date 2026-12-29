@@ -24,6 +24,11 @@ export interface RunObservabilityContext {
     sessionId: string;
     readonly trackedSessionIds: Set<string>;
     readonly roleSessions: Map<string, RoleSessionAccumulator>;
+    /**
+     * Usage callback. `steps` counts only the main session (a per-tree cap on
+     * lead steps, so a verifier/analyst that burns dozens of its own steps cannot
+     * starve the lead of its budget); `toolCalls` stays tree-wide.
+     */
     onUsage?: (usage: {
         steps: number;
         toolCalls: number;

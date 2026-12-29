@@ -24,6 +24,18 @@ export declare const SIBLING_DENIED_TOOLS: readonly ["interrupt_agent", "list_ag
 export declare const SUBAGENT_WRITE_DENIED_TOOLS: readonly ["write", "edit", "apply_patch"];
 /** Shell tools a subagent must not call at all: its artifacts go through host tools. */
 export declare const SUBAGENT_SHELL_DENIED_TOOLS: readonly ["bash", "pwsh", "run_code"];
+/**
+ * PTC program tool mounted by the host computer-use plugin into the calling
+ * agent's own scope. `tools.restrict()` never filters it (the same reason
+ * `run_code` is exempted from the allow-list), so only the execution guard can
+ * deny it. It runs arbitrary Node with workspace filesystem access, which let
+ * verifier/analyst re-read plugin source and historical runs step after step.
+ */
+export declare const SUBAGENT_PTC_DENIED_TOOLS: readonly ["cua_run_code"];
+/** Roles whose job is bounded to the current run's artifacts: no PTC program tool. */
+export declare const SCRIPT_ONLY_ROLES: readonly DtiRolePresetId[];
+/** Roles that may only read inside the session workspace (no plugin source or old runs). */
+export declare const WORKSPACE_READ_ROLES: readonly DtiRolePresetId[];
 /** Tools an unattended run may not call at all: nobody is there to answer. */
 export declare const UNATTENDED_BLOCKED_TOOLS: readonly ["ask_user_question"];
 /** Shell-family tools whose escalation arguments are refused unattended. */
