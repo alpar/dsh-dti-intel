@@ -142,7 +142,7 @@ npm pack --dry-run --json
 **2.4 存储与调度（L1）**
 - 宿主无 `storageDomain` 时落到 JSON 域，不写工作区
 - 内存表模式可读写，不产生半写记录
-- 迁移注册表：全新安装首启会跑三个 no-op 迁移（没有旧域可改）并写 `migrations.json` 水位，二启起跳过；旧域升级执行一次且幂等。判据是 `runMigrations(dir)` 的返回值：首轮 `ran=3`、二轮 `skipped=3`。
+- 迁移注册表：全新安装首启会跑四个 no-op 迁移（没有旧域可改）并写 `migrations.json` 水位，二启起跳过；旧域升级执行一次且幂等。判据是 `runMigrations(dir)` 的返回值：首轮 `ran=4`、二轮 `skipped=4`。
 - `scripts/backfill-run-errors.mjs` 只打印提示并以非零码退出，不读写 `runs.jsonl`；运行历史只在 storageDomain 的 `runs` 表
 
 **2.5 架构守卫（L2）**

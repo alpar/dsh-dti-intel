@@ -78,7 +78,7 @@
 | 阶段 | 状态 | 已完成内容 | 尚需验证 |
 |---|---|---|---|
 | 0 宿主诊断 | 部分完成 | `/health` 返回 required/optional host capability 状态和配置 profile 提示 | 真实 dti-web 页面鉴权与渲染已 smoke 通过；跨 DSH 版本矩阵 |
-| 1 运行边界 | 已实现，需宿主 smoke | 以 session tree 事件执行 maxSteps/maxToolCalls，超限记录失败并停止/Drain；共用 session tree stop；回归覆盖 prompt abort | 真实 DSH Agent.cancel 与 drain 的运行行为 |
+| 1 运行边界 | 已实现，需宿主 smoke | maxSteps 只统计主会话 step，maxToolCalls 按 session tree 合计；超限记录失败并停止/Drain；共用 session tree stop；回归覆盖 prompt abort | 真实 DSH Agent.cancel 与 drain 的运行行为 |
 | 2 数据源安全 | 已实现首批加固 | 固定已验证 DNS 地址连接；跨 origin 清除自定义头；HTTP body 流式大小限制；超时持续覆盖 body 读取；真实 HTTPS 请求 smoke 通过 | 更多 IPv6/DNS 竞态边界 |
 | 3 页面性能 | 当前数据规模基线完成 | UI 首屏请求游标分页的 `/reports?limit=20`，不消费返回完整列表的 `/board` aggregate；实测时点 103 份报告、125 次运行的数据见下文 | 大数据量基准；按实测决定是否改读模型 |
 | 4 扩展守卫 | 部分完成 | compat/pack/rubric 与全量测试通过；新增 [DSH 实测记录](dsh-compatibility.md) | 更多 DSH 版本/profile 实测；更具体的宿主服务契约检查 |

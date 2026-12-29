@@ -6,13 +6,17 @@
 
 ## [1.16.0] - 2026-12-29
 
-运行列表「费用详情页」的时间线对多回合角色按回合分段显示。
+运行列表「费用详情页」的时间线对多回合角色按回合分段显示；另含采集角色正文通道、步骤预算与角色工具面的一组修复。
 
 **按回合分段。** 运行事件采集与回溯补全记录每轮 `turn/start` → `turn/end` 区间，写入 `roleMetrics.segments`；时间线每个回合渲染一段色块、回合间等待留白，悬停显示「回合 N · 时长」，旧记录无 `segments` 时回退整段墙钟。
 
 **历史记录补段。** 旧运行记录没有 `segments`，读取时从会话日志（`scanTurnSpans` / `readTurnSegmentsFromLog`）解析每轮回合区间补齐，再裁剪到角色墙钟窗口；不写回存储记录，按 `mtime + size` 缓存。
 
-新增 5 条测试（segments 归一化、runner 回合区间、会话日志回合解析、历史记录补段），全量 1119 条通过。
+**采集角色正文通道。** webfetch 源默认授予全部检索角色（collector-cn/en、verifier），gateway 直连抓取作为正文第一通道；新增一次性迁移 `2-webfetch-retrieval-grant`，并集补齐存量 `source_settings.webfetch` 的缺失角色并推进 revision，幂等且已授权或空配置不动。
+
+**步骤预算与角色工具面。** `maxSteps` 只累加主会话 step/start（toolCalls 仍按全树合计）；verifier/analyst 硬拒绝宿主 PTC 程序工具 `cua_run_code`，且 `read` / `read_image` 只能读本轮 `runs/` 产物；`wait_for_agents` 默认等待窗口 30s→90s（上限 60s→180s）。
+
+新增 11 条测试（授权迁移、角色工具面、主会话步骤上限、等待窗口、segments 归一化、会话日志回合解析与历史补段），全量 1119 条通过。
 
 ## [1.15.2] - 2026-12-28
 
