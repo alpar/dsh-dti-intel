@@ -245,3 +245,112 @@ export function readAutoResumeEvidence(sessionsRoot: string, sessionId: string):
   }
   return undefined
 }
+
+/** One turn's span inside a session log. */
+export interface TurnSpan {
+  startedAt: string
+  finishedAt: string
+}
+
+/** Cache keyed by file, invalidated by the file's mtime + size (appends move both). */
+const turnSpanCache = new Map<string, { mtimeMs: number; size: number; value: TurnSpan[] }>()
+
+/**
+ * Scan decoded session-log text for turn boundaries.
+ *
+ * A `turn/start` opens a span and the matching `turn/end` closes it. An
+ * unfinished turn is closed at the log's last event time so a crashed run
+ * still shows how far it got instead of losing the whole bar.
+ */
+export function scanTurnSpans(text: string): TurnSpan[] {
+  const spans: Array<{ startAt: number; endAt: number }> = []
+  let lastAt = 0
+  for (const line of String(text || '').split('\n')) {
+    if (line.length === 0) continue
+    const isTurn = line.includes('turn/start') || line.includes('turn/end')
+    // A trailing open turn closes at the log's last event, which is often a
+    // step/start or tool event, so every line's time counts toward lastAt.
+    let at = 0
+    let type = ''
+    if (isTurn) {
+      let row: { type?: unknown; time?: unknown }
+      try { row = JSON.parse(line) as { type?: unknown; time?: unknown } } catch { continue }
+      at = Number(row.time)
+      type = String(row.type || '')
+    } else {
+      const marker = line.indexOf('"time":')
+      if (marker < 0) continue
+      const match = /^\d+/.exec(line.slice(marker + 7))
+      if (match === null) continue
+      at = Number(match[0])
+    }
+    if (!Number.isFinite(at) || at <= 0) continue
+    if (at > lastAt) lastAt = at
+    if (type === 'turn/start') {
+      spans.push({ startAt: at, endAt: 0 })
+    } else if (type === 'turn/end') {
+      for (let i = spans.length - 1; i >= 0; i -= 1) {
+        if (spans[i]!.endAt === 0) { spans[i]!.endAt = Math.max(at, spans[i]!.startAt); break }
+      }
+    }
+  }
+  for (const span of spans) {
+    if (span.endAt === 0 && lastAt > span.startAt) span.endAt = lastAt
+  }
+  return spans
+    .filter(span => span.endAt > span.startAt)
+    .map(span => ({ startedAt: new Date(span.startAt).toISOString(), finishedAt: new Date(span.endAt).toISOString() }))
+}
+
+/** Cached session-log path per (root, session id), verified before reuse. */
+const logPathCache = new Map<string, string>()
+
+/** Find one session's durable log file under the sessions root, or undefined. */
+export function findSessionLogFile(sessionsRoot: string, sessionId: string): string | undefined {
+  const root = String(sessionsRoot || '').trim()
+  const id = String(sessionId || '').trim()
+  if (!root || !id) return undefined
+  const key = root + '\u0000' + id
+  const known = logPathCache.get(key)
+  if (known !== undefined && existsSync(known)) return known
+  let dirs: string[] = []
+  try {
+    dirs = readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+  } catch { return undefined }
+  for (const dir of dirs) {
+    const file = join(root, dir, id, 'session.v4.jsonl.zstd')
+    if (!existsSync(file)) continue
+    logPathCache.set(key, file)
+    return file
+  }
+  return undefined
+}
+
+/**
+ * Per-turn spans for one session, read from its durable log.
+ *
+ * Historical run records predate `roleMetrics.segments`; their session logs
+ * still hold every turn boundary, so the runs page joins them at read time
+ * instead of rewriting stored records. Cached against mtime + size so a page
+ * load does not re-decompress the same log twice.
+ */
+export function readTurnSegmentsFromLog(sessionsRoot: string, sessionId: string): TurnSpan[] {
+  const file = findSessionLogFile(sessionsRoot, sessionId)
+  if (file === undefined) return []
+  try {
+    const info = statSync(file)
+    const cached = turnSpanCache.get(file)
+    if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.value
+    const out = spawnSync('zstd', ['-dc', file], {
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+      timeout: 10_000,
+    })
+    if (out.status !== 0 || typeof out.stdout !== 'string' || out.stdout.length === 0) return []
+    const value = scanTurnSpans(out.stdout)
+    turnSpanCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, value })
+    return value
+  } catch { return [] }
+}

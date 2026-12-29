@@ -39,8 +39,15 @@ export interface RoleMetricRow {
     steps: number;
     toolCalls: number;
     turns: number;
+    /** Per-turn spans inside the wall-clock window; older records lack it. */
+    segments?: RoleMetricSegment[];
     /** Attached at read time from dsh-cost-meter, not stored in the run record. */
     cost?: RoleCostRow;
+}
+/** One turn span on the role timeline. */
+export interface RoleMetricSegment {
+    startedAt: string;
+    finishedAt: string;
 }
 /** Cost attached at read time from dsh-cost-meter; absent when that plugin is off. */
 export interface RoleCostRow {
@@ -203,6 +210,7 @@ export declare function attachRoleCosts<T extends {
     getCostMeter(): unknown;
     getSessionController?: () => unknown;
     getSessionQuery?: () => unknown;
+    turnSegmentsOf?: (sessionId: string) => RoleMetricSegment[];
 }, runs: T[]): Promise<T[]>;
 export declare function readWaveHistory(runTable: {
     get(key: string): unknown;

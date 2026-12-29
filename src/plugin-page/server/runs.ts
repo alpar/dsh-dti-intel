@@ -52,8 +52,16 @@ export interface RoleMetricRow {
   steps: number
   toolCalls: number
   turns: number
+  /** Per-turn spans inside the wall-clock window; older records lack it. */
+  segments?: RoleMetricSegment[]
   /** Attached at read time from dsh-cost-meter, not stored in the run record. */
   cost?: RoleCostRow
+}
+
+/** One turn span on the role timeline. */
+export interface RoleMetricSegment {
+  startedAt: string
+  finishedAt: string
 }
 
 /** Cost attached at read time from dsh-cost-meter; absent when that plugin is off. */
@@ -472,9 +480,10 @@ function sessionTreeOf(root: string, children: Map<string, string[]>): Set<strin
  * roleMetrics showed no cost at all.
  */
 export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; sessionId?: string; sessionIdOriginal?: string; cost?: RoleCostRow }>(
-  ctx: { getCostMeter(): unknown; getSessionController?: () => unknown; getSessionQuery?: () => unknown },
+  ctx: { getCostMeter(): unknown; getSessionController?: () => unknown; getSessionQuery?: () => unknown; turnSegmentsOf?: (sessionId: string) => RoleMetricSegment[] },
   runs: T[],
 ): Promise<T[]> {
+  runs = attachLogSegments({ turnSegmentsOf: ctx.turnSegmentsOf }, runs)
   let meter: unknown
   try { meter = ctx.getCostMeter() } catch { return runs }
   const query = (meter as CostMeterLike | undefined)?.getSessionListCosts
@@ -567,6 +576,34 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; 
   return runs
 }
 
+/**
+ * Fill `roleMetrics.segments` from each session's durable log for records that
+ * predate per-turn spans. The join is read-time only: stored run rows are never
+ * rewritten, and a missing or unreadable log leaves the single wall-clock bar.
+ */
+function attachLogSegments<T extends { roleMetrics: RoleMetricRow[] }>(
+  ctx: { turnSegmentsOf?: (sessionId: string) => RoleMetricSegment[] },
+  runs: T[],
+): T[] {
+  const read = ctx.turnSegmentsOf
+  if (typeof read !== 'function') return runs
+  return runs.map(run => {
+    let changed = false
+    const metrics = run.roleMetrics.map(metric => {
+      if (Array.isArray(metric.segments) && metric.segments.length > 0) return metric
+      if (Number(metric.turns) <= 1) return metric
+      let segments: RoleMetricSegment[] = []
+      try { segments = read.call(ctx, metric.sessionId) } catch { segments = [] }
+      if (segments.length === 0) return metric
+      const clipped = normalizeRoleSegments(segments, Date.parse(metric.startedAt), metric.wallMs)
+      if (clipped.length === 0) return metric
+      changed = true
+      return { ...metric, segments: clipped }
+    })
+    return changed ? { ...run, roleMetrics: metrics } : run
+  })
+}
+
 /** Positive milliseconds or zero: a torn record must not print NaN. */
 function positiveMs(value: unknown): number {
   const n = Number(value)
@@ -589,6 +626,7 @@ function normalizeRoleMetrics(value: unknown): RoleMetricRow[] {
     const wallMs = positiveMs(row.wallMs)
     if (role.length === 0 || sessionId.length === 0 || wallMs === 0) continue
     const activeMs = positiveMs(row.activeMs) || wallMs
+    const segments = normalizeRoleSegments(row.segments, parseStartedAt(row), wallMs)
     rows.push({
       role,
       sessionId,
@@ -600,6 +638,7 @@ function normalizeRoleMetrics(value: unknown): RoleMetricRow[] {
       steps: positiveMs(row.steps),
       toolCalls: positiveMs(row.toolCalls),
       turns: positiveMs(row.turns),
+      ...(segments.length > 0 ? { segments } : {}),
     })
   }
   return rows
@@ -610,6 +649,34 @@ function normalizeRoleMetrics(value: unknown): RoleMetricRow[] {
       return a === b ? left.index - right.index : a - b
     })
     .map(item => item.row)
+}
+
+/** Parse a stored timestamp to epoch ms, or NaN. */
+function parseStartedAt(row: Record<string, unknown>): number {
+  return Date.parse(String(row.startedAt || ''))
+}
+
+/**
+ * Keep only well-formed turn spans: both ends parse, the end is after the
+ * start, and the span lies within the role's wall-clock window. Older records
+ * have no segments, so the timeline falls back to the single wall-clock bar.
+ */
+function normalizeRoleSegments(value: unknown, startAt: number, wallMs: number): RoleMetricSegment[] {
+  if (!Array.isArray(value) || !Number.isFinite(startAt)) return []
+  const windowEnd = startAt + wallMs
+  const out: RoleMetricSegment[] = []
+  for (const item of value) {
+    if (item === null || typeof item !== 'object') continue
+    const seg = item as Record<string, unknown>
+    const from = Date.parse(String(seg.startedAt || ''))
+    const to = Date.parse(String(seg.finishedAt || ''))
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) continue
+    const clippedFrom = Math.max(from, startAt)
+    const clippedTo = Math.min(to, windowEnd)
+    if (clippedTo <= clippedFrom) continue
+    out.push({ startedAt: new Date(clippedFrom).toISOString(), finishedAt: new Date(clippedTo).toISOString() })
+  }
+  return out.sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))
 }
 
 function normalizeRun(row: RunLike): RunRow {

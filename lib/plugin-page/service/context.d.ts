@@ -3,7 +3,7 @@ import { type TaskStore } from '../../automation/tasks/task-store.js';
 import type { SourceStore } from '../../automation/sources/source-store.js';
 import type { EntryProbeRecord, ProbeResult } from '../../automation/sources/types.js';
 import type { StopTreeResult } from '../../automation/runs/session-tree.js';
-import { type AutoResumeEvidence } from '../../automation/runs/session-log.js';
+import { type AutoResumeEvidence, type TurnSpan } from '../../automation/runs/session-log.js';
 import { type TaskService } from '../../automation/tasks/task-service.js';
 import type { ResolvedTask, TaskTrigger } from '../../automation/tasks/task-model.js';
 import { type ReportRow, type TemplateRow } from '../server/index.js';
@@ -190,6 +190,8 @@ export interface PageContext {
     getSessionQuery(): unknown;
     /** Host auto-resume evidence for one session, read from its durable log. */
     autoResumeOf(sessionId: string): AutoResumeEvidence | undefined;
+    /** Per-turn spans for one session, read from its durable log when a run record lacks them. */
+    turnSegmentsOf(sessionId: string): TurnSpan[];
     /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
     getCostMeter(): unknown;
     /**

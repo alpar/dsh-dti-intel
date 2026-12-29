@@ -13,6 +13,11 @@ export interface RoleSessionAccumulator {
     turns: number;
     activeMs: number;
     activeSince: number;
+    /** One span per turn: [turn/start, turn/end], open while the turn runs. */
+    turnSpans: Array<{
+        startAt: number;
+        endAt: number;
+    }>;
 }
 /** The slice of RunContext this module observes. */
 export interface RunObservabilityContext {
@@ -46,3 +51,11 @@ export declare function warnTerminalWriteFailed(ctx: DshContext, runId: string, 
 export declare function subscribeRunEvents(context: RunObservabilityContext): unknown;
 /** Convert live accumulators into the persisted RoleMetricRow shape. */
 export declare function roleMetricsOf(roleSessions: ReadonlyMap<string, RoleSessionAccumulator>): RoleMetricRow[];
+/** Close a still-open turn at the session's last event; drop empty spans. */
+export declare function turnSegmentsOf(spans: ReadonlyArray<{
+    startAt: number;
+    endAt: number;
+}>, lastAt: number): Array<{
+    startedAt: string;
+    finishedAt: string;
+}>;

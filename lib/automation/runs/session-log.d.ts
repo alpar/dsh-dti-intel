@@ -64,3 +64,27 @@ export declare function scanAutoResume(text: string): AutoResumeEvidence;
  * runs list does not re-decompress every log on every request.
  */
 export declare function readAutoResumeEvidence(sessionsRoot: string, sessionId: string): AutoResumeEvidence | undefined;
+/** One turn's span inside a session log. */
+export interface TurnSpan {
+    startedAt: string;
+    finishedAt: string;
+}
+/**
+ * Scan decoded session-log text for turn boundaries.
+ *
+ * A `turn/start` opens a span and the matching `turn/end` closes it. An
+ * unfinished turn is closed at the log's last event time so a crashed run
+ * still shows how far it got instead of losing the whole bar.
+ */
+export declare function scanTurnSpans(text: string): TurnSpan[];
+/** Find one session's durable log file under the sessions root, or undefined. */
+export declare function findSessionLogFile(sessionsRoot: string, sessionId: string): string | undefined;
+/**
+ * Per-turn spans for one session, read from its durable log.
+ *
+ * Historical run records predate `roleMetrics.segments`; their session logs
+ * still hold every turn boundary, so the runs page joins them at read time
+ * instead of rewriting stored records. Cached against mtime + size so a page
+ * load does not re-decompress the same log twice.
+ */
+export declare function readTurnSegmentsFromLog(sessionsRoot: string, sessionId: string): TurnSpan[];

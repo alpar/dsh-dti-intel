@@ -201,6 +201,8 @@ export interface RoleMetric {
   steps: number
   toolCalls: number
   turns: number
+  /** Per-turn spans inside the wall-clock window; older rows lack it. */
+  segments?: Array<{ startedAt: string; finishedAt: string }>
 }
 
 export interface SessionRunRecord {

@@ -518,6 +518,77 @@ test('/runs exposes roleMetrics and joins cost from the cost-meter service', asy
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('/runs normalizes per-turn segments and drops unusable spans', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-segments-'))
+  try {
+    const runs = memoryRunTable([{
+      runId: 'run-seg', taskId: 'a', title: '日报', status: 'success',
+      startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:02:00Z', sessionId: 'session-root',
+      roleMetrics: [{
+        role: 'main', sessionId: 'session-root', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:02:00Z',
+        wallMs: 120000, activeMs: 60000, events: 10, steps: 5, toolCalls: 8, turns: 2,
+        segments: [
+          { startedAt: '2026-12-13T00:01:00Z', finishedAt: '2026-12-13T00:01:30Z' },
+          { startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:00:30Z' },
+          { startedAt: '2026-12-13T00:00:40Z', finishedAt: '2026-12-13T00:00:40Z' },
+          { startedAt: 'not-a-date', finishedAt: '2026-12-13T00:00:50Z' },
+          { startedAt: '2026-12-12T23:59:00Z', finishedAt: '2026-12-13T00:00:20Z' },
+        ],
+      }],
+    }])
+    const h = handlerFor(dir, {}, runs)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-seg')
+    assert.deepEqual(row.roleMetrics[0].segments, [
+      { startedAt: '2026-12-13T00:00:00.000Z', finishedAt: '2026-12-13T00:00:30.000Z' },
+      { startedAt: '2026-12-13T00:00:00.000Z', finishedAt: '2026-12-13T00:00:20.000Z' },
+      { startedAt: '2026-12-13T00:01:00.000Z', finishedAt: '2026-12-13T00:01:30.000Z' },
+    ], 'segments sort by start, clip to the role window, and drop empty or malformed spans')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('/runs fills segments for historical multi-turn roles from the session log', async (t) => {
+  if (spawnSync('zstd', ['--version'], { encoding: 'utf8' }).status !== 0) { t.skip('zstd is not installed here'); return }
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-logseg-'))
+  try {
+    const sessions = join(dir, 'sessions')
+    const sessionDir = join(sessions, 'project-a', 'sub-old')
+    mkdirSync(sessionDir, { recursive: true })
+    const events = [
+      { type: 'turn/start', time: Date.parse('2026-12-13T00:00:10Z') },
+      { type: 'turn/end', time: Date.parse('2026-12-13T00:00:40Z') },
+      { type: 'turn/start', time: Date.parse('2026-12-13T00:01:10Z') },
+      { type: 'turn/end', time: Date.parse('2026-12-13T00:01:40Z') },
+    ]
+    const plain = join(dir, 'turns.jsonl')
+    writeFileSync(plain, events.map(event => JSON.stringify(event)).join('\n') + '\n')
+    const packed = spawnSync('zstd', ['-q', '-f', plain, '-o', join(sessionDir, 'session.v4.jsonl.zstd')], { encoding: 'utf8' })
+    assert.equal(packed.status, 0)
+    const table = memoryRunTable([{
+      runId: 'run-old', taskId: 'a', title: '旧记录', status: 'success',
+      startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:02:00Z', sessionId: 'session-root',
+      roleMetrics: [{
+        role: 'dti-verifier', sessionId: 'sub-old', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:02:00Z',
+        wallMs: 120000, activeMs: 60000, events: 10, steps: 5, toolCalls: 8, turns: 2,
+      }],
+    }])
+    const h = handlerFor(dir, { sessionsRoot: () => sessions }, table)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-old')
+    assert.deepEqual(row.roleMetrics[0].segments, [
+      { startedAt: '2026-12-13T00:00:10.000Z', finishedAt: '2026-12-13T00:00:40.000Z' },
+      { startedAt: '2026-12-13T00:01:10.000Z', finishedAt: '2026-12-13T00:01:40.000Z' },
+    ], 'a stored row without segments gets them from the session log at read time')
+    assert.equal(table.get('run-old').roleMetrics[0].segments, undefined, 'the stored record is not rewritten')
+
+    const detail = res()
+    await h({ method: 'GET', url: '/dti-page/run/detail?key=run-old', headers: {} }, detail)
+    assert.equal(JSON.parse(detail.body).run.roleMetrics[0].segments.length, 2)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('role cost follows dsh-cost-meter config currency: CNY uses the frozen costCny', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dti-runs-cny-'))
   try {

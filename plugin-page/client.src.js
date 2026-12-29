@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       wallClock: '墙钟', activeTime: '活跃', activeRatio: '活跃占比', costColumn: '费用', tokenColumn: 'Token', turnsColumn: '回合',
       costTotal: '本轮合计', costCalls: '{count} 次调用', costSource: '数据来自 dsh-cost-meter 账本',
       costPerSession: '费用按会话归集，主会话与子角色不重复计',
-      timelineTitle: '时间线', timelineHint: '色块为该角色墙钟区间 · 活跃与等待的差见表中',
+      timelineTitle: '时间线', timelineHint: '色块为该角色墙钟区间 · 多回合按回合分段 · 活跃与等待的差见表中',
       runsTitle: '运行', runsHint: '每次运行都使用新的 session；运行中也可以打开 session 查看进度。',
       runFilterAll: '全部', runFilterActive: '进行中', runFilterSucceeded: '成功', runFilterFailed: '失败', runFilterLabel: '筛选运行记录', showErrorDetails: '查看错误详情', hideErrorDetails: '收起错误详情', errorDetailsLabel: '错误详情',
       triggerManual: '手动', triggerScheduled: '定时',
@@ -217,7 +217,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
       wallClock: 'Wall clock', activeTime: 'Active', activeRatio: 'Active ratio', costColumn: 'Cost', tokenColumn: 'Token', turnsColumn: 'Turns',
       costTotal: 'Run total', costCalls: '{count} calls', costSource: 'From the dsh-cost-meter ledger',
       costPerSession: 'Cost is per session; the lead and sub-roles are not double counted',
-      timelineTitle: 'Timeline', timelineHint: 'Bars are wall-clock spans; active vs waiting is in the table',
+      timelineTitle: 'Timeline', timelineHint: 'Bars are wall-clock spans, one per turn when multiple; active vs waiting is in the table',
       runsTitle: 'Runs', runsHint: 'Each run uses a new session; you can open the session while it is still running.',
       runFilterAll: 'All', runFilterActive: 'Active', runFilterSucceeded: 'Succeeded', runFilterFailed: 'Failed', runFilterLabel: 'Filter runs', showErrorDetails: 'Show error details', hideErrorDetails: 'Hide error details', errorDetailsLabel: 'Error details',
       triggerManual: 'Manual', triggerScheduled: 'Scheduled',
@@ -4722,20 +4722,35 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
     const finished = Date.parse(String(run.finishedAt || ''));
     const span = Number(run.durationMs) > 0 ? Number(run.durationMs) : (finished - start);
     if (!Number.isFinite(start) || !Number.isFinite(span) || span <= 0) return null;
+    const barOf = (from, to, title, key, hot) => {
+      const left = Math.min(99, Math.max(0, ((from - start) / span) * 100));
+      const width = Math.max(1.2, Math.min(100 - left, ((to - from) / span) * 100));
+      return h('span', {
+        key,
+        className: 'dti-role-tl-bar',
+        'data-hot': hot,
+        style: { left: left + '%', width: width + '%' },
+        title,
+      });
+    };
     const rows = metrics.map(metric => {
       const at = Date.parse(String(metric.startedAt || ''));
-      const offset = Number.isFinite(at) ? Math.max(0, at - start) : 0;
-      const left = Math.min(99, (offset / span) * 100);
-      const width = Math.max(1.2, Math.min(100 - left, (Number(metric.wallMs) / span) * 100));
+      const hot = roleRatioTone(metric) === 'warn' || roleRatioTone(metric) === 'hot' ? 'true' : 'false';
+      // Multi-turn roles render one bar per turn with the waiting gaps left
+      // empty; old records without segments keep the single wall-clock bar.
+      const segments = Array.isArray(metric.segments)
+        ? metric.segments.map(segment => ({ from: Date.parse(String(segment.startedAt || '')), to: Date.parse(String(segment.finishedAt || '')) }))
+            .filter(segment => Number.isFinite(segment.from) && Number.isFinite(segment.to) && segment.to > segment.from)
+        : [];
+      const bars = segments.length > 0
+        ? segments.map((segment, index) => barOf(segment.from, segment.to,
+            metric.role + ' · ' + t('turnsColumn') + ' ' + (index + 1) + ' · ' + formatDuration(segment.to - segment.from), String(index), hot))
+        : (Number.isFinite(at)
+          ? [barOf(at, at + Number(metric.wallMs), metric.role + ' · ' + formatDuration(metric.wallMs), metric.sessionId, hot)]
+          : []);
       return h('div', { className: 'dti-role-tl-row', key: metric.sessionId },
         h('span', { className: 'dti-role-tl-name', title: metric.role }, roleShort(metric.role)),
-        h('span', { className: 'dti-role-tl-track' },
-          h('span', {
-            className: 'dti-role-tl-bar',
-            'data-hot': roleRatioTone(metric) === 'warn' || roleRatioTone(metric) === 'hot' ? 'true' : 'false',
-            style: { left: left + '%', width: width + '%' },
-            title: metric.role + ' · ' + formatDuration(metric.wallMs),
-          })));
+        h('span', { className: 'dti-role-tl-track' }, bars));
     });
     const ticks = [0, 1 / 3, 2 / 3, 1].map(part => clockOf(start + span * part));
     return h('div', { className: 'dti-role-timeline' },

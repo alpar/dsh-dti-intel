@@ -155,20 +155,35 @@
     const finished = Date.parse(String(run.finishedAt || ''));
     const span = Number(run.durationMs) > 0 ? Number(run.durationMs) : (finished - start);
     if (!Number.isFinite(start) || !Number.isFinite(span) || span <= 0) return null;
+    const barOf = (from, to, title, key, hot) => {
+      const left = Math.min(99, Math.max(0, ((from - start) / span) * 100));
+      const width = Math.max(1.2, Math.min(100 - left, ((to - from) / span) * 100));
+      return h('span', {
+        key,
+        className: 'dti-role-tl-bar',
+        'data-hot': hot,
+        style: { left: left + '%', width: width + '%' },
+        title,
+      });
+    };
     const rows = metrics.map(metric => {
       const at = Date.parse(String(metric.startedAt || ''));
-      const offset = Number.isFinite(at) ? Math.max(0, at - start) : 0;
-      const left = Math.min(99, (offset / span) * 100);
-      const width = Math.max(1.2, Math.min(100 - left, (Number(metric.wallMs) / span) * 100));
+      const hot = roleRatioTone(metric) === 'warn' || roleRatioTone(metric) === 'hot' ? 'true' : 'false';
+      // Multi-turn roles render one bar per turn with the waiting gaps left
+      // empty; old records without segments keep the single wall-clock bar.
+      const segments = Array.isArray(metric.segments)
+        ? metric.segments.map(segment => ({ from: Date.parse(String(segment.startedAt || '')), to: Date.parse(String(segment.finishedAt || '')) }))
+            .filter(segment => Number.isFinite(segment.from) && Number.isFinite(segment.to) && segment.to > segment.from)
+        : [];
+      const bars = segments.length > 0
+        ? segments.map((segment, index) => barOf(segment.from, segment.to,
+            metric.role + ' · ' + t('turnsColumn') + ' ' + (index + 1) + ' · ' + formatDuration(segment.to - segment.from), String(index), hot))
+        : (Number.isFinite(at)
+          ? [barOf(at, at + Number(metric.wallMs), metric.role + ' · ' + formatDuration(metric.wallMs), metric.sessionId, hot)]
+          : []);
       return h('div', { className: 'dti-role-tl-row', key: metric.sessionId },
         h('span', { className: 'dti-role-tl-name', title: metric.role }, roleShort(metric.role)),
-        h('span', { className: 'dti-role-tl-track' },
-          h('span', {
-            className: 'dti-role-tl-bar',
-            'data-hot': roleRatioTone(metric) === 'warn' || roleRatioTone(metric) === 'hot' ? 'true' : 'false',
-            style: { left: left + '%', width: width + '%' },
-            title: metric.role + ' · ' + formatDuration(metric.wallMs),
-          })));
+        h('span', { className: 'dti-role-tl-track' }, bars));
     });
     const ticks = [0, 1 / 3, 2 / 3, 1].map(part => clockOf(start + span * part));
     return h('div', { className: 'dti-role-timeline' },
