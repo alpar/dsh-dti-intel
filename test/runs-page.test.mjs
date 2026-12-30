@@ -733,6 +733,50 @@ test('run cost includes subagent sessions that roleMetrics never recorded', asyn
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('/runs merges repeated sessions of the same role into one agent row', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-rolemerge-'))
+  try {
+    const table = memoryRunTable([{
+      runId: 'run-merge', taskId: 'a', title: '周度研究', status: 'succeeded',
+      startedAt: '2026-12-30T03:36:13Z', finishedAt: '2026-12-30T04:05:45Z', sessionId: 'session-root',
+      roleMetrics: [
+        { role: 'main', sessionId: 'session-root', startedAt: '2026-12-30T03:36:13Z', finishedAt: '2026-12-30T04:05:45Z', wallMs: 1772000, activeMs: 1771000, events: 590, steps: 102, toolCalls: 107, turns: 1 },
+        { role: 'dti-collector-cn', sessionId: 'cn-1', startedAt: '2026-12-30T03:36:43Z', finishedAt: '2026-12-30T03:52:25Z', wallMs: 942000, activeMs: 941000, events: 204, steps: 33, toolCalls: 43, turns: 1,
+          segments: [{ startedAt: '2026-12-30T03:36:43Z', finishedAt: '2026-12-30T03:52:25Z' }] },
+        { role: 'dti-collector-cn', sessionId: 'cn-2', startedAt: '2026-12-30T03:52:38Z', finishedAt: '2026-12-30T03:54:51Z', wallMs: 133000, activeMs: 133000, events: 71, steps: 9, toolCalls: 13, turns: 1,
+          segments: [{ startedAt: '2026-12-30T03:52:38Z', finishedAt: '2026-12-30T03:54:51Z' }] },
+      ],
+    }])
+    const h = handlerFor(dir, {
+      getCostMeter: () => ({
+        getState: async () => ({ config: { currency: 'USD', symbol: '$', decimals: 2, exchangeRate: 1, fxRates: {} } }),
+        getSessionListCosts: async ({ sessionIds }) => sessionIds.map(id => ({
+          id, found: true, cost: id === 'cn-1' ? 0.3 : id === 'cn-2' ? 0.2 : 0.1,
+          calls: 1, input: 10, output: 5, cacheRead: 0,
+        })),
+      }),
+    }, table)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const row = JSON.parse(r.body).runs.find(item => item.runId === 'run-merge')
+    const collectors = row.roleMetrics.filter(metric => metric.role === 'dti-collector-cn')
+    assert.equal(collectors.length, 1, 'the two collector sessions render as one agent row')
+    const merged = collectors[0]
+    assert.deepEqual(merged.sessionIds, ['cn-1', 'cn-2'])
+    assert.equal(merged.sessionId, 'cn-1')
+    assert.equal(merged.turns, 2)
+    assert.equal(merged.wallMs, Date.parse('2026-12-30T03:54:51Z') - Date.parse('2026-12-30T03:36:43Z'), 'wall clock spans the first start to the last end')
+    assert.equal(merged.activeMs, 1074000, 'active time sums both sessions')
+    assert.equal(merged.steps, 42)
+    assert.equal(merged.toolCalls, 56)
+    assert.equal(merged.events, 275)
+    assert.equal(merged.cost.cost, 0.5, 'cost sums both sessions')
+    assert.equal(merged.segments.length, 2, 'each session keeps its own turn segment on the timeline')
+    assert.equal(row.roleMetrics.length, 2, 'main plus one collector row')
+    assert.equal(table.get('run-merge').roleMetrics.length, 3, 'the stored run record is not rewritten')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('the run row prefers the whole-tree cost over summing role rows', async () => {
   const { readFile } = await import('node:fs/promises')
   const client = await readFile(new URL('../plugin-page/client.src.js', import.meta.url), 'utf8')
@@ -803,6 +847,40 @@ test('the run row renders the resumed chip only when the server marked the run',
   const constants = await readFile(new URL('../plugin-page/client-src/constants.js', import.meta.url), 'utf8')
   assert.ok(constants.includes("runResumed: '已续跑'"))
   assert.ok(constants.includes("runResumed: 'Resumed'"))
+})
+
+test('/runs marks a failed run whose same-run prompt was re-delivered and completed', async (t) => {
+  if (spawnSync('zstd', ['--version'], { encoding: 'utf8' }).status !== 0) { t.skip('zstd is not installed here'); return }
+  const dir = mkdtempSync(join(tmpdir(), 'dti-runs-redelivered-'))
+  try {
+    const sessions = join(dir, 'sessions')
+    const sessionDir = join(sessions, 'project-a', 'session-redelivered')
+    mkdirSync(sessionDir, { recursive: true })
+    const events = [
+      { type: 'turn/start', seq: 1 },
+      { type: 'turn/end', seq: 2, data: { reason: { kind: 'error' } } },
+      { type: 'agent/inbox/spliced', seq: 3, data: { inserted: [{ source: { kind: 'user', rpcId: 'rpc-2' }, role: 'user',
+        content: [{ type: 'text', text: '【DTi 情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }] }] } },
+      { type: 'turn/start', seq: 4 },
+      { type: 'user/message', seq: 5, data: { source: { kind: 'user', rpcId: 'rpc-2' }, role: 'user',
+        content: [{ type: 'text', text: '【DTi 情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }] } },
+      { type: 'turn/end', seq: 6, data: { reason: { kind: 'completed' } } },
+    ]
+    const plain = join(dir, 'redelivered.jsonl')
+    writeFileSync(plain, events.map(event => JSON.stringify(event)).join('\n') + '\n')
+    const packed = spawnSync('zstd', ['-q', '-f', plain, '-o', join(sessionDir, 'session.v4.jsonl.zstd')], { encoding: 'utf8' })
+    assert.equal(packed.status, 0)
+    const rows = [
+      { runId: 'run-redelivered', taskId: 'a', title: '补跑', status: 'failed', startedAt: '2026-12-29T22:00:11Z', sessionId: 'session-redelivered' },
+    ]
+    const table = memoryRunTable(rows)
+    const h = handlerFor(dir, { sessionsRoot: () => sessions }, table)
+    const r = res()
+    await h({ method: 'GET', url: '/dti-page/runs?state=all', headers: {} }, r)
+    const listed = JSON.parse(r.body).runs
+    assert.equal(listed.find(run => run.runId === 'run-redelivered').resumed, true)
+    assert.equal(table.get('run-redelivered').status, 'failed', 'the stored run record is not rewritten')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('the resumed chip uses the same pill style as the board rail 已补跑 chip', async () => {

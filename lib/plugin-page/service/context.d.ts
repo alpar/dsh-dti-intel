@@ -189,7 +189,7 @@ export interface PageContext {
     /** Host session directory for whole-tree cost joins, when the host exposes it. */
     getSessionQuery(): unknown;
     /** Host auto-resume evidence for one session, read from its durable log. */
-    autoResumeOf(sessionId: string): AutoResumeEvidence | undefined;
+    autoResumeOf(sessionId: string, runId?: string): AutoResumeEvidence | undefined;
     /** Per-turn spans for one session, read from its durable log when a run record lacks them. */
     turnSegmentsOf(sessionId: string): TurnSpan[];
     /** dsh-cost-meter's service, or undefined when that plugin is not installed. */

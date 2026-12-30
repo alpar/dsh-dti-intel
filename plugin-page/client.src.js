@@ -2911,6 +2911,7 @@ window.__ModuleLoader__.load({ id: '@alpar/dsh-dti-intel-page', factory: require
               h('span', { className: 'dti-health-dot', 'data-tone': tone || undefined }),
               h('span', { className: 'dti-health-name' }, issue.title || issue.taskId || '—'),
               h('span', { className: 'dti-health-status', 'data-tone': tone || undefined }, stateLabel(issue.status)),
+              issue.resumed === true ? h('span', { className: 'dti-health-recovered' }, t('runResumed')) : null,
               issue.recoveredByRunId ? h('span', { className: 'dti-health-recovered' }, t('healthRecovered')) : null);
           })
         : h('div', { className: 'dti-health-empty' },
