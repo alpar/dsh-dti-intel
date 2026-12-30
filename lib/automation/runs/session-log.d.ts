@@ -41,29 +41,35 @@ export interface PublishedReportCall {
  * helper that cannot prove anything must stay silent.
  */
 export declare function readPublishedReportCalls(sessionsRoot: string, sessionId: string): PublishedReportCall[];
-/** What a session log proves about a host-initiated automatic resume. */
+/** What a session log proves about a continuation after the first turn ended. */
 export interface AutoResumeEvidence {
-    /** The host wrote a `session-auto-resume` continuation message into the log. */
+    /**
+     * The host auto-resumed the session, retried its failed turn, or the same
+     * run's DTI task prompt was delivered again to the same session.
+     */
     readonly resumed: boolean;
     /** The latest turn after the continuation ended `completed`. */
     readonly completed: boolean;
 }
 /**
- * Scan decoded session-log text for the host's automatic resume.
+ * Scan decoded session-log text for a continuation of a failed or interrupted turn.
  *
  * The host writes a user message with `source.kind: 'session-auto-resume'`
  * (and may also splice the same message into the inbox) when it continues a
- * turn that a restart interrupted. "Resumed" needs more than the message: a
- * turn must actually start or end after it, otherwise a queued-but-never-run
- * continuation would still be labelled as resumed.
+ * turn that a restart interrupted. A failed turn can also be continued by the
+ * host's `retry` message, or by re-delivering the same run's DTI task prompt
+ * (for example via edit-and-resend) after the earlier turn ended unfinished.
+ * "Resumed" needs more than the message: a turn must actually start or end
+ * after it, otherwise a queued-but-never-run continuation would still be
+ * labelled as resumed.
  */
-export declare function scanAutoResume(text: string): AutoResumeEvidence;
+export declare function scanAutoResume(text: string, runId?: string): AutoResumeEvidence;
 /**
  * Read the host auto-resume evidence for one session, or undefined when its
  * log cannot be read. The decoded result is cached against `mtime + size` so a
  * runs list does not re-decompress every log on every request.
  */
-export declare function readAutoResumeEvidence(sessionsRoot: string, sessionId: string): AutoResumeEvidence | undefined;
+export declare function readAutoResumeEvidence(sessionsRoot: string, sessionId: string, runId?: string): AutoResumeEvidence | undefined;
 /** One turn's span inside a session log. */
 export interface TurnSpan {
     startedAt: string;

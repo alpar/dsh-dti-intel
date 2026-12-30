@@ -32,10 +32,10 @@ function runKeyOf(run: Record<string, unknown>): string {
  * interrupted turn, not about the work. The session log is the durable proof,
  * so the flag is read at serve time and never overwrites the stored status.
  */
-function withAutoResume<T extends { sessionId?: unknown }>(ctx: PageContext, run: T): T {
+function withAutoResume<T extends { sessionId?: unknown; runId?: unknown }>(ctx: PageContext, run: T): T {
   const sessionId = String(run.sessionId || '')
   if (sessionId.length === 0) return run
-  const evidence = ctx.autoResumeOf(sessionId)
+  const evidence = ctx.autoResumeOf(sessionId, String(run.runId || ''))
   return evidence !== undefined && evidence.resumed ? { ...run, resumed: true } : run
 }
 

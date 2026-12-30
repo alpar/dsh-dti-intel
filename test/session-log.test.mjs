@@ -62,6 +62,45 @@ test('scanAutoResume needs the host continuation message and a turn that follows
   assert.equal(scanAutoResume(queued + '\n').resumed, false)
 })
 
+test('scanAutoResume recognises a failed turn continued by a retry or a re-delivered run prompt', () => {
+  const events = [
+    { type: 'turn/start', seq: 1 },
+    { type: 'turn/end', seq: 2, data: { reason: { kind: 'error' } } },
+    { type: 'user/message', seq: 3, data: {
+      source: { kind: 'retry' }, role: 'user', content: [],
+    } },
+    { type: 'turn/start', seq: 4 },
+    { type: 'turn/end', seq: 5, data: { reason: { kind: 'completed' } } },
+  ]
+  const retryText = events.map(event => JSON.stringify(event)).join('\n') + '\n'
+  assert.deepEqual(scanAutoResume(retryText), { resumed: true, completed: true })
+
+  const redelivered = [
+    { type: 'turn/start', seq: 1 },
+    { type: 'turn/end', seq: 2, data: { reason: { kind: 'error' } } },
+    { type: 'user/message', seq: 3, data: {
+      source: { kind: 'user', rpcId: 'rpc-2' }, role: 'user',
+      content: [{ type: 'text', text: '【DTi 情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }],
+    } },
+    { type: 'turn/start', seq: 4 },
+    { type: 'turn/end', seq: 5, data: { reason: { kind: 'completed' } } },
+  ]
+  const redeliveredText = redelivered.map(event => JSON.stringify(event)).join('\n') + '\n'
+  assert.deepEqual(scanAutoResume(redeliveredText, 'run-redelivered'), { resumed: true, completed: true })
+  // A different run's prompt in the same session is not this run's continuation.
+  assert.equal(scanAutoResume(redeliveredText, 'run-other').resumed, false)
+  // The first delivery of the prompt before any failed turn is not a resume.
+  const firstDelivery = [
+    { type: 'user/message', seq: 1, data: {
+      source: { kind: 'user', rpcId: 'rpc-1' }, role: 'user',
+      content: [{ type: 'text', text: '运行: run-first' }],
+    } },
+    { type: 'turn/start', seq: 2 },
+    { type: 'turn/end', seq: 3, data: { reason: { kind: 'completed' } } },
+  ].map(event => JSON.stringify(event)).join('\n') + '\n'
+  assert.equal(scanAutoResume(firstDelivery, 'run-first').resumed, false)
+})
+
 test('readAutoResumeEvidence reads the compressed log and stays silent on missing sessions', (t) => {
   const probe = spawnSync('zstd', ['--version'], { encoding: 'utf8' })
   if (probe.status !== 0) { t.skip('zstd is not installed here'); return }

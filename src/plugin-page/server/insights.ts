@@ -63,6 +63,11 @@ export interface RunHealthIssue {
    * already re-run stops reading like an open problem.
    */
   recoveredByRunId?: string
+  /**
+   * The run's own session continued the failed turn and completed (host
+   * auto-resume, retry, or a re-delivered run prompt). Serve-time evidence.
+   */
+  resumed?: boolean
 }
 
 const ISSUE_ERROR_LIMIT = 5
@@ -300,6 +305,7 @@ export function buildRunHealth(runs: unknown, tasks: unknown, options: Record<st
       errors: healthIssueErrors(run),
       ...(sessionId ? { sessionId } : {}),
       ...(recovered ? { recoveredByRunId: String(recovered.runId || '') } : {}),
+      ...(run.resumed === true ? { resumed: true } : {}),
     }
   })
   const nextRuns = taskRows

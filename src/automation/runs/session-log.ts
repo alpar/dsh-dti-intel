@@ -156,12 +156,19 @@ export function readPublishedReportCalls(sessionsRoot: string, sessionId: string
   return []
 }
 
-/** What a session log proves about a host-initiated automatic resume. */
+/** What a session log proves about a continuation after the first turn ended. */
 export interface AutoResumeEvidence {
-  /** The host wrote a `session-auto-resume` continuation message into the log. */
+  /**
+   * The host auto-resumed the session, retried its failed turn, or the same
+   * run's DTI task prompt was delivered again to the same session.
+   */
   readonly resumed: boolean
   /** The latest turn after the continuation ended `completed`. */
   readonly completed: boolean
+}
+
+function sourceKindOf(source: unknown): string {
+  return isRecord(source) ? String(source.kind || '') : ''
 }
 
 /** A host continuation message (`user/message` or the queued inbox splice). */
@@ -169,39 +176,101 @@ function isAutoResumeMessage(row: { type?: unknown; data?: unknown }): boolean {
   if (row.type !== 'user/message' && row.type !== 'agent/inbox/spliced') return false
   const data = isRecord(row.data) ? row.data : undefined
   if (data === undefined) return false
-  const kindOf = (source: unknown): string => (isRecord(source) ? String(source.kind || '') : '')
-  if (kindOf(data.source) === 'session-auto-resume') return true
+  if (sourceKindOf(data.source) === 'session-auto-resume') return true
   if (Array.isArray(data.inserted)) {
-    return data.inserted.some(item => isRecord(item) && kindOf(item.source) === 'session-auto-resume')
+    return data.inserted.some(item => isRecord(item) && sourceKindOf(item.source) === 'session-auto-resume')
   }
   return false
 }
 
+/** A host `retry` message (empty prompt) that continues a failed turn. */
+function isRetryMessage(row: { type?: unknown; data?: unknown }): boolean {
+  if (row.type !== 'user/message' && row.type !== 'agent/inbox/spliced') return false
+  const data = isRecord(row.data) ? row.data : undefined
+  if (data === undefined) return false
+  if (sourceKindOf(data.source) === 'retry') return true
+  if (Array.isArray(data.inserted)) {
+    return data.inserted.some(item => isRecord(item) && sourceKindOf(item.source) === 'retry')
+  }
+  return false
+}
+
+/** The run id a DTI task prompt names on its `运行: <runId>` line. */
+function promptRunIds(row: { type?: unknown; data?: unknown }): string[] {
+  if (row.type !== 'user/message' && row.type !== 'agent/inbox/spliced') return []
+  const data = isRecord(row.data) ? row.data : undefined
+  if (data === undefined) return []
+  const ids: string[] = []
+  const collect = (content: unknown): void => {
+    if (!Array.isArray(content)) return
+    for (const part of content) {
+      if (!isRecord(part) || typeof part.text !== 'string') continue
+      for (const line of part.text.split('\n')) {
+        const trimmed = line.trim()
+        if (!trimmed.startsWith('运行:')) continue
+        const value = trimmed.slice('运行:'.length).trim()
+        if (value.length > 0) ids.push(value)
+      }
+    }
+  }
+  collect(data.content)
+  if (Array.isArray(data.inserted)) {
+    for (const item of data.inserted) {
+      if (isRecord(item)) collect(item.content)
+    }
+  }
+  return ids
+}
+
 /**
- * Scan decoded session-log text for the host's automatic resume.
+ * Scan decoded session-log text for a continuation of a failed or interrupted turn.
  *
  * The host writes a user message with `source.kind: 'session-auto-resume'`
  * (and may also splice the same message into the inbox) when it continues a
- * turn that a restart interrupted. "Resumed" needs more than the message: a
- * turn must actually start or end after it, otherwise a queued-but-never-run
- * continuation would still be labelled as resumed.
+ * turn that a restart interrupted. A failed turn can also be continued by the
+ * host's `retry` message, or by re-delivering the same run's DTI task prompt
+ * (for example via edit-and-resend) after the earlier turn ended unfinished.
+ * "Resumed" needs more than the message: a turn must actually start or end
+ * after it, otherwise a queued-but-never-run continuation would still be
+ * labelled as resumed.
  */
-export function scanAutoResume(text: string): AutoResumeEvidence {
+export function scanAutoResume(text: string, runId?: string): AutoResumeEvidence {
+  const wantedRunId = String(runId || '').trim()
   let sawResume = false
   let continued = false
   let completed = false
+  let sawTurnEnd = false
+  let lastTurnEndKind = ''
   for (const line of String(text || '').split('\n')) {
-    if (!line.includes('session-auto-resume') && !line.includes('turn/')) continue
+    if (!line.includes('turn/')
+      && !line.includes('user/message')
+      && !line.includes('agent/inbox/spliced')) continue
     let row: { type?: unknown; data?: unknown }
     try { row = JSON.parse(line) as { type?: unknown; data?: unknown } } catch { continue }
-    if (isAutoResumeMessage(row)) { sawResume = true; continue }
-    if (!sawResume) continue
-    if (row.type === 'turn/start') continued = true
     if (row.type === 'turn/end') {
-      continued = true
       const data = isRecord(row.data) ? row.data : undefined
       const reason = data !== undefined && isRecord(data.reason) ? data.reason : undefined
-      completed = String(reason?.kind || '') === 'completed'
+      const kind = String(reason?.kind || '')
+      sawTurnEnd = true
+      lastTurnEndKind = kind
+      if (sawResume) {
+        continued = true
+        completed = kind === 'completed'
+      }
+      continue
+    }
+    if (row.type === 'turn/start') {
+      if (sawResume) continued = true
+      continue
+    }
+    if (row.type !== 'user/message' && row.type !== 'agent/inbox/spliced') continue
+    if (isAutoResumeMessage(row)) { sawResume = true; continue }
+    // Only a turn that ended unfinished can be "continued" by a retry or a
+    // re-delivered task prompt; the first delivery of the prompt is not one.
+    if (!sawTurnEnd || lastTurnEndKind === 'completed') continue
+    if (isRetryMessage(row)) { sawResume = true; continue }
+    if (wantedRunId.length > 0 && promptRunIds(row).includes(wantedRunId)) {
+      sawResume = true
     }
   }
   return { resumed: sawResume && continued, completed }
@@ -215,9 +284,10 @@ const resumeCache = new Map<string, { mtimeMs: number; size: number; value: Auto
  * log cannot be read. The decoded result is cached against `mtime + size` so a
  * runs list does not re-decompress every log on every request.
  */
-export function readAutoResumeEvidence(sessionsRoot: string, sessionId: string): AutoResumeEvidence | undefined {
+export function readAutoResumeEvidence(sessionsRoot: string, sessionId: string, runId?: string): AutoResumeEvidence | undefined {
   const root = String(sessionsRoot || '').trim()
   const id = String(sessionId || '').trim()
+  const wantedRunId = String(runId || '').trim()
   if (!root || !id) return undefined
   let dirs: string[] = []
   try {
@@ -230,7 +300,8 @@ export function readAutoResumeEvidence(sessionsRoot: string, sessionId: string):
     if (!existsSync(file)) continue
     try {
       const info = statSync(file)
-      const cached = resumeCache.get(file)
+      const cacheKey = file + '\u0000' + wantedRunId
+      const cached = resumeCache.get(cacheKey)
       if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.value
       const out = spawnSync('zstd', ['-dc', file], {
         encoding: 'utf8',
@@ -238,8 +309,8 @@ export function readAutoResumeEvidence(sessionsRoot: string, sessionId: string):
         timeout: 10_000,
       })
       if (out.status !== 0 || typeof out.stdout !== 'string' || out.stdout.length === 0) return undefined
-      const value = scanAutoResume(out.stdout)
-      resumeCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, value })
+      const value = scanAutoResume(out.stdout, wantedRunId)
+      resumeCache.set(cacheKey, { mtimeMs: info.mtimeMs, size: info.size, value })
       return value
     } catch { return undefined }
   }

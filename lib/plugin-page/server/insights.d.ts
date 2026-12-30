@@ -51,6 +51,11 @@ export interface RunHealthIssue {
      * already re-run stops reading like an open problem.
      */
     recoveredByRunId?: string;
+    /**
+     * The run's own session continued the failed turn and completed (host
+     * auto-resume, retry, or a re-delivered run prompt). Serve-time evidence.
+     */
+    resumed?: boolean;
 }
 export interface RunHealthNextRun {
     id: string;

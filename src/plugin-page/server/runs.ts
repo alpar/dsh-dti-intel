@@ -8,6 +8,7 @@
 
 import { normalizeRunStatus, type RunStatus } from '../../automation/runs/run-status.js'
 import { canonRuns, localDateKey, type CanonRun, type RunLike } from './run-model.js'
+import { mergeRoleRows } from './role-merge.js'
 import { runsSnapshot } from './run-snapshot.js'
 
 export type { CanonRun, RunLike } from './run-model.js'
@@ -44,6 +45,8 @@ export interface RunError {
 export interface RoleMetricRow {
   role: string
   sessionId: string
+  /** Every session id that contributed to this role row when a role ran more than once. */
+  sessionIds?: string[]
   startedAt: string
   finishedAt: string
   wallMs: number
@@ -485,9 +488,9 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; 
 ): Promise<T[]> {
   runs = attachLogSegments({ turnSegmentsOf: ctx.turnSegmentsOf }, runs)
   let meter: unknown
-  try { meter = ctx.getCostMeter() } catch { return runs }
+  try { meter = ctx.getCostMeter() } catch { return mergeRoleRows(runs) }
   const query = (meter as CostMeterLike | undefined)?.getSessionListCosts
-  if (typeof query !== 'function') return runs
+  if (typeof query !== 'function') return mergeRoleRows(runs)
   const rows = await readSessionTree(ctx)
   const children = sessionChildrenOf(rows)
   const runIds = new Map<T, Set<string>>()
@@ -506,7 +509,7 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; 
     for (const id of ids) all.add(id)
   }
   const ids = [...all]
-  if (ids.length === 0) return runs
+  if (ids.length === 0) return mergeRoleRows(runs)
   const money = await resolveMoneyMeta(meter)
   const byId = new Map<string, RoleCostRow>()
   // The ledger spells a lead session `session-<id>` and most subagents bare,
@@ -549,7 +552,7 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; 
   await ask(ids)
   const missed = ids.filter(id => !byId.has(costId(id)))
   if (missed.length > 0) await ask(missed.map(id => id.startsWith('session-') ? id.slice('session-'.length) : 'session-' + id))
-  if (byId.size === 0) return runs
+  if (byId.size === 0) return mergeRoleRows(runs)
   for (const run of runs) {
     for (const metric of run.roleMetrics) {
       const cost = byId.get(costId(metric.sessionId))
@@ -573,7 +576,7 @@ export async function attachRoleCosts<T extends { roleMetrics: RoleMetricRow[]; 
     }
     if (total !== undefined) run.cost = total
   }
-  return runs
+  return mergeRoleRows(runs)
 }
 
 /**

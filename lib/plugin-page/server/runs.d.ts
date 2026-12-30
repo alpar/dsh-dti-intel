@@ -31,6 +31,8 @@ export interface RunError {
 export interface RoleMetricRow {
     role: string;
     sessionId: string;
+    /** Every session id that contributed to this role row when a role ran more than once. */
+    sessionIds?: string[];
     startedAt: string;
     finishedAt: string;
     wallMs: number;

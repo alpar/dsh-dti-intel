@@ -78,6 +78,15 @@ test('buildRunHealth marks a failure recovered by a later success within a day',
   assert.equal(health.recentIssues[0].sessionId, undefined, 'no session means no open-session button')
 })
 
+test('buildRunHealth carries a resumed flag on a failed run the session continued', () => {
+  const health = buildRunHealth([
+    { taskId: 't1', title: '日报', status: 'failed', runId: 'r-resumed', resumed: true, startedAt: '2026-12-03T08:00:00Z', errorCount: 1 },
+    { taskId: 't1', title: '日报', status: 'failed', runId: 'r-plain', startedAt: '2026-12-03T09:00:00Z', errorCount: 1 },
+  ], [{ id: 't1', title: '日报', status: 'active' }])
+  assert.equal(health.recentIssues.find(issue => issue.startedAt === '2026-12-03T08:00:00Z').resumed, true)
+  assert.equal(health.recentIssues.find(issue => issue.startedAt === '2026-12-03T09:00:00Z').resumed, undefined)
+})
+
 test('buildRunHealth does not call a success a day later a recovery', () => {
   const health = buildRunHealth([
     { taskId: 't1', title: '日报', status: 'failed', startedAt: '2026-12-03T08:00:00Z', errorCount: 1 },
@@ -174,6 +183,12 @@ test('the board wires the health panel and skeleton loading', async () => {
   for (const marker of ['RailPanel', 'RunHealthPanel', 'dti-railpanel-toggle', 'dti-railpanel-chevron', 'dti-health-section', 'dti-health-grid', 'dti-health-window', 'healthViewRuns', 'formatRelativeFuture', 'schedulerDetailStopped', 'dti-skeleton', 'runHealth', 'recentIssues', 'nextRuns']) {
     assert.ok(page.includes(marker), 'client missing ' + marker)
   }
+})
+
+test('the health rail renders the resumed chip on a continued failed run', async () => {
+  const board = await readFile(new URL('../plugin-page/client-src/board.js', import.meta.url), 'utf8')
+  assert.ok(board.includes('issue.resumed === true'), 'the resumed chip is conditional on the issue flag')
+  assert.ok(board.includes("t('runResumed')"), 'the resumed chip uses the shared copy key')
 })
 
 test('the notice center renders a compact timeline without cards or groups', async () => {

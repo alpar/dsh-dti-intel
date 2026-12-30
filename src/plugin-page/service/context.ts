@@ -203,7 +203,7 @@ export interface PageContext {
   /** Host session directory for whole-tree cost joins, when the host exposes it. */
   getSessionQuery(): unknown
   /** Host auto-resume evidence for one session, read from its durable log. */
-  autoResumeOf(sessionId: string): AutoResumeEvidence | undefined
+  autoResumeOf(sessionId: string, runId?: string): AutoResumeEvidence | undefined
   /** Per-turn spans for one session, read from its durable log when a run record lacks them. */
   turnSegmentsOf(sessionId: string): TurnSpan[]
   /** dsh-cost-meter's service, or undefined when that plugin is not installed. */
@@ -372,7 +372,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
   const getSessionQuery = typeof options.getSessionQuery === 'function'
     ? options.getSessionQuery
     : () => undefined
-  const autoResumeOf = (sessionId: string): AutoResumeEvidence | undefined => {
+  const autoResumeOf = (sessionId: string, runId?: string): AutoResumeEvidence | undefined => {
     try {
       const injected = options.sessionsRoot
       const root = typeof injected === 'function'
@@ -381,7 +381,7 @@ export function createPageContext(options: PageHandlerOptions): PageContext {
       // No injected root means a test fixture or minimal host: stay silent
       // rather than scanning the developer's real session directory.
       if (root.length === 0) return undefined
-      return readAutoResumeEvidence(root, sessionId)
+      return readAutoResumeEvidence(root, sessionId, runId)
     } catch { return undefined }
   }
   const turnSegmentsOf = (sessionId: string): TurnSpan[] => {

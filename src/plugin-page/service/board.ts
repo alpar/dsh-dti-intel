@@ -14,6 +14,19 @@ interface BoardWindow {
   runs: RunRow[]
 }
 
+/**
+ * Attach the session-log resume fact to run rows before the health aggregate
+ * reads them, the same serve-time flag the runs list carries.
+ */
+function withResumeEvidence(ctx: PageContext, runs: RunRow[]): RunRow[] {
+  return runs.map(run => {
+    const sessionId = String(run.sessionId || '')
+    if (sessionId.length === 0) return run
+    const evidence = ctx.autoResumeOf(sessionId, String(run.runId || ''))
+    return evidence !== undefined && evidence.resumed ? { ...run, resumed: true } : run
+  })
+}
+
 /** The shared `days` window: reports by mtime, runs by start time. */
 async function collectWindow(ctx: PageContext, days: number): Promise<BoardWindow> {
   // Both sides read the storage domain: the report index and the run records.
@@ -35,7 +48,7 @@ async function collectWindow(ctx: PageContext, days: number): Promise<BoardWindo
       return Number.isFinite(at) ? at >= cutoff : false
     })
   }
-  return { reports, runs }
+  return { reports, runs: withResumeEvidence(ctx, runs) }
 }
 
 function reportCards(reports: readonly ReportRow[]): Array<{ date: string; title: string; items: number; bytes: number }> {
