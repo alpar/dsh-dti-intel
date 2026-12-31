@@ -860,10 +860,10 @@ test('/runs marks a failed run whose same-run prompt was re-delivered and comple
       { type: 'turn/start', seq: 1 },
       { type: 'turn/end', seq: 2, data: { reason: { kind: 'error' } } },
       { type: 'agent/inbox/spliced', seq: 3, data: { inserted: [{ source: { kind: 'user', rpcId: 'rpc-2' }, role: 'user',
-        content: [{ type: 'text', text: '【DTi 情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }] }] } },
+        content: [{ type: 'text', text: '【DTi 私人情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }] }] } },
       { type: 'turn/start', seq: 4 },
       { type: 'user/message', seq: 5, data: { source: { kind: 'user', rpcId: 'rpc-2' }, role: 'user',
-        content: [{ type: 'text', text: '【DTi 情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }] } },
+        content: [{ type: 'text', text: '【DTi 私人情报站 · 自动任务】\n运行: run-redelivered\n任务: 日报' }] } },
       { type: 'turn/end', seq: 6, data: { reason: { kind: 'completed' } } },
     ]
     const plain = join(dir, 'redelivered.jsonl')
