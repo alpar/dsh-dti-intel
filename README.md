@@ -1,6 +1,6 @@
-# DTi 情报站（DTi Intelligence）
+# DTi 私人情报站（DTi Intelligence）
 
-DTi 情报站（DTi Intelligence）：通用情报站插件，覆盖新闻、招投标与专利情报，主会话编排七个子 Agent，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
+DTi 私人情报站（DTi Intelligence）：通用情报站插件，覆盖新闻、招投标与专利情报，主会话编排七个子 Agent，产出日报与周期性研究报告。日报、周报、月报都通过插件内的模板管理。
 
 ## 界面
 

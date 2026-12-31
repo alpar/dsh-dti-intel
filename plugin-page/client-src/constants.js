@@ -33,8 +33,8 @@
 
   const COPY = {
     zh: {
-      panel: 'DTi 情报站',
-      title: 'DTi 情报站',
+      panel: 'DTi 私人情报站',
+      title: 'DTi 私人情报站',
       subtitle: '多领域情报 · 日报 · 周期研究',
       pluginSettings: '插件设置', pluginSettingsHint: '打开此插件的配置页',
       
