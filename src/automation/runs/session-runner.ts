@@ -159,6 +159,8 @@ interface RunContext {
   limitStopPromise: Promise<void> | undefined
   /** Consecutive idle rechecks that could not read the tree; see onTimeout. */
   idleRecheckTimeouts: number
+  /** Last live model-stream chunk seen for this run's tree (epoch ms); 0 = none. */
+  lastStreamActivityAt: number
   wakeOnAbort: () => void
 }
 
@@ -289,6 +291,7 @@ async function prepareRun(
       const recheck = createIdleRecheck({
         sessions: serviceOf(ctx, 'sessions') as SessionsLike | undefined,
         idleMinutes: minutesFromLimits(limitBlocks, 'idleTimeoutMinutes', 5),
+        streamActivityAt: () => context.lastStreamActivityAt,
       })
       void recheck(context.sessionId).then(verdict => {
         if (verdict === 'progress' && context.forcedStatus === '') {
@@ -350,6 +353,7 @@ async function prepareRun(
     roleSessions: new Map(),
     limitStopPromise: undefined,
     idleRecheckTimeouts: 0,
+    lastStreamActivityAt: 0,
     wakeOnAbort,
     }
     return context
@@ -452,6 +456,7 @@ async function superviseRun(context: RunContext): Promise<void> {
     markAutomationSession(context.sessionId)
     context.stopSessionEvents = subscribeRunEvents({
       ...context,
+      noteStreamActivity: at => { context.lastStreamActivityAt = at },
       onUsage: usage => {
         if (context.forcedStatus !== '') return
         const exceeded = usage.steps > context.maxSteps
@@ -595,6 +600,7 @@ async function finalizeRun(context: RunContext): Promise<SessionRunRecord> {
     const recheck = createIdleRecheck({
       sessions: serviceOf(ctx, 'sessions') as SessionsLike | undefined,
       idleMinutes: minutesFromLimits(context.limitBlocks, 'idleTimeoutMinutes', 5),
+      streamActivityAt: () => context.lastStreamActivityAt,
     })
     const verdict = await recheck(context.sessionId).catch(() => 'unreadable' as const)
     if (verdict === 'progress') {

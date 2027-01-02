@@ -290,6 +290,8 @@ export declare function startProgressWatch(options: {
 export declare function createIdleRecheck(options: {
     sessions: SessionsLike | undefined;
     idleMinutes: number;
+    /** Newest live model-stream chunk seen for the run tree, when available. */
+    streamActivityAt?: () => number;
     /** Test hook: shrink the probe timeout instead of waiting the full bound. */
     probeTimeoutMs?: number;
 }): (mainSessionId: string) => Promise<IdleRecheckVerdict>;
