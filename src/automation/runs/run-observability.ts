@@ -42,6 +42,8 @@ export interface RunObservabilityContext {
    * starve the lead of its budget); `toolCalls` stays tree-wide.
    */
   onUsage?: (usage: { steps: number; toolCalls: number }) => void
+  /** Last time a live model stream chunk was seen for this run's tree. */
+  noteStreamActivity?: (at: number) => void
 }
 
 /** Normalize the optional `session-` prefix shared by main and subagent ids. */
@@ -140,7 +142,7 @@ export function subscribeRunEvents(context: RunObservabilityContext): unknown {
     }
     if (existing.role === 'subagent' && preset.length > 0) existing.role = preset
   }
-  return context.ctx.on('session/event', (...args: unknown[]) => {
+  const stopSessionEvents = context.ctx.on('session/event', (...args: unknown[]) => {
     const session = args[0]
     const event = isObjectLike(args[1]) ? args[1] : undefined
     if (!trackSession(session) || event === undefined) return
@@ -194,6 +196,58 @@ export function subscribeRunEvents(context: RunObservabilityContext): unknown {
       ...(context.toolCalls.get(callId) === undefined ? {} : { call: context.toolCalls.get(callId)! }),
     })
   }, { global: true })
+
+  // A model request can stream for minutes without appending a single durable
+  // event: the assistant message is only appended after the stream settles.
+  // `session/event` and the persisted-event poller therefore see a silent tree
+  // while the model is visibly producing reasoning, and the idle watchdog used
+  // to seal such a run as IDLE_TIMEOUT (2027-01-02 bedtime-story run: 210 s of
+  // continuous chunks, first durable event arrived after the abort). The host
+  // emits `agent/assistant-stream` for every live chunk; treat chunks from the
+  // run's own session tree as progress. Only frames from a run-tree session
+  // count, so another run's stream cannot keep this one alive.
+  const belongsToRunTree = (agent: unknown): boolean => {
+    if (!isObjectLike(agent)) return false
+    const session = isObjectLike(agent.session) ? agent.session : undefined
+    const rawId = String(session?.id || agent.sessionId || agent.id || '')
+    if (rawId.length === 0) return false
+    const selfId = normalizeSessionId(context.sessionId)
+    let cursorId = normalizeSessionId(rawId)
+    let cursor: Record<string, unknown> | undefined = session
+    const visited = new Set<string>()
+    for (let hops = 0; hops < 32; hops += 1) {
+      if (cursorId.length === 0 || visited.has(cursorId)) return false
+      if (cursorId === selfId || context.trackedSessionIds.has(cursorId)) {
+        context.trackedSessionIds.add(cursorId)
+        return true
+      }
+      visited.add(cursorId)
+      const header = isObjectLike(cursor?.header) ? cursor.header : undefined
+      const parent = String(header?.parentSession || cursor?.parentSession || '')
+      if (parent.length === 0) return false
+      cursorId = normalizeSessionId(parent)
+      cursor = { id: cursorId }
+    }
+    return false
+  }
+  const stopAssistantStream = typeof context.ctx.on === 'function'
+    ? context.ctx.on('agent/assistant-stream', (...args: unknown[]) => {
+      const payload = isObjectLike(args[0]) ? args[0] : undefined
+      if (payload === undefined) return
+      if (!belongsToRunTree(payload.agent)) return
+      const frame = isObjectLike(payload.frame) ? payload.frame : undefined
+      // `end` carries no new work; the durable settlement that follows (or the
+      // abort that follows) already re-arms or ends the run.
+      if (frame !== undefined && frame.type === 'end') return
+      const at = Date.now()
+      context.noteStreamActivity?.(at)
+      context.watchdog.armIdle()
+    }, { global: true })
+    : undefined
+  return () => {
+    if (typeof stopSessionEvents === 'function') stopSessionEvents()
+    if (typeof stopAssistantStream === 'function') stopAssistantStream()
+  }
 }
 
 /** Convert live accumulators into the persisted RoleMetricRow shape. */

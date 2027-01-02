@@ -653,6 +653,8 @@ export function startProgressWatch(options: {
 export function createIdleRecheck(options: {
   sessions: SessionsLike | undefined
   idleMinutes: number
+  /** Newest live model-stream chunk seen for the run tree, when available. */
+  streamActivityAt?: () => number
   /** Test hook: shrink the probe timeout instead of waiting the full bound. */
   probeTimeoutMs?: number
 }): (mainSessionId: string) => Promise<IdleRecheckVerdict> {
@@ -663,6 +665,8 @@ export function createIdleRecheck(options: {
     if (options.sessions === undefined || String(mainSessionId || '').length === 0) return 'unreadable'
     const at = await probeWithTimeout(latestRunTreeEventAt(options.sessions, mainSessionId), 0, options.probeTimeoutMs)
     if (!(Number.isFinite(at) && at > 0)) return 'unreadable'
-    return Date.now() - at < windowMs ? 'progress' : 'silent'
+    const streamAt = Number(options.streamActivityAt?.() || 0)
+    const latest = Number.isFinite(streamAt) && streamAt > at ? streamAt : at
+    return Date.now() - latest < windowMs ? 'progress' : 'silent'
   }
 }

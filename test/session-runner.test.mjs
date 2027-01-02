@@ -1015,3 +1015,145 @@ test('the idle watchdog still ends a hung run after the wall-clock overrun fires
     rmSync(wsDir, { recursive: true, force: true })
   }
 })
+
+test('a long model stream with no durable event keeps the run alive', async () => {
+  // Regression: 2027-01-02 bedtime-story run. The model streamed reasoning for
+  // 210 s (11k chunks) but the assistant message is appended only after the
+  // stream settles, so the session log stayed silent and the idle watchdog
+  // sealed the run as IDLE_TIMEOUT. `agent/assistant-stream` chunks from the
+  // run's own session must count as progress.
+  const root = mkdtempSync(join(tmpdir(), 'dti-idle-stream-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-idle-stream-ws-'))
+  mkdirSync(join(wsDir, 'reports'), { recursive: true })
+  writeFileSync(join(wsDir, 'reports', '2026-12-16-daily.md'), '# report\n', 'utf8')
+  let ticker
+  try {
+    const { ctx } = fakeContext()
+    const oldAt = Date.now() - 10_000
+    const completed = [{ type: 'turn/end', time: oldAt, data: { turn: 1, reason: { kind: 'completed' } } }]
+    const session = {
+      id: 'session-1',
+      snapshotEvents: () => [
+        { type: 'turn/start', time: oldAt },
+        { type: 'step/start', time: oldAt },
+        { type: 'request/header', time: oldAt },
+        { type: 'turn/end', time: oldAt, data: { turn: 1, reason: { kind: 'completed' } } },
+      ],
+    }
+    const agent = {
+      id: 'session-1',
+      session,
+      whenIdle: async () => { await new Promise(resolve => setTimeout(resolve, 1500)) },
+    }
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-1' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+      sessions: {
+        list: async () => [{ sessionId: 'session-1' }],
+        get: id => (id === 'session-1' || id === 'session-session-1' ? session : undefined),
+      },
+    }
+    const streamHandlers = []
+    ctx.get = key => services[key]
+    ctx.on = (type, handler) => {
+      if (type === 'agent/assistant-stream') streamHandlers.push(handler)
+      return () => {}
+    }
+    // 0.01 min = 600 ms idle deadline; the stream lasts 1500 ms, longer than
+    // the deadline, so only stream chunks can keep the run alive.
+    ticker = setInterval(() => {
+      for (const handler of streamHandlers) {
+        handler({ agent, frame: { type: 'chunk', attemptId: 'a1', index: 1, time: Date.now(), chunk: { type: 'reasoning-delta', text: 'x' } } })
+      }
+    }, 100)
+    const record = await Promise.race([
+      runTaskInNewSession(ctx, {
+        id: 't-stream', title: '流式任务', instruction: 'x', category: 'daily',
+        workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+        limits: { runTimeoutMinutes: 60, idleTimeoutMinutes: 0.01 },
+      }, { runRoot: root, trigger: 'manual' }),
+      new Promise(resolve => setTimeout(() => resolve('HUNG'), 6000)),
+    ])
+    assert.notEqual(record, 'HUNG', 'a streaming model must not be sealed as idle')
+    assert.equal(record.status, 'succeeded', 'stream chunks from the run session are progress')
+    assert.ok(!(record.errors || []).some(item => item.code === 'IDLE_TIMEOUT'), 'no idle timeout may be recorded')
+  } finally {
+    if (ticker !== undefined) clearInterval(ticker)
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})
+
+test('a model stream from another session does not keep this run alive', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dti-idle-other-stream-'))
+  const wsDir = mkdtempSync(join(tmpdir(), 'dti-idle-other-stream-ws-'))
+  mkdirSync(join(wsDir, 'reports'), { recursive: true })
+  let ticker
+  try {
+    const { ctx } = fakeContext()
+    const oldAt = Date.now() - 10_000
+    const session = {
+      id: 'session-1',
+      snapshotEvents: () => [
+        { type: 'turn/start', time: oldAt },
+        { type: 'request/header', time: oldAt },
+        { type: 'turn/end', time: oldAt, data: { turn: 1, reason: { kind: 'completed' } } },
+      ],
+    }
+    const agent = {
+      id: 'session-1',
+      session,
+      whenIdle: () => new Promise(() => {}),
+    }
+    const services = {
+      sessionController: {
+        create: async () => ({ sessionId: 'session-1' }),
+        rename: async () => {},
+        resolveAgent: async () => ({ agent }),
+        prompt: async (_request, signal) => { signal.throwIfAborted(); return { accepted: true } },
+      },
+      workspaceRegistry: {
+        list: () => [{ id: 'ws-1', title: 'W', path: wsDir }],
+        get: () => ({ id: 'ws-1', title: 'W', path: wsDir }),
+      },
+      sessions: {
+        list: async () => [{ sessionId: 'session-1' }],
+        get: id => (id === 'session-1' || id === 'session-session-1' ? session : undefined),
+      },
+    }
+    const streamHandlers = []
+    ctx.get = key => services[key]
+    ctx.on = (type, handler) => {
+      if (type === 'agent/assistant-stream') streamHandlers.push(handler)
+      return () => {}
+    }
+    ticker = setInterval(() => {
+      for (const handler of streamHandlers) {
+        handler({ agent: { id: 'session-other', session: { id: 'session-other' } }, frame: { type: 'chunk', attemptId: 'a2', index: 1, time: Date.now(), chunk: {} } })
+      }
+    }, 100)
+    const record = await Promise.race([
+      runTaskInNewSession(ctx, {
+        id: 't-other-stream', title: '他人流式任务', instruction: 'x', category: 'daily',
+        workspace: 'ws-1', trigger: { timeZone: 'Asia/Shanghai' },
+        limits: { runTimeoutMinutes: 0, idleTimeoutMinutes: 0.01 },
+      }, { runRoot: root, trigger: 'manual' }),
+      new Promise(resolve => setTimeout(() => resolve('HUNG'), 6000)),
+    ])
+    assert.notEqual(record, 'HUNG', 'an unrelated stream must not delay the timeout forever')
+    assert.equal(record.status, 'failed')
+    assert.ok((record.errors || []).some(item => item.code === 'IDLE_TIMEOUT'), 'the run must still time out')
+  } finally {
+    if (ticker !== undefined) clearInterval(ticker)
+    rmSync(root, { recursive: true, force: true })
+    rmSync(wsDir, { recursive: true, force: true })
+  }
+})

@@ -38,6 +38,8 @@ export interface RunObservabilityContext {
         steps: number;
         toolCalls: number;
     }) => void;
+    /** Last time a live model stream chunk was seen for this run's tree. */
+    noteStreamActivity?: (at: number) => void;
 }
 /** Normalize the optional `session-` prefix shared by main and subagent ids. */
 export declare function normalizeSessionId(value: unknown): string;
